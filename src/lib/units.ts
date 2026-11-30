@@ -76,10 +76,16 @@ function withNumber(n: number, unit: CountUnit): string {
 
 /**
  * @param piecesPerCake عدد القطع بالكيكة، أو null للأصناف اللي بتنباع قطع بس.
+ * @param unit وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة (مثلاً "كيلو")، `products.unit_label`.
  */
-export function formatQuantity(totalPieces: number, piecesPerCake: number | null): string {
+export function formatQuantity(
+  totalPieces: number,
+  piecesPerCake: number | null,
+  unit?: string | null,
+): string {
   const sign = totalPieces < 0 ? MINUS : "";
   const abs = Math.abs(totalPieces);
+  if (piecesPerCake === null && unit) return `${sign}${abs} ${unit}`;
   // مع إشارة السالب بنكتب الرقم دايماً ("−2 كيكة" مش "−كيكتين")
   const withWord = sign ? withNumber : countPhrase;
 
@@ -95,12 +101,16 @@ export function formatQuantity(totalPieces: number, piecesPerCake: number | null
 }
 
 /** الصيغة القصيرة لجداول الأدمن: "3 ك · 5 ق". */
-export function formatQuantityCompact(totalPieces: number, piecesPerCake: number | null): string {
+export function formatQuantityCompact(
+  totalPieces: number,
+  piecesPerCake: number | null,
+  unit?: string | null,
+): string {
   const sign = totalPieces < 0 ? MINUS : "";
   const abs = Math.abs(totalPieces);
 
   if (piecesPerCake === null) {
-    return `${sign}${abs} ${WORDS.piece.short}`;
+    return `${sign}${abs} ${unit ?? WORDS.piece.short}`;
   }
 
   const { cakes, pieces } = splitPieces(abs, piecesPerCake);
@@ -109,3 +119,8 @@ export function formatQuantityCompact(totalPieces: number, piecesPerCake: number
 
 /** الصوصات بتنطلب وبتنعدّ بلتر كامل (اجتماع 18 نوفمبر). الكمية بقاعدة البيانات = عدد اللترات. */
 export const SAUCE_UNIT = "لتر";
+
+/** وحدة صنف بيتعدّ بالحبة: وحدته الخاصة، وإلا لتر للصوص وقطعة للباقي. */
+export function unitOf(p: { kind?: string; unit?: string | null }, otherwise = "قطع"): string {
+  return p.unit ?? (p.kind === "sauce" ? SAUCE_UNIT : otherwise);
+}

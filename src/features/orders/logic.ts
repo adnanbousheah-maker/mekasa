@@ -103,17 +103,50 @@ export function fefoAllocate(batches: BatchStock[], qty: number, firstKey?: stri
     allocations.push({ productionDate: b.productionDate, frozen: b.frozen ?? false, qty: take });
     left -= take;
   }
-  const taken = new Map(allocations.map((a) => [batchKey(a), a.qty]));
+  return { allocations, short: Math.max(0, left), override: isFefoOverride(batches, allocations) };
+}
+
+/** أخذنا من دفعة أحدث وفي دفعة أقدم (مش منتهية) لسا فيها: نفس فحص create_dispatch. */
+export function isFefoOverride(batches: BatchStock[], picks: BatchPick[]): boolean {
+  const usable = batches.filter((b) => !b.expired && b.available > 0);
+  const taken = new Map(picks.filter((a) => a.qty > 0).map((a) => [batchKey(a), a.qty]));
   const expiry = (b: { productionDate: string; frozen?: boolean }) =>
     usable.find((u) => batchKey(u) === batchKey(b))?.expiresOn ?? b.productionDate;
-  const override = allocations.some((a) =>
-    usable.some(
-      (older) =>
-        (older.expiresOn ?? older.productionDate) < expiry(a) &&
-        (taken.get(batchKey(older)) ?? 0) < older.available,
-    ),
+  return picks.some(
+    (a) =>
+      a.qty > 0 &&
+      usable.some(
+        (older) =>
+          (older.expiresOn ?? older.productionDate) < expiry(a) &&
+          (taken.get(batchKey(older)) ?? 0) < older.available,
+      ),
   );
-  return { allocations, short: Math.max(0, left), override };
+}
+
+/**
+ * الموظف كتب كمية لكل دفعة بإيده (30 نوفمبر: "من رقم 1 خمسة ومن رقم 2 ثلاثة").
+ * `over` = الدفعات اللي انكتب منها أكثر من الموجود فيها.
+ */
+export function manualAllocate(
+  batches: BatchStock[],
+  picks: Record<string, number>,
+): Allocation & { over: string[]; total: number } {
+  const usable = batches.filter((b) => !b.expired && b.available > 0).sort(byExpiry);
+  const allocations = usable
+    .map((b) => ({
+      productionDate: b.productionDate,
+      frozen: b.frozen ?? false,
+      qty: picks[batchKey(b)] ?? 0,
+    }))
+    .filter((a) => a.qty > 0);
+  const over = usable.filter((b) => (picks[batchKey(b)] ?? 0) > b.available).map((b) => batchKey(b));
+  return {
+    allocations,
+    short: 0,
+    override: isFefoOverride(batches, allocations),
+    over,
+    total: allocations.reduce((n, a) => n + a.qty, 0),
+  };
 }
 
 // ─── توزيع اليوم: القديم على الكل بالعدل ─────────────────────────────

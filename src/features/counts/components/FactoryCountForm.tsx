@@ -161,7 +161,7 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
             (d) => !productRows.some((r) => !r.frozen && r.productionDate === d),
           );
           const total = productRows.reduce((s, r) => s + r.qty, 0);
-          const unit = p.piecesPerCake === null ? "قطع" : "كيكات";
+          const unit = p.piecesPerCake === null ? (p.unit ?? "قطع") : "كيكات";
           return (
             <li
               key={p.id}

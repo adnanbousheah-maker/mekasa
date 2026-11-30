@@ -36,10 +36,15 @@ select is(
   0, 'another day''s minimum does not count today'
 );
 
-select throws_ok(
+select lives_ok(
   format($$ insert into public.par_level_daily_min (location_id, product_id, weekday, min_pieces) values (%L, %L, 1, 5) $$,
     tests.location('FAC'), tests.product('Flan')),
-  '23514', null, 'daily minimums are for branches only'
+  'the factory has daily minimums too (weekend and weekdays)'
+);
+select throws_ok(
+  format($$ insert into public.par_level_daily_min (location_id, product_id, weekday, min_pieces) values (%L, %L, 1, 5) $$,
+    tests.location('PKG'), tests.product('Flan')),
+  '23514', null, 'but not the packaging store'
 );
 select throws_ok(
   format($$ insert into public.par_level_daily_min (location_id, product_id, weekday, min_pieces) values (%L, %L, 8, 5) $$,

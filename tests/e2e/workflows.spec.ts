@@ -82,7 +82,11 @@ test("the factory counts two batches, and picking the newer one needs a confirme
   await page.goto("/factory/dispatch");
   await pickDestination(page, "فرع الجبيهة");
   const line = await addLine(page, 1);
-  await line.getByRole("button", { name: new RegExp(`^ابدأ من رقم ${dayNumberOf(today)} `) }).click();
+  // كمية لكل دفعة بالإيد: الكيكة من اليوم بدل الأقدم
+  await line.getByRole("textbox", { name: `${PRODUCT} رقم ${dayNumberOf(today)} كيكات` }).fill("1");
+  await expect(line.getByRole("textbox", { name: "كيكات", exact: true })).toHaveValue("2");
+  await line.getByRole("textbox", { name: `${PRODUCT} رقم ${dayNumberOf(yesterday)} كيكات` }).fill("");
+  await expect(line.getByRole("textbox", { name: "كيكات", exact: true })).toHaveValue("1");
   await page.getByRole("button", { name: "تأكيد الإخراج" }).click();
   const alert = page.getByRole("dialog", { name: "في دفعة أقدم!" });
   await expect(alert).toContainText(`في دفعة رقم ${dayNumberOf(yesterday)} أقدم`);

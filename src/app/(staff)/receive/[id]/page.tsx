@@ -7,6 +7,7 @@ import { NotForYou, dayLabel } from "@/features/orders/components/OrderBits";
 import { ReceiveForm } from "@/features/orders/components/ReceiveForm";
 import { loadDocuments } from "@/features/orders/queries";
 import { formatClock } from "@/lib/time";
+import { unitOf } from "@/lib/units";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Params = Promise<{ id: string }>;
@@ -59,6 +60,7 @@ async function Receive({ params }: { params: Params }) {
           lineId: l.lineId,
           productName: l.productName,
           sauce: l.kind === "sauce",
+          unit: l.kind === "sauce" || l.unit ? unitOf(l) : null,
           piecesPerCake: l.piecesPerCake,
           wholeCakes: l.wholeCakes,
           loosePieces: l.loosePieces,

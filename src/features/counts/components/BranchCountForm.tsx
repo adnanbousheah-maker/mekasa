@@ -200,7 +200,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
                   />
                 )}
                 <Stepper
-                  label={p.piecesPerCake === null ? "قطع (قطع بس)" : "قطع"}
+                  label={p.piecesPerCake === null ? (p.unit ?? "قطع (قطع بس)") : "قطع"}
                   max={MAX_COUNT_PIECES}
                   value={row.loosePieces}
                   onChange={(v) => update(p.id, "loosePieces", v)}

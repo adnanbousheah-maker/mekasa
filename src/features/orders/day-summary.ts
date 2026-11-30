@@ -12,6 +12,7 @@ export interface DayProduct {
   nameEn: string;
   piecesPerCake: number | null;
   kind?: string;
+  unit?: string | null;
 }
 
 export interface DaySummary {

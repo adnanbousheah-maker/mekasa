@@ -9,7 +9,7 @@ import { OrderForm } from "@/features/orders/components/OrderForm";
 import { editMinutesLeft } from "@/features/orders/logic";
 import { factoryLoosePiecesEnabled, loadDocuments, productsForBranch } from "@/features/orders/queries";
 import { DAY_NAMES, dayNumberOf, type DayNumber } from "@/lib/day-number";
-import { businessDate } from "@/lib/time";
+import { countDay } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Params = Promise<{ id: string }>;
@@ -42,7 +42,7 @@ async function EditOrder({ params }: { params: Params }) {
     productsForBranch(staff.location.id, r.isPackaging ? ["packaging"] : ["cake", "sauce"]),
     r.isPackaging ? Promise.resolve(true) : factoryLoosePiecesEnabled(),
   ]);
-  const tomorrowName = DAY_NAMES[((dayNumberOf(businessDate(new Date())) % 7) + 1) as DayNumber];
+  const tomorrowName = DAY_NAMES[((dayNumberOf(countDay(new Date())) % 7) + 1) as DayNumber];
   const rows = Object.fromEntries(
     r.lines.map((l) => [l.productId, { wholeCakes: l.wholeCakes, loosePieces: l.loosePieces }]),
   );

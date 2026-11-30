@@ -15,7 +15,7 @@ import {
 import { editMinutesLeft } from "@/features/orders/logic";
 import { loadDocuments } from "@/features/orders/queries";
 import { formatClock } from "@/lib/time";
-import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
+import { formatQuantity, unitOf } from "@/lib/units";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Params = Promise<{ id: string }>;
@@ -43,9 +43,9 @@ async function RequestView({ params }: { params: Params }) {
   }
   const left =
     r.status === "sent" || r.status === "pending_approval" ? editMinutesLeft(r.requestedAt, now) : 0;
-  const amount = (pieces: number, ppc: number | null, kind: string) =>
-    kind === "sauce"
-      ? `${pieces} ${SAUCE_UNIT}`
+  const amount = (pieces: number, ppc: number | null, kind: string, unit: string | null) =>
+    kind === "sauce" || unit
+      ? `${pieces} ${unitOf({ kind, unit })}`
       : r.isPackaging
         ? `${pieces} حبة`
         : formatQuantity(pieces, ppc);
@@ -71,7 +71,7 @@ async function RequestView({ params }: { params: Params }) {
               className="flex justify-between gap-3 border-b border-line-soft px-4 py-3 last:border-0"
             >
               <ProductName name={l.productName} className="font-semibold" />
-              <span className="text-muted">{amount(l.qtyPieces, l.piecesPerCake, l.kind)}</span>
+              <span className="text-muted">{amount(l.qtyPieces, l.piecesPerCake, l.kind, l.unit)}</span>
             </li>
           ))}
       </ul>

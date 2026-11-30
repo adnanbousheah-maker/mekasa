@@ -7,13 +7,14 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { Stepper } from "@/components/ui/Stepper";
 import { batchLabel } from "@/lib/batch-label";
-import { formatQuantity, formatQuantityCompact, SAUCE_UNIT } from "@/lib/units";
+import { formatQuantity, formatQuantityCompact, SAUCE_UNIT, unitOf } from "@/lib/units";
 import { branchSuggestionsAction, createDispatchAction } from "../actions";
 import {
   asWholeCakes,
   batchKey,
   fefoAllocate,
   linesSummary,
+  manualAllocate,
   orderTarget,
   requestVsDispatch,
   suggestQuantity,
@@ -26,6 +27,8 @@ export interface DispatchProduct {
   piecesPerCake: number | null;
   // الصوصات بتطلع من المصنع بالحبة، بدون دفعات
   kind?: "cake" | "packaging" | "sauce";
+  // وحدة الصنف اللي بيتعدّ بالحبة (كيلو)، وإلا قطعة/لتر
+  unit?: string | null;
 }
 
 export interface DispatchLineInit {
@@ -55,7 +58,8 @@ type Props = {
   allowShort?: boolean;
 };
 
-type Line = DispatchLineInit & { firstDate: string | null };
+// manual: الكمية لكل دفعة (بالقطع) إذا الموظف كتبها بإيده، وإلا null = من الأقدم تلقائياً
+type Line = DispatchLineInit & { manual: Record<string, number> | null };
 
 /** design/factory/Dispatch: الكميات من الطلب، الدفعات بأرقام الأيام، والأقدم أول. */
 export function DispatchForm({
@@ -76,7 +80,7 @@ export function DispatchForm({
   const [destination, setDestination] = useState<string | null>(initialDestination);
   const whole = (l: DispatchLineInit) =>
     cakesOnly ? { ...l, ...asWholeCakes(l, byId.get(l.productId)?.piecesPerCake ?? null) } : l;
-  const [lines, setLines] = useState<Line[]>(initialLines.map((l) => ({ ...whole(l), firstDate: null })));
+  const [lines, setLines] = useState<Line[]>(initialLines.map((l) => ({ ...whole(l), manual: null })));
   const [adding, setAdding] = useState(false);
   const [fefoAlert, setFefoAlert] = useState(false);
   const [driverName, setDriverName] = useState("");
@@ -106,7 +110,24 @@ export function DispatchForm({
         shelfLifeDays: b.shelfLifeDays,
         lastDay: b.lastDay,
       }));
-  const allocationOf = (l: Line) => fefoAllocate(batchesOf(l.productId), pieces(l), l.firstDate);
+  const allocationOf = (l: Line) =>
+    l.manual
+      ? manualAllocate(batchesOf(l.productId), l.manual)
+      : { ...fefoAllocate(batchesOf(l.productId), pieces(l)), over: [] as string[] };
+  // الموظف كتب كمية دفعة: المجموع بيصير كمية الصنف
+  const setBatchQty = (l: Line, key: string, qty: number) => {
+    const ppc = byId.get(l.productId)?.piecesPerCake ?? null;
+    const manual = {
+      ...Object.fromEntries(allocationOf(l).allocations.map((a) => [batchKey(a), a.qty])),
+      [key]: qty,
+    };
+    const total = Object.values(manual).reduce((n, q) => n + q, 0);
+    update(l.productId, {
+      manual,
+      wholeCakes: ppc ? Math.floor(total / ppc) : 0,
+      loosePieces: ppc ? total % ppc : total,
+    });
+  };
   const update = (productId: string, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.productId === productId ? { ...l, ...patch } : l)));
 
@@ -134,7 +155,7 @@ export function DispatchForm({
                 wholeCakes: q.wholeCakes,
                 loosePieces: q.loosePieces,
               }),
-              firstDate: null,
+              manual: null,
             };
           })
           .filter((l) => byId.has(l.productId) && l.wholeCakes + l.loosePieces > 0),
@@ -144,7 +165,7 @@ export function DispatchForm({
   const submit = (confirmOverride: boolean, useOldest = false) =>
     startTransition(async () => {
       setError(null);
-      const send = useOldest ? lines.map((l) => ({ ...l, firstDate: null })) : lines;
+      const send = useOldest ? lines.map((l) => ({ ...l, manual: null })) : lines;
       if (useOldest) setLines(send);
       const result = await createDispatchAction({
         toLocationId: destination ?? "",
@@ -158,7 +179,7 @@ export function DispatchForm({
           loosePieces: l.loosePieces,
           requestLineId: l.requestLineId,
           batches:
-            hasBatches(l) && l.firstDate
+            hasBatches(l) && l.manual
               ? allocationOf(l).allocations.map((a) => ({
                   productionDate: a.productionDate,
                   frozen: a.frozen ?? false,
@@ -188,6 +209,8 @@ export function DispatchForm({
   const shortLines = lines.filter((l) => hasBatches(l) && pieces(l) > 0 && allocationOf(l).short > 0);
   // الستوك ناقص بس الإعداد بيسمح: بيطلع، والناقص من دفعة اليوم
   const blockingShort = allowShort ? [] : shortLines;
+  // كتب من دفعة أكثر من اللي فيها
+  const overLines = lines.filter((l) => hasBatches(l) && allocationOf(l).over.length > 0);
   // أقل من الطلب: في باقي ممكن يطلع بدفعة ثانية
   const sentLess = initialLines.some(
     (i) =>
@@ -241,7 +264,7 @@ export function DispatchForm({
       )}
       <p className="text-[13px] leading-relaxed text-muted">
         {requestId ? "الكميات معبّاية من الطلب. غيّر براحتك" : "الكميات مقترحة حسب الحد المطلوب. غيّر براحتك"}
-        {isFactory ? "، والنظام بيطلّع من الدفعة الأقدم أول." : "."}
+        {isFactory ? "، والنظام بيطلّع من الدفعة الأقدم أول، وفيك تكتب قديش من كل دفعة." : "."}
       </p>
 
       <ul className="flex flex-col gap-2.5 pb-44">
@@ -256,7 +279,7 @@ export function DispatchForm({
           );
           const stock = batchesOf(l.productId).filter((b) => !b.expired);
           const allocation = allocationOf(l);
-          const defaultFirst = stock[0]?.key ?? null;
+          const picked = new Map(allocation.allocations.map((a) => [batchKey(a), a.qty]));
           return (
             <li
               key={l.productId}
@@ -275,8 +298,8 @@ export function DispatchForm({
                 <span className="text-[13px] text-muted">
                   طلبوا:{" "}
                   {byUnit
-                    ? `${l.requestedPieces} ${p.kind === "sauce" ? SAUCE_UNIT : "حبة"}`
-                    : formatQuantity(l.requestedPieces, p.piecesPerCake)}
+                    ? `${l.requestedPieces} ${p.kind === "sauce" ? unitOf(p) : "حبة"}`
+                    : formatQuantity(l.requestedPieces, p.piecesPerCake, p.unit)}
                 </span>
               )}
               <div
@@ -286,17 +309,17 @@ export function DispatchForm({
                   <Stepper
                     label="كيكات"
                     value={l.wholeCakes}
-                    onChange={(v) => update(l.productId, { wholeCakes: v })}
+                    onChange={(v) => update(l.productId, { wholeCakes: v, manual: null })}
                     incrementLabel={`زيد كيكة ${p.nameEn}`}
                     decrementLabel={`نقّص كيكة ${p.nameEn}`}
                   />
                 )}
                 {(p.piecesPerCake === null || !cakesOnly) && (
                   <Stepper
-                    label={byUnit ? (p.kind === "sauce" ? SAUCE_UNIT : "حبات") : "قطع"}
+                    label={byUnit ? (p.kind === "sauce" ? unitOf(p) : "حبات") : (p.unit ?? "قطع")}
                     typed={byUnit}
                     value={l.loosePieces}
-                    onChange={(v) => update(l.productId, { loosePieces: v })}
+                    onChange={(v) => update(l.productId, { loosePieces: v, manual: null })}
                     incrementLabel={`زيد قطعة ${p.nameEn}`}
                     decrementLabel={`نقّص قطعة ${p.nameEn}`}
                   />
@@ -309,48 +332,93 @@ export function DispatchForm({
                   </span>
                 ) : (
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-[13px] text-muted">الدفعات بالمصنع (اكبس لتختار)</span>
-                    <div className="flex flex-wrap gap-2">
+                    <span className="text-[13px] text-muted">
+                      {l.manual ? "من كل دفعة (كتبتها انت)" : "من كل دفعة (من الأقدم، وفيك تغيّر)"}
+                    </span>
+                    <ul className="flex flex-col gap-1.5">
                       {stock.map((b) => {
-                        const active = (l.firstDate ?? defaultFirst) === b.key;
+                        const ppc = p.piecesPerCake;
+                        const taken = picked.get(b.key) ?? 0;
+                        const over = allocation.over.includes(b.key);
+                        const cell = (value: number, unit: "cake" | "piece") => (
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            aria-label={`${p.nameEn} ${b.label} ${unit === "cake" ? "كيكات" : "قطع"}`}
+                            value={value === 0 ? "" : String(value)}
+                            placeholder="0"
+                            onChange={(e) => {
+                              const n = Math.min(
+                                9999,
+                                Number(
+                                  e.target.value
+                                    .replace(/[^\d٠-٩]/g, "")
+                                    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))) || 0,
+                                ),
+                              );
+                              const cakes = ppc ? Math.floor(taken / ppc) : 0;
+                              const loose = ppc ? taken % ppc : taken;
+                              setBatchQty(
+                                l,
+                                b.key,
+                                ppc
+                                  ? unit === "cake"
+                                    ? n * ppc + (cakesOnly ? 0 : loose)
+                                    : cakes * ppc + n
+                                  : n,
+                              );
+                            }}
+                            className={`h-12 w-16 rounded-xl border bg-surface text-center text-lg font-bold tabular-nums ${over ? "border-danger-line text-danger-text" : "border-line-strong"}`}
+                          />
+                        );
                         return (
-                          <button
+                          <li
                             key={b.key}
-                            type="button"
-                            aria-pressed={active}
-                            aria-label={`ابدأ من ${b.label} (${formatQuantityCompact(b.available, p.piecesPerCake)})`}
-                            onClick={() =>
-                              update(l.productId, {
-                                firstDate: b.key === defaultFirst ? null : b.key,
-                              })
-                            }
-                            className={`flex h-12 items-center gap-1.5 rounded-full px-2 ${active ? "border-2 border-ink bg-quiet" : "border border-line-strong"}`}
+                            className={`flex items-center gap-2 rounded-xl px-2 py-1 ${taken > 0 ? "bg-quiet" : ""}`}
                           >
                             <BatchBadge
                               productionDate={b.productionDate}
                               shelfLifeDays={b.shelfLifeDays}
                               frozen={b.frozen}
                             />
-                            <span className="text-sm tabular-nums">
-                              {formatQuantityCompact(b.available, p.piecesPerCake)}
+                            <span className="min-w-0 flex-1 text-[13px] text-muted tabular-nums">
+                              فيها {formatQuantityCompact(b.available, ppc, p.unit)}
                             </span>
-                          </button>
+                            {ppc ? (
+                              <>
+                                <label className="flex flex-col items-center text-[11px] text-muted">
+                                  {cell(Math.floor(taken / ppc), "cake")}كيكات
+                                </label>
+                                {!cakesOnly && (
+                                  <label className="flex flex-col items-center text-[11px] text-muted">
+                                    {cell(taken % ppc, "piece")}قطع
+                                  </label>
+                                )}
+                              </>
+                            ) : (
+                              <label className="flex flex-col items-center text-[11px] text-muted">
+                                {cell(taken, "piece")}
+                                {p.unit ?? "قطع"}
+                              </label>
+                            )}
+                          </li>
                         );
                       })}
-                    </div>
-                    {qty > 0 && (
-                      <span
-                        className={`text-[13px] ${allocation.short > 0 ? "font-semibold text-danger-text" : "text-muted"}`}
-                      >
-                        {allocation.allocations
-                          .map(
-                            (a) =>
-                              `${batchesOf(l.productId).find((b) => b.key === batchKey(a))?.label}: ${formatQuantityCompact(a.qty, p.piecesPerCake)}`,
-                          )
-                          .join(" · ")}
-                        {allocation.short > 0 &&
-                          ` · ناقص ${formatQuantityCompact(allocation.short, p.piecesPerCake)}`}
+                    </ul>
+                    {qty > 0 && allocation.short > 0 && (
+                      <span className="text-[13px] font-semibold text-danger-text">
+                        ناقص {formatQuantityCompact(allocation.short, p.piecesPerCake)}
                       </span>
+                    )}
+                    {l.manual && (
+                      <button
+                        type="button"
+                        onClick={() => update(l.productId, { manual: null })}
+                        className="self-start text-[13px] text-muted underline"
+                      >
+                        رجّع التوزيع من الأقدم
+                      </button>
                     )}
                   </div>
                 ))}
@@ -381,6 +449,11 @@ export function DispatchForm({
                 ستوك المصنع ما بيكفي لـ {shortLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")}
               </span>
             ))}
+          {overLines.length > 0 && (
+            <span className="text-center text-sm font-semibold text-danger-text">
+              كتبت من دفعة أكثر من اللي فيها: {overLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")}
+            </span>
+          )}
           {requestId && sentLess && (
             <label className="flex min-h-12 items-center gap-3 rounded-xl bg-quiet px-3 py-2">
               <input
@@ -404,7 +477,11 @@ export function DispatchForm({
           <button
             type="button"
             disabled={
-              !destination || isSaving || blockingShort.length > 0 || lines.every((l) => pieces(l) === 0)
+              !destination ||
+              isSaving ||
+              blockingShort.length > 0 ||
+              overLines.length > 0 ||
+              lines.every((l) => pieces(l) === 0)
             }
             onClick={confirm}
             className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
@@ -429,7 +506,7 @@ export function DispatchForm({
                       requestedPieces: requestId ? 0 : null,
                       wholeCakes: 0,
                       loosePieces: 0,
-                      firstDate: null,
+                      manual: null,
                     },
                   ]);
                   setAdding(false);

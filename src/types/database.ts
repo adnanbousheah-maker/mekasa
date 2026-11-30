@@ -1476,6 +1476,7 @@ export type Database = {
           sell_mode: Database["public"]["Enums"]["sell_mode"];
           shelf_life_days: number | null;
           sort_order: number;
+          unit_label: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -1492,6 +1493,7 @@ export type Database = {
           sell_mode?: Database["public"]["Enums"]["sell_mode"];
           shelf_life_days?: number | null;
           sort_order?: number;
+          unit_label?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -1507,6 +1509,7 @@ export type Database = {
           sell_mode?: Database["public"]["Enums"]["sell_mode"];
           shelf_life_days?: number | null;
           sort_order?: number;
+          unit_label?: string | null;
           updated_at?: string;
         };
         Relationships: [

@@ -30,6 +30,8 @@ const KIND_NOTES: Record<string, string> = {
 /** الحد المطلوب والأدنى، موقع موقع: كل فرع لحاله، والمصنع، ومستودع التغليف. */
 export function ParTab({ locations, current, products, par, min, daily, today, stock }: Props) {
   const isBranch = current.kind === "branch";
+  // الحد الأدنى حسب اليوم: الفروع والمصنع (30 نوفمبر: حد الويكند والأيام العادية بالمصنع)
+  const withDays = isBranch || current.kind === "factory";
   const isPackaging = current.kind === "packaging";
 
   return (
@@ -50,7 +52,7 @@ export function ParTab({ locations, current, products, par, min, daily, today, s
 
       {/* مفتاح الموقع: الخانات بتحفظ قيمتها الأولى، فلازم تنعمل من جديد لما يتغير الموقع */}
       <div key={current.id} className="scroll-hint overflow-x-auto rounded-2xl border border-line bg-surface">
-        <table className={`w-full border-collapse text-sm ${isBranch ? "min-w-[980px]" : "min-w-[420px]"}`}>
+        <table className={`w-full border-collapse text-sm ${withDays ? "min-w-[980px]" : "min-w-[420px]"}`}>
           <thead>
             <tr className="bg-table-head text-table-head-text">
               <th scope="col" className="px-4 py-3 text-right font-semibold">
@@ -65,9 +67,9 @@ export function ParTab({ locations, current, products, par, min, daily, today, s
                 </th>
               )}
               <th scope="col" className="px-3 py-3 font-semibold">
-                {isBranch ? "الأدنى (كل الأيام)" : "الأدنى"}
+                {withDays ? "الأدنى (كل الأيام)" : "الأدنى"}
               </th>
-              {isBranch &&
+              {withDays &&
                 DAY_NUMBERS.map((d) => (
                   <th
                     key={d}
@@ -82,7 +84,7 @@ export function ParTab({ locations, current, products, par, min, daily, today, s
           <tbody>
             {products.length === 0 && (
               <tr>
-                <td colSpan={isBranch ? 11 : 4} className="px-4 py-4 text-center text-muted">
+                <td colSpan={isBranch ? 11 : withDays ? 10 : 4} className="px-4 py-4 text-center text-muted">
                   {isPackaging ? "ما في مواد تغليف لسا. ضيفها من تبويب التغليف." : "ما في أصناف."}
                 </td>
               </tr>
@@ -130,7 +132,7 @@ export function ParTab({ locations, current, products, par, min, daily, today, s
                       className={isPackaging ? "w-20" : "w-16"}
                     />
                   </td>
-                  {isBranch &&
+                  {withDays &&
                     DAY_NUMBERS.map((d) => {
                       const value = days?.get(d);
                       return (

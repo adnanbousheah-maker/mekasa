@@ -118,6 +118,15 @@ export async function updateProductSellModeAction(productId: string, mode: strin
   );
 }
 
+/** وحدة الصنف اللي بيتعدّ بالحبة (مثلاً كيلو). فاضي = قطعة. */
+export async function updateProductUnitAction(productId: string, value: string): Promise<SaveResult> {
+  await requireAdmin();
+  if (!idSchema.safeParse(productId).success) return fail("الصنف مش موجود");
+  const unit = value.trim();
+  if (unit.length > 12) return fail("الوحدة لحد 12 حرف");
+  return updateProduct(productId, { unit_label: unit === "" ? null : unit });
+}
+
 export async function updateProductShelfLifeAction(productId: string, value: string): Promise<SaveResult> {
   await requireAdmin();
   if (!idSchema.safeParse(productId).success) return fail("الصنف مش موجود");
@@ -141,6 +150,7 @@ async function updateProduct(
     name_en?: string;
     name_ar?: string | null;
     pieces_per_cake?: number | null;
+    unit_label?: string | null;
     sell_mode?: Database["public"]["Enums"]["sell_mode"];
     is_active?: boolean;
     shelf_life_days?: number | null;

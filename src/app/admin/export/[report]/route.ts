@@ -28,7 +28,6 @@ import {
 } from "@/features/reports/filters";
 import { managementReport, totals } from "@/features/reports/kpis";
 import { resolvePeriod, wasteShare } from "@/features/reports/period";
-import { countDay } from "@/lib/time";
 import { listAudit } from "@/features/audit/queries";
 import { loadDocuments, ordersOfDay } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
@@ -38,7 +37,7 @@ import { getFeatures } from "@/features/settings/features";
 import { allTasksToday, recentTaskRuns } from "@/features/tasks/queries";
 import { ROLE_LABELS } from "@/features/staff/roles";
 import { buildWorkbook, excelResponse, sheet, type ExcelSheet } from "@/lib/excel";
-import { businessDate, formatClock } from "@/lib/time";
+import { businessDate, countDay, formatClock } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -196,7 +195,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     case "orders-day": {
       // طلبيات يوم مجمّعة حسب الصنف (للإنتاج)، بالكيكات والقطع
       const param = search.get("date");
-      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : today;
+      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : countDay(new Date());
       const summary = await ordersOfDay(date);
       const split = (pieces: number, ppc: number | null) =>
         ppc ? { cakes: Math.floor(pieces / ppc), pieces: pieces % ppc } : { cakes: 0, pieces };

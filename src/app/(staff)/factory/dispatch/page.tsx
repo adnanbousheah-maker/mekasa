@@ -44,7 +44,7 @@ async function Dispatch({ searchParams }: { searchParams: SearchParams }) {
       ? loadDocuments({ requests: { ids: [requestId], statuses: ["sent", "partial"] }, sinceDays: 30 })
       : null,
   ]);
-  const request = docs ? (openForDispatch(docs.requests, new Date())[0] ?? null) : null;
+  const request = docs ? (openForDispatch(docs.requests)[0] ?? null) : null;
   if (requestId && !request) return <NotForYou title="إخراج" text="هالطلب طلع قبل أو انلغى." />;
 
   return (

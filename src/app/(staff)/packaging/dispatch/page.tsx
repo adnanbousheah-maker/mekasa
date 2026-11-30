@@ -44,7 +44,7 @@ async function PackagingDispatch({ searchParams }: { searchParams: SearchParams 
         })
       : null,
   ]);
-  const request = docs ? (openForDispatch(docs.requests, new Date())[0] ?? null) : null;
+  const request = docs ? (openForDispatch(docs.requests)[0] ?? null) : null;
   if (requestId && !request) return <NotForYou title="إخراج تغليف" text="هالطلب طلع قبل أو انلغى." />;
 
   return (

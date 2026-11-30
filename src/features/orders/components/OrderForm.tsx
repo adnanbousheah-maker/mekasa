@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { QuantityField } from "@/components/ui/QuantityField";
 import { Stepper } from "@/components/ui/Stepper";
-import { countPhrase, formatQuantity, SAUCE_UNIT } from "@/lib/units";
+import { countPhrase, formatQuantity, SAUCE_UNIT, unitOf } from "@/lib/units";
 import { createRequestAction, editRequestAction } from "../actions";
 import { MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
@@ -141,7 +141,7 @@ export function OrderForm({
                     <ProductName name={p.nameEn} className="text-[17px] font-semibold" />
                     {!packaging && (
                       <span className="text-[13px] text-muted">
-                        عندك {Math.max(0, p.stockPieces)} {SAUCE_UNIT}
+                        عندك {Math.max(0, p.stockPieces)} {unitOf(p)}
                       </span>
                     )}
                   </div>
@@ -157,13 +157,13 @@ export function OrderForm({
                   <div className="flex flex-col">
                     <ProductName name={p.nameEn} className="text-[17px] font-semibold" />
                     <span className="text-[13px] text-muted">
-                      عندك {formatQuantity(Math.max(0, p.stockPieces), p.piecesPerCake)}
+                      عندك {formatQuantity(Math.max(0, p.stockPieces), p.piecesPerCake, p.unit)}
                       {p.minTomorrow !== null
-                        ? ` · حد ${tomorrowName || "بكرا"} ${formatQuantity(p.minTomorrow, p.piecesPerCake)}`
+                        ? ` · حد ${tomorrowName || "بكرا"} ${formatQuantity(p.minTomorrow, p.piecesPerCake, p.unit)}`
                         : p.avgPieces !== null
-                          ? ` · بيروح ${formatQuantity(p.avgPieces, p.piecesPerCake)} يوم ${tomorrowName}`
+                          ? ` · بيروح ${formatQuantity(p.avgPieces, p.piecesPerCake, p.unit)} يوم ${tomorrowName}`
                           : p.parPieces !== undefined &&
-                            ` · الهدف ${formatQuantity(p.parPieces, p.piecesPerCake)}`}
+                            ` · الهدف ${formatQuantity(p.parPieces, p.piecesPerCake, p.unit)}`}
                     </span>
                   </div>
                   <div
@@ -180,7 +180,7 @@ export function OrderForm({
                     )}
                     {(p.piecesPerCake === null || !cakesOnly) && (
                       <Stepper
-                        label={p.piecesPerCake === null ? "قطع (قطع بس)" : "قطع"}
+                        label={p.piecesPerCake === null ? (p.unit ?? "قطع (قطع بس)") : "قطع"}
                         max={MAX_REQUEST_PIECES}
                         value={row.loosePieces}
                         onChange={(v) => update(p.id, "loosePieces", v)}
@@ -246,8 +246,10 @@ export function OrderForm({
                     rows[p.id].wholeCakes ? countPhrase(rows[p.id].wholeCakes, "cake") : "",
                     rows[p.id].loosePieces
                       ? byUnit(p)
-                        ? `${rows[p.id].loosePieces} ${p.kind === "sauce" ? SAUCE_UNIT : "حبة"}`
-                        : countPhrase(rows[p.id].loosePieces, "piece")
+                        ? `${rows[p.id].loosePieces} ${p.kind === "sauce" ? unitOf(p) : "حبة"}`
+                        : p.unit
+                          ? `${rows[p.id].loosePieces} ${p.unit}`
+                          : countPhrase(rows[p.id].loosePieces, "piece")
                       : "",
                   ]
                     .filter(Boolean)
@@ -266,7 +268,7 @@ export function OrderForm({
               {forgotten.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3">
                   <ProductName name={p.nameEn} />
-                  <span>المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake)}</span>
+                  <span>المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake, p.unit)}</span>
                 </li>
               ))}
             </ul>

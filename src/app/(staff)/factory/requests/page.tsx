@@ -11,8 +11,8 @@ import { NotForYou, STATUS_TONES } from "@/features/orders/components/OrderBits"
 import { linesSummary } from "@/features/orders/logic";
 import { loadDocuments, openForDispatch } from "@/features/orders/queries";
 import { createClient } from "@/lib/supabase/server";
-import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
-import { formatClock, formatDateTime } from "@/lib/time";
+import { formatQuantity, unitOf } from "@/lib/units";
+import { countDay, formatClock, formatDateTime, formatLongDate } from "@/lib/time";
 
 // design/factory/FactoryRequests
 export default function FactoryRequestsPage() {
@@ -43,7 +43,7 @@ async function Requests() {
     supabase.from("app_settings").select("unreceived_alert_hours").single(),
     supabase.from("locations").select("id").eq("kind", "returns_bin").eq("parent_location_id", factoryId),
   ]);
-  const requests = openForDispatch(loaded, new Date());
+  const requests = openForDispatch(loaded);
   const returns = bins?.length
     ? (
         await loadDocuments({
@@ -74,7 +74,18 @@ async function Requests() {
       <ul className="flex flex-col gap-3">
         {[...requests]
           .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
-          .map((r) => (
+          .flatMap((r, i, all) => [
+            // فاصل بين الأيام (يوم الطلب بيخلص 5 الصبح)
+            ...(i === 0 || countDay(new Date(all[i - 1]!.requestedAt)) !== countDay(new Date(r.requestedAt))
+              ? [
+                  <li key={`day-${r.id}`} role="presentation" className="flex items-center gap-2 pt-1">
+                    <span className="text-[15px] font-bold">
+                      {formatLongDate(countDay(new Date(r.requestedAt)))}
+                    </span>
+                    <span className="h-px flex-1 bg-line" />
+                  </li>,
+                ]
+              : []),
             <li
               key={r.id}
               aria-label={`طلب فرع ${r.fromName}`}
@@ -107,8 +118,8 @@ async function Requests() {
                         </td>
                         <td className="py-1.5 text-end font-semibold">
                           {l.kind === "sauce"
-                            ? `${l.qtyPieces} ${SAUCE_UNIT}`
-                            : formatQuantity(l.qtyPieces, l.piecesPerCake)}
+                            ? `${l.qtyPieces} ${unitOf(l)}`
+                            : formatQuantity(l.qtyPieces, l.piecesPerCake, l.unit)}
                         </td>
                       </tr>
                     ))}
@@ -130,8 +141,8 @@ async function Requests() {
                 <CloseRequestButton requestId={r.id} branchName={r.fromName} />
               )}
               {canMarkOut && <MarkRequestOutButton requestId={r.id} branchName={r.fromName} />}
-            </li>
-          ))}
+            </li>,
+          ])}
       </ul>
 
       <h2 className="text-[15px] font-semibold text-muted">طلعت · بانتظار الاستلام</h2>

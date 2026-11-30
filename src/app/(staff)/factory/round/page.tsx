@@ -39,7 +39,7 @@ async function Round() {
     factoryLoosePiecesEnabled(),
     factoryDispatchWithoutStock(),
   ]);
-  const requests = openForDispatch(loaded, new Date());
+  const requests = openForDispatch(loaded);
   const sizes = Object.fromEntries(products.map((p) => [p.id, p.piecesPerCake]));
 
   return (

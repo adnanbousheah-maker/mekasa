@@ -2,6 +2,7 @@ import { ProductName } from "@/components/ui/ProductName";
 import {
   setProductActiveAction,
   updateProductNameArAction,
+  updateProductUnitAction,
   updateProductNameEnAction,
   updateProductPiecesAction,
   updateProductShelfLifeAction,
@@ -105,7 +106,16 @@ export function ProductsTab({ products, defaultPieces, defaultShelfLife, categor
                 </td>
                 <td className="px-2 py-2 text-center">
                   {p.sellMode === "pieces_only" ? (
-                    <span className="text-muted">—</span>
+                    <span className="inline-flex flex-col items-center">
+                      <InlineField
+                        label={`وحدة ${p.nameEn}`}
+                        initial={p.unit ?? ""}
+                        placeholder="قطعة"
+                        onSave={updateProductUnitAction.bind(null, p.id)}
+                        className="w-16"
+                      />
+                      <span className="text-[11px] text-muted">الوحدة</span>
+                    </span>
                   ) : (
                     <span className="inline-flex flex-col items-center">
                       <InlineField

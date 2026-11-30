@@ -12,6 +12,8 @@ export interface ProductRow {
   nameAr: string | null;
   sellMode: SellMode;
   piecesPerCake: number | null;
+  // وحدة الصنف اللي بيتعدّ بالحبة (كيلو)، null = قطعة
+  unit: string | null;
   // null = مدة الحياة العامة
   shelfLifeDays: number | null;
   isActive: boolean;
@@ -39,7 +41,9 @@ export async function listProducts(kind: "cake" | "packaging" | "sauce" = "cake"
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("products")
-    .select("id, name_en, name_ar, sell_mode, pieces_per_cake, shelf_life_days, is_active, category_id")
+    .select(
+      "id, name_en, name_ar, sell_mode, pieces_per_cake, unit_label, shelf_life_days, is_active, category_id",
+    )
     .eq("kind", kind)
     .order("sort_order")
     .order("name_en");
@@ -50,6 +54,7 @@ export async function listProducts(kind: "cake" | "packaging" | "sauce" = "cake"
     nameAr: p.name_ar,
     sellMode: p.sell_mode,
     piecesPerCake: p.pieces_per_cake,
+    unit: p.unit_label,
     shelfLifeDays: p.shelf_life_days,
     isActive: p.is_active,
     categoryId: p.category_id,

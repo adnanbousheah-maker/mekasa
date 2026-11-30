@@ -5,8 +5,8 @@ import { Dialog } from "@/components/ui/Dialog";
 import { markRequestOutAction } from "../actions";
 
 /**
- * فترة التجربة: الطلبية طلعت برا النظام، فمسؤول المصنع بيعلّمها "طلعت" وبتختفي من هون.
- * ما في إخراج ولا حركة ستوك. IT بيطفي الزر من /admin/it.
+ * مسؤول المصنع بيطلّع الطلبية كلها (أو الباقي منها) بكبسة: إخراج حقيقي من الأقدم، والفرع بيستلم فوراً.
+ * IT بيطفي الزر من /admin/it.
  */
 export function MarkRequestOutButton({ requestId, branchName }: { requestId: string; branchName: string }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +34,8 @@ export function MarkRequestOutButton({ requestId, branchName }: { requestId: str
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`طلبية ${branchName} طلعت؟`}>
         <p className="mb-4 text-[15px]">
-          الطلبية بتختفي من هون وبتنعلّم إنها طلعت. ما بتنقص من ستوك المصنع، لأنها طلعت بدون شاشة الإخراج.
+          كل الطلبية بتطلع زي ما انطلبت، من الدفعة الأقدم، وبتنقص من ستوك المصنع. الفرع بيشوفها فوراً
+          وبيستلمها.
         </p>
         {error && (
           <p role="alert" className="mb-3 text-sm text-danger-text">

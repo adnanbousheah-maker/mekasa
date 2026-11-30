@@ -6,6 +6,7 @@ import {
   createRequestSchema,
   fairAllocate,
   fefoAllocate,
+  manualAllocate,
   forgottenItems,
   orderTarget,
   linesSummary,
@@ -288,5 +289,26 @@ describe("frozen batches", () => {
       { productionDate: "2026-11-18", frozen: false, qty: 20 },
       { productionDate: "2026-11-10", frozen: true, qty: 5 },
     ]);
+  });
+});
+
+describe("manualAllocate", () => {
+  const b = [
+    { productionDate: "2026-11-28", available: 50, expired: false },
+    { productionDate: "2026-11-29", available: 30, expired: false },
+  ];
+  it("takes what was typed per batch", () => {
+    const r = manualAllocate(b, { "2026-11-28": 50, "2026-11-29": 30 });
+    expect(r.total).toBe(80);
+    expect(r.override).toBe(false);
+    expect(r.over).toEqual([]);
+  });
+  it("flags a newer batch while the older one still has stock", () => {
+    const r = manualAllocate(b, { "2026-11-28": 20, "2026-11-29": 10 });
+    expect(r.override).toBe(true);
+    expect(r.allocations).toHaveLength(2);
+  });
+  it("flags more than a batch holds", () => {
+    expect(manualAllocate(b, { "2026-11-29": 31 }).over).toEqual(["2026-11-29"]);
   });
 });

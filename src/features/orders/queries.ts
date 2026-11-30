@@ -2,7 +2,7 @@ import "server-only";
 import { requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { recentDates } from "@/lib/day-number";
-import { businessDate } from "@/lib/time";
+import { businessDate, countDay } from "@/lib/time";
 import { shiftDate, summarizeDay, type DaySummary } from "./day-summary";
 import { treeOrder } from "@/features/lists/types";
 
@@ -15,6 +15,8 @@ export interface OrderProduct {
   // التصنيف من القائمة (null = بدون)
   category: string | null;
   piecesPerCake: number | null;
+  // وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة/لتر (مثلاً كيلو)
+  unit: string | null;
   stockPieces: number;
   parPieces: number | undefined;
   // معدل استهلاك آخر 4 أيام من نفس يوم بكرا (null = ما في جرد بهالأيام)
@@ -31,7 +33,7 @@ async function products(supabase: Db) {
       .from("v_products")
       .select("id, name_en, effective_pieces_per_cake, is_active, kind, effective_shelf_life_days")
       .order("sort_order"),
-    supabase.from("products").select("id, category_id"),
+    supabase.from("products").select("id, category_id, unit_label"),
     supabase
       .from("lookup_options")
       .select("id, name, parent_id, sort_order")
@@ -39,6 +41,7 @@ async function products(supabase: Db) {
   ]);
   if (error) throw new Error(`Could not load products: ${error.message}`);
   const categoryOf = new Map((cats ?? []).map((c) => [c.id, c.category_id]));
+  const unitOfProduct = new Map((cats ?? []).map((c) => [c.id, c.unit_label]));
   const ordered = treeOrder(
     (categories ?? []).map((c) => ({
       id: c.id,
@@ -57,6 +60,7 @@ async function products(supabase: Db) {
       piecesPerCake: p.effective_pieces_per_cake,
       isActive: p.is_active!,
       kind: p.kind!,
+      unit: unitOfProduct.get(p.id!) ?? null,
       shelfLifeDays: p.effective_shelf_life_days ?? 7,
       category: categoryId ? (nameOf.get(categoryId) ?? null) : null,
       categoryRank: categoryId ? (rank.get(categoryId) ?? 999) : 999,
@@ -106,6 +110,7 @@ export async function productsForBranch(
       kind: p.kind,
       category: p.category,
       piecesPerCake: p.piecesPerCake,
+      unit: p.unit,
       stockPieces: byId.get(p.id)?.stock_pieces ?? 0,
       parPieces: byId.get(p.id)?.par_pieces ?? undefined,
       avgPieces: byId.get(p.id)?.avg_pieces ?? null,
@@ -117,6 +122,7 @@ export interface DocLine {
   productId: string;
   productName: string;
   kind: ProductKind;
+  unit: string | null;
   piecesPerCake: number | null;
   wholeCakes: number;
   loosePieces: number;
@@ -240,6 +246,7 @@ export async function loadDocuments(filter: {
   const productNames = new Map(allProducts.map((p) => [p.id, p.nameEn]));
   const productSizes = new Map(allProducts.map((p) => [p.id, p.piecesPerCake]));
   const productKinds = new Map(allProducts.map((p) => [p.id, p.kind]));
+  const productUnits = new Map(allProducts.map((p) => [p.id, p.unit]));
   const kindOf = (id: string): ProductKind => productKinds.get(id) ?? "cake";
   const names = await namesOf(supabase, [
     ...requests.data.map((r) => r.requested_by),
@@ -263,6 +270,7 @@ export async function loadDocuments(filter: {
         productId: l.product_id,
         productName: productNames.get(l.product_id) ?? "",
         kind: kindOf(l.product_id),
+        unit: productUnits.get(l.product_id) ?? null,
         piecesPerCake: l.pieces_per_cake_snapshot,
         wholeCakes: l.whole_cakes,
         loosePieces: l.loose_pieces,
@@ -305,6 +313,7 @@ export async function loadDocuments(filter: {
             productId: l.product_id,
             productName: productNames.get(l.product_id) ?? "",
             kind: kindOf(l.product_id),
+            unit: productUnits.get(l.product_id) ?? null,
             piecesPerCake: l.pieces_per_cake_snapshot,
             wholeCakes: l.whole_cakes,
             loosePieces: l.loose_pieces,
@@ -523,7 +532,7 @@ export async function ordersOfDay(date: string): Promise<DaySummary> {
   ]);
   if (error) throw new Error(`Could not load the day's requests: ${error.message}`);
   const requests = data.filter(
-    (r) => r.supplying.kind === "factory" && businessDate(new Date(r.requested_at)) === date,
+    (r) => r.supplying.kind === "factory" && countDay(new Date(r.requested_at)) === date,
   );
   const perBranch = new Map<string, { name: string; count: number }>();
   for (const r of requests) {
@@ -546,16 +555,12 @@ export async function ordersOfDay(date: string): Promise<DaySummary> {
 }
 
 /**
- * الطلبات اللي بتستنى إخراج: الجديدة، واللي طلع منها جزء اليوم (الباقي بيضل مفتوح لآخر يوم الطلب).
- * أسطر اللي طلع منها جزء بتصير الباقي بس، واللي خلص بينشال.
+ * الطلبات اللي بتستنى إخراج: الجديدة، واللي طلع منها جزء (30 نوفمبر: بتضل مهما كان يومها لحد ما
+ * يطلع الباقي أو حدا يسكّرها). أسطر اللي طلع منها جزء بتصير الباقي بس، واللي خلص بينشال.
  */
-export function openForDispatch(requests: RequestDoc[], now: Date): RequestDoc[] {
-  const today = businessDate(now);
+export function openForDispatch(requests: RequestDoc[]): RequestDoc[] {
   return requests
-    .filter(
-      (r) =>
-        r.status === "sent" || (r.status === "partial" && businessDate(new Date(r.requestedAt)) === today),
-    )
+    .filter((r) => r.status === "sent" || r.status === "partial")
     .map((r) =>
       r.status === "sent"
         ? r

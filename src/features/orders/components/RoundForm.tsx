@@ -126,13 +126,14 @@ export function RoundForm({
               const set = (patch: Partial<Qty>) => setQty((all) => ({ ...all, [key]: { ...q, ...patch } }));
               const parts = allocation.get(key) ?? [];
               const sauce = isSauce(l.productId);
+              // لتر للصوص، أو وحدة الصنف (كيلو)
+              const unit = sauce ? (l.unit ?? SAUCE_UNIT) : l.unit;
               return (
                 <div key={l.productId} className="flex flex-col gap-2 border-t border-line-soft pt-3">
                   <div className="flex items-center justify-between gap-2">
                     <ProductName name={l.productName} className="font-semibold" />
                     <span className="text-[13px] text-muted">
-                      طلبوا{" "}
-                      {sauce ? `${l.qtyPieces} ${SAUCE_UNIT}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}
+                      طلبوا {unit ? `${l.qtyPieces} ${unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}
                     </span>
                   </div>
                   <div
@@ -149,7 +150,7 @@ export function RoundForm({
                     )}
                     {(l.piecesPerCake === null || !cakesOnly) && (
                       <Stepper
-                        label={sauce ? SAUCE_UNIT : "قطع"}
+                        label={unit ?? "قطع"}
                         typed={sauce}
                         value={q.loosePieces}
                         onChange={(v) => set({ loosePieces: v })}

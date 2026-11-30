@@ -97,9 +97,13 @@ test("the factory manager sees the factory report and a count's differences", as
   }
 });
 
-test("the factory manager marks an order as out and sees what is left of a partial one", async ({ page }) => {
+test("the factory manager sends a whole order with one tap, and the branch can receive it", async ({
+  page,
+}) => {
   const id = await staffId(FACTORY.phone);
   await db.from("staff_roles").insert({ staff_id: id, role: "factory_manager" });
+  // المصنع بيطلّع حتى لو ستوكه ما بيكفي (الناقص على دفعة اليوم)
+  await db.from("app_settings").update({ factory_dispatch_without_stock: true }).eq("id", true);
   try {
     await signInAndWait(page, BRANCH_JBH.phone, BRANCH_JBH.pin);
     await page.goto("/order");
@@ -120,7 +124,14 @@ test("the factory manager marks an order as out and sees what is left of a parti
     await page.getByRole("dialog").getByRole("button", { name: "أيوا، طلعت" }).click();
     await expect(page.getByRole("listitem", { name: "طلب فرع الجبيهة" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    // الفرع بيشوف "استلم" فوراً
+    await page.context().clearCookies();
+    await signInAndWait(page, BRANCH_JBH.phone, BRANCH_JBH.pin);
+    await page.goto("/orders");
+    await expect(page.getByRole("link", { name: "استلم الطلبية" }).first()).toBeVisible();
   } finally {
+    await db.from("app_settings").update({ factory_dispatch_without_stock: false }).eq("id", true);
     await db.from("staff_roles").delete().eq("staff_id", id).eq("role", "factory_manager");
   }
 });

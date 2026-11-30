@@ -49,7 +49,7 @@ async function Packaging({ searchParams }: { searchParams: SearchParams }) {
     packagingStock(store.id),
     packagingBelowMin(store.id),
   ]);
-  const requests = openForDispatch(loaded, new Date());
+  const requests = openForDispatch(loaded);
 
   return (
     <StaffScreen>

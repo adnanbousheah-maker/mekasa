@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireManager, requireStaff } from "@/features/auth/session";
 import type { SaveResult } from "@/features/settings/actions";
+import { getFeatures } from "@/features/settings/features";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import {
@@ -16,6 +17,7 @@ import {
   type ReceiveInput,
   type RoundInput,
 } from "./logic";
+import { loadDocuments, openForDispatch } from "./queries";
 
 export type OrderResult =
   { status: "error"; message: string; fefoOverride?: boolean } | { status: "done"; id: string };
@@ -166,19 +168,34 @@ export async function closeRequestAction(requestId: string): Promise<OrderResult
   return { status: "done", id: requestId };
 }
 
-/** فترة التجربة: "تم إخراج الطلبية" (طلعت برا النظام). مسؤول المصنع والأدمن، و IT بيطفيه. */
+/**
+ * "تم إخراج الطلبية": مسؤول المصنع (والأدمن) بيطلّع كل الطلب (أو الباقي منه) بكبسة وحدة.
+ * 30 نوفمبر: صار إخراج حقيقي (create_dispatch، من الأقدم تلقائياً)، مشان الفرع يقدر يستلم فوراً.
+ * قبل كان بيعلّم الطلب "طلع" بدون إخراج (mark_request_out) فالفرع ما كان يشوف "استلم". IT بيطفي الزر.
+ */
 export async function markRequestOutAction(requestId: string): Promise<OrderResult> {
   await requireStaff();
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) return { status: "error", message: "الطلب مش موجود" };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("mark_request_out", { p_request_id: requestId });
-  if (error) {
-    console.error("markRequestOut", error);
-    if (error.hint === "feature_off") return { status: "error", message: "هالزر انطفى" };
-    return error.code === "23514" ? { status: "error", message: "هالطلب مش مفتوح" } : messageFor(error);
-  }
-  refresh();
-  return { status: "done", id: requestId };
+  if (!(await getFeatures()).requestMarkOut) return { status: "error", message: "هالزر انطفى" };
+  const { requests } = await loadDocuments({
+    requests: { ids: [requestId], statuses: ["sent", "partial"] },
+    sinceDays: 30,
+  });
+  const request = openForDispatch(requests)[0];
+  if (!request) return { status: "error", message: "هالطلب مش مفتوح" };
+  return createDispatchAction({
+    toLocationId: request.requestingLocationId,
+    requestId: request.id,
+    confirmFefoOverride: false,
+    driverName: "",
+    closeRequest: false,
+    lines: request.lines.map((l) => ({
+      productId: l.productId,
+      wholeCakes: l.wholeCakes,
+      loosePieces: l.loosePieces,
+      requestLineId: l.lineId,
+    })),
+  });
 }
 
 /** توزيع اليوم: كل الطلبات مرة وحدة، والقديم بيتوزع بالعدل (dispatch_round). */

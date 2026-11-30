@@ -9,6 +9,8 @@ export interface CountProduct {
   nameAr: string | null;
   // null = قطع بس
   piecesPerCake: number | null;
+  // وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة (كيلو)
+  unit?: string | null;
   // مدة الحياة بالمصنع (أكثر من 7 = الدفعة بالتاريخ)
   shelfLifeDays: number;
 }
@@ -75,14 +77,19 @@ export async function listCountProducts(
   kind: "cake" | "packaging" | "sauce" = "cake",
 ): Promise<CountProduct[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("v_products")
-    .select("id, name_en, name_ar, effective_pieces_per_cake, effective_shelf_life_days")
-    .eq("is_active", true)
-    .eq("kind", kind)
-    .order("sort_order");
+  const [{ data, error }, { data: units }] = await Promise.all([
+    supabase
+      .from("v_products")
+      .select("id, name_en, name_ar, effective_pieces_per_cake, effective_shelf_life_days")
+      .eq("is_active", true)
+      .eq("kind", kind)
+      .order("sort_order"),
+    supabase.from("products").select("id, unit_label").not("unit_label", "is", null),
+  ]);
   if (error) throw new Error(`Could not load products: ${error.message}`);
+  const unitOf = new Map((units ?? []).map((u) => [u.id, u.unit_label]));
   return data.map((p) => ({
+    unit: unitOf.get(p.id!) ?? null,
     id: p.id!,
     nameEn: p.name_en!,
     nameAr: p.name_ar,
