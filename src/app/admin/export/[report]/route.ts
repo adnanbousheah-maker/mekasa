@@ -303,9 +303,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       if (!detail) return new Response("not found", { status: 404 });
       sheets = [
         sheet({
-          name: "الجرد",
+          name: `جرد ${detail.summary.locationName}`.slice(0, 31),
           rows: detail.lines,
           columns: [
+            // الموقع ويوم الجرد بكل سطر: الملف لحاله ما بيبين لأي فرع (1 ديسمبر: دابوق انقرأ صويفية)
+            { header: "الموقع", value: () => detail.summary.locationName, width: 14 },
+            { header: "يوم الجرد", value: () => detail.summary.businessDate, width: 12 },
             { header: "الصنف", value: (l: (typeof detail.lines)[number]) => l.productName, width: 28 },
             { header: "رقم الدفعة", value: (l) => l.dayNumber ?? "" },
             { header: "كيكات", value: (l) => l.wholeCakes },
@@ -334,7 +337,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           ],
         }),
       ];
-      break;
+      return excelResponse(
+        await buildWorkbook(sheets),
+        `mekasa-count-${detail.summary.businessDate}-${detail.summary.id.slice(0, 6)}`,
+      );
     }
     case "waste": {
       const wf = wasteFilter(search);
