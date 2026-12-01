@@ -108,6 +108,11 @@ test("the dispatcher sends it from the oldest batch, and the branch receives one
   await page.getByRole("checkbox", { name: /فحصت الباقي قدام السائق/ }).check();
   await confirm.click();
   await expect(page.getByText("انسجل الاستلام")).toBeVisible();
+  // النواقص صنف صنف بعد الاستلام: طلع كيكتين ووصل كيكة
+  const short = page.getByRole("table", { name: "النواقص" }).first();
+  await expect(short.getByRole("row", { name: /Flan/ })).toContainText("كيكتين");
+  await expect(short.getByRole("row", { name: /Flan/ })).toContainText("كيكة");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await stockOf("DBQ", "Flan")).toBe(before + 10 - 2);
   const waste = await lastWaste("DBQ");
   expect(waste).toMatchObject({

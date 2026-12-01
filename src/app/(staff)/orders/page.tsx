@@ -18,6 +18,8 @@ import {
   type RequestDoc,
 } from "@/features/orders/queries";
 import { formatClock } from "@/lib/time";
+import { formatQuantity, unitOf } from "@/lib/units";
+import { ProductName } from "@/components/ui/ProductName";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -136,7 +138,10 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                       </div>
                     </div>
                     {d.status === "received" && receivedDiff(d) && (
-                      <span className="text-sm font-semibold text-danger-text">{receivedDiff(d)}</span>
+                      <>
+                        <span className="text-sm font-semibold text-danger-text">{receivedDiff(d)}</span>
+                        <ReceiptDiff dispatch={d} />
+                      </>
                     )}
                     {d.status === "in_transit" && (
                       <Link
@@ -177,6 +182,9 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                 </span>
               </div>
               <span className="text-sm text-muted">{sent(d)}</span>
+              {e.kind === "incoming" && d.status === "received" && receivedDiff(d) && (
+                <ReceiptDiff dispatch={d} />
+              )}
               {e.kind === "incoming" && d.status === "in_transit" && (
                 <Link
                   href={`/receive/${d.id}`}
@@ -222,5 +230,41 @@ function RequestButtons({ request: r, now }: { request: RequestDoc; now: Date })
         </Link>
       )}
     </div>
+  );
+}
+
+/** النواقص بعد الاستلام (1 ديسمبر): كل صنف وصل غير اللي طلع، لمسؤول الفرع والموظفين. */
+function ReceiptDiff({ dispatch }: { dispatch: DispatchDoc }) {
+  const amount = (pieces: number, l: DispatchDoc["lines"][number]) =>
+    l.kind === "sauce" || l.unit
+      ? `${pieces} ${unitOf(l)}`
+      : dispatch.isPackaging
+        ? `${pieces} حبة`
+        : formatQuantity(pieces, l.piecesPerCake);
+  const rows = dispatch.lines.filter((l) => l.received && l.received.qtyPieces !== l.qtyPieces);
+  if (rows.length === 0) return null;
+  return (
+    <table aria-label="النواقص" className="w-full text-sm">
+      <thead>
+        <tr className="text-muted">
+          <th className="pb-1 text-start font-normal">الصنف</th>
+          <th className="pb-1 text-center font-normal">طلع</th>
+          <th className="pb-1 text-center font-normal">وصل</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((l) => (
+          <tr key={l.lineId} className="border-t border-line">
+            <td className="py-1.5 text-start">
+              <ProductName name={l.productName} />
+            </td>
+            <td className="py-1.5 text-center">{amount(l.qtyPieces, l)}</td>
+            <td className="py-1.5 text-center font-semibold text-danger-text">
+              {amount(l.received!.qtyPieces, l)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
