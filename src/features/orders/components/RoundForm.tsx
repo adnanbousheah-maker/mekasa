@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { Stepper } from "@/components/ui/Stepper";
 import { batchLabel } from "@/lib/batch-label";
@@ -11,6 +12,16 @@ import { asWholeCakes, fairAllocate, type BatchPick } from "../logic";
 import type { FactoryBatchStock, RequestDoc } from "../queries";
 
 type Qty = { wholeCakes: number; loosePieces: number };
+// أصناف ممكن المصنع يضيفها على طلب ما طلبها (2 ديسمبر)
+export type RoundProduct = {
+  id: string;
+  nameEn: string;
+  piecesPerCake: number | null;
+  kind: string;
+  unit: string | null;
+};
+type RoundLine =
+  RequestDoc["lines"][number] | (Omit<RequestDoc["lines"][number], "lineId"> & { lineId: null });
 const keyOf = (requestId: string, productId: string) => `${requestId}:${productId}`;
 
 /** توزيع اليوم: كل طلبات الفروع مع بعض، والدفعات القديمة بتتوزع على الكل حسب الطلب. */
@@ -21,8 +32,10 @@ export function RoundForm({
   sauces = [],
   cakesOnly = false,
   allowShort = false,
+  catalog = [],
 }: {
   requests: RequestDoc[];
+  catalog?: RoundProduct[];
   batches: FactoryBatchStock[];
   // إعداد الأدمن: المصنع بيطلّع كيكات كاملة بس (بدون خانة قطع)
   cakesOnly?: boolean;
@@ -48,6 +61,31 @@ export function RoundForm({
     ),
   );
   const [drivers, setDrivers] = useState<Record<string, string>>({});
+  // أصناف انضافت على كل طلب (ما كانت مطلوبة)
+  const [extras, setExtras] = useState<Record<string, string[]>>({});
+  const [addingFor, setAddingFor] = useState<string | null>(null);
+  const linesOf = (r: RequestDoc): RoundLine[] => [
+    ...r.lines,
+    ...(extras[r.id] ?? []).flatMap((id) => {
+      const p = catalog.find((c) => c.id === id);
+      if (!p) return [];
+      return [
+        {
+          lineId: null,
+          productId: p.id,
+          productName: p.nameEn,
+          kind: p.kind as RequestDoc["lines"][number]["kind"],
+          unit: p.unit,
+          piecesPerCake: p.piecesPerCake,
+          wholeCakes: 0,
+          loosePieces: 0,
+          qtyPieces: 0,
+          suggestedPieces: null,
+          dispatchedPieces: 0,
+        },
+      ];
+    }),
+  ];
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
 
@@ -55,7 +93,7 @@ export function RoundForm({
     (qty[key]?.wholeCakes ?? 0) * (ppc ?? 0) + (qty[key]?.loosePieces ?? 0);
 
   // لكل صنف: التوزيع على كل الطلبات
-  const productIds = [...new Set(requests.flatMap((r) => r.lines.map((l) => l.productId)))];
+  const productIds = [...new Set(requests.flatMap((r) => linesOf(r).map((l) => l.productId)))];
   const allocation = new Map<string, BatchPick[]>();
   const short = new Map<string, number>();
   for (const productId of productIds.filter((id) => !isSauce(id))) {
@@ -64,7 +102,7 @@ export function RoundForm({
     const { byLine, short: missing } = fairAllocate(
       productBatches,
       requests
-        .filter((r) => r.lines.some((l) => l.productId === productId))
+        .filter((r) => linesOf(r).some((l) => l.productId === productId))
         .map((r) => ({ key: keyOf(r.id, productId), qty: piecesOf(keyOf(r.id, productId), ppc) })),
       ppc,
     );
@@ -80,7 +118,7 @@ export function RoundForm({
         requests.map((r) => ({
           requestId: r.id,
           driverName: drivers[r.id] ?? "",
-          lines: r.lines.map((l) => ({
+          lines: linesOf(r).map((l) => ({
             productId: l.productId,
             requestLineId: l.lineId,
             wholeCakes: l.piecesPerCake === null ? 0 : (qty[keyOf(r.id, l.productId)]?.wholeCakes ?? 0),
@@ -116,7 +154,7 @@ export function RoundForm({
                 className="h-12 rounded-xl border border-line-strong bg-surface px-3 text-base"
               />
             </label>
-            {r.lines.map((line) => {
+            {linesOf(r).map((line) => {
               const l = {
                 ...line,
                 piecesPerCake: line.productId in sizes ? sizes[line.productId] : line.piecesPerCake,
@@ -133,7 +171,9 @@ export function RoundForm({
                   <div className="flex items-center justify-between gap-2">
                     <ProductName name={l.productName} className="font-semibold" />
                     <span className="text-[13px] text-muted">
-                      طلبوا {unit ? `${l.qtyPieces} ${unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}
+                      {l.lineId === null
+                        ? "ما انطلب"
+                        : `طلبوا ${unit ? `${l.qtyPieces} ${unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}`}
                     </span>
                   </div>
                   <div
@@ -175,6 +215,15 @@ export function RoundForm({
                 </div>
               );
             })}
+            {catalog.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setAddingFor(r.id)}
+                className="h-12 w-full rounded-xl border border-dashed border-line-dashed text-[15px] text-muted"
+              >
+                + أضف صنف ما انطلب لـ{r.fromName}
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -189,7 +238,7 @@ export function RoundForm({
               {allowShort ? "الناقص بيطلع على دفعة اليوم:" : "ستوك المصنع ما بيكفي:"}{" "}
               {[...short.entries()]
                 .map(([productId, missing]) => {
-                  const line = requests.flatMap((r) => r.lines).find((l) => l.productId === productId)!;
+                  const line = requests.flatMap(linesOf).find((l) => l.productId === productId)!;
                   return `${line.productName} ناقص ${formatQuantityCompact(missing, line.piecesPerCake)}`;
                 })
                 .join("، ")}
@@ -213,6 +262,31 @@ export function RoundForm({
           </button>
         </div>
       </div>
+
+      <Dialog open={addingFor !== null} onClose={() => setAddingFor(null)} title="أضف صنف ما انطلب">
+        <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
+          {catalog
+            .filter((p) => {
+              const r = requests.find((x) => x.id === addingFor);
+              return r ? !linesOf(r).some((l) => l.productId === p.id) : false;
+            })
+            .map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = addingFor!;
+                    setExtras((e) => ({ ...e, [id]: [...(e[id] ?? []), p.id] }));
+                    setAddingFor(null);
+                  }}
+                  className="flex h-12 w-full items-center rounded-xl px-3 hover:bg-quiet"
+                >
+                  <ProductName name={p.nameEn} />
+                </button>
+              </li>
+            ))}
+        </ul>
+      </Dialog>
     </>
   );
 }

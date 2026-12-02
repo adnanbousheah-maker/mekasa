@@ -58,6 +58,13 @@ async function Round() {
           sauces={products.filter((p) => p.kind === "sauce").map((p) => p.id)}
           cakesOnly={!piecesEnabled}
           allowShort={allowShort}
+          catalog={products.map((p) => ({
+            id: p.id,
+            nameEn: p.nameEn,
+            piecesPerCake: p.piecesPerCake,
+            kind: p.kind,
+            unit: p.unit,
+          }))}
         />
       )}
     </StaffScreen>

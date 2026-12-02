@@ -33,7 +33,8 @@ export default function OrdersPage({ searchParams }: { searchParams: SearchParam
 }
 
 type Entry =
-  | { kind: "request"; at: string; request: RequestDoc; dispatch: DispatchDoc | undefined }
+  // الطلب ممكن يطلع على أكثر من دفعة، وكل دفعة إلها استلام لحالها (2 ديسمبر)
+  | { kind: "request"; at: string; request: RequestDoc; dispatches: DispatchDoc[] }
   | { kind: "incoming"; at: string; dispatch: DispatchDoc }
   | { kind: "outgoing"; at: string; dispatch: DispatchDoc };
 
@@ -64,7 +65,9 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
         kind: "request" as const,
         at: r.requestedAt,
         request: r,
-        dispatch: incoming.find((d) => d.requestId === r.id),
+        dispatches: incoming
+          .filter((d) => d.requestId === r.id && d.status !== "cancelled")
+          .sort((a, b) => a.dispatchedAt.localeCompare(b.dispatchedAt)),
       })),
     ...incoming
       .filter((d) => !d.requestId)
@@ -112,7 +115,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
       <ul className="flex flex-col gap-3">
         {entries.map((e) => {
           if (e.kind === "request") {
-            const { request: r, dispatch: d } = e;
+            const { request: r, dispatches: ds } = e;
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -125,32 +128,38 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                     {REQUEST_STATUS_LABELS[r.status]}
                   </span>
                 </div>
-                {d ? (
+                {ds.length > 0 ? (
                   <>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div className="flex flex-col rounded-xl bg-quiet p-2.5">
-                        <span className="text-muted">طلبت</span>
-                        <span className="font-semibold">{linesSummary(r.lines, r.isPackaging)}</span>
-                      </div>
-                      <div className="flex flex-col rounded-xl bg-info-soft p-2.5">
-                        <span className="text-info-text">طلع {formatClock(new Date(d.dispatchedAt))}</span>
-                        <span className="font-semibold">{sent(d)}</span>
-                      </div>
+                    <div className="flex flex-col rounded-xl bg-quiet p-2.5 text-sm">
+                      <span className="text-muted">طلبت</span>
+                      <span className="font-semibold">{linesSummary(r.lines, r.isPackaging)}</span>
                     </div>
-                    {d.status === "received" && receivedDiff(d) && (
-                      <>
-                        <span className="text-sm font-semibold text-danger-text">{receivedDiff(d)}</span>
-                        <ReceiptDiff dispatch={d} />
-                      </>
-                    )}
-                    {d.status === "in_transit" && (
-                      <Link
-                        href={`/receive/${d.id}`}
-                        className="flex h-12 items-center justify-center rounded-xl bg-ink font-semibold text-white"
-                      >
-                        استلم الطلبية
-                      </Link>
-                    )}
+                    {ds.map((d, i) => (
+                      <div key={d.id} className="flex flex-col gap-2">
+                        <div className="flex flex-col rounded-xl bg-info-soft p-2.5 text-sm">
+                          <span className="text-info-text">
+                            {ds.length > 1 ? `الدفعة ${i + 1} · ` : ""}طلع{" "}
+                            {formatClock(new Date(d.dispatchedAt))}
+                            {d.status === "received" ? " · مستلم" : " · بالطريق"}
+                          </span>
+                          <span className="font-semibold">{sent(d)}</span>
+                        </div>
+                        {d.status === "received" && receivedDiff(d) && (
+                          <>
+                            <span className="text-sm font-semibold text-danger-text">{receivedDiff(d)}</span>
+                            <ReceiptDiff dispatch={d} />
+                          </>
+                        )}
+                        {d.status === "in_transit" && (
+                          <Link
+                            href={`/receive/${d.id}`}
+                            className="flex h-12 items-center justify-center rounded-xl bg-ink font-semibold text-white"
+                          >
+                            {ds.length > 1 ? `استلم الدفعة ${i + 1}` : "استلم الطلبية"}
+                          </Link>
+                        )}
+                      </div>
+                    ))}
                   </>
                 ) : (
                   <span className="text-sm text-muted">

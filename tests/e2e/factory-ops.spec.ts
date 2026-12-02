@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { BRANCH_JBH, FACTORY, MANAGER, serviceClient, signInAndWait, updateAppSettings } from "./support";
+import {
+  BRANCH_DBQ,
+  BRANCH_JBH,
+  FACTORY,
+  MANAGER,
+  serviceClient,
+  signInAndWait,
+  updateAppSettings,
+} from "./support";
 
 // 22 نوفمبر: التطليع بدون ستوك، الطلب على دفعتين، وتقرير مسؤول المصنع
 test.describe.configure({ mode: "serial" });
@@ -72,6 +80,52 @@ test("an order goes out in two parts, the second from today's batch without stoc
     await page.getByRole("button", { name: "تأكيد الإخراج" }).click();
     await expect(page.getByRole("heading", { name: "طلبات الفروع" })).toBeVisible();
     await expect(page.getByRole("listitem", { name: "طلب فرع الجبيهة" })).toHaveCount(0);
+
+    // الفرع بيستلم كل دفعة لحالها (2 ديسمبر: الدفعة الثانية ما كان إلها زر استلام)
+    await page.context().clearCookies();
+    await signInAndWait(page, BRANCH_JBH.phone, BRANCH_JBH.pin);
+    await page.goto("/orders");
+    await expect(page.getByRole("link", { name: "استلم الدفعة 1" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "استلم الدفعة 2" }).first()).toBeVisible();
+  } finally {
+    await restore();
+  }
+});
+
+test("the daily round can add an item the branch did not order", async ({ page }) => {
+  await signInAndWait(page, BRANCH_DBQ.phone, BRANCH_DBQ.pin);
+  await page.goto("/order");
+  await expect(page.getByRole("listitem", { name: "Carrot" })).toBeVisible();
+  for (const item of await page.getByRole("listitem").all()) {
+    const box = item.getByRole("textbox", { name: "كيكات" });
+    if (await box.count()) await box.fill("0");
+  }
+  await page.getByRole("listitem", { name: "Latte" }).getByRole("textbox", { name: "كيكات" }).fill("1");
+  await page.getByRole("button", { name: "مراجعة الطلب" }).click();
+  await page.getByRole("button", { name: "إرسال الطلب للمصنع" }).click();
+  await expect(page.getByText("انبعت طلبك للمصنع")).toBeVisible();
+
+  const restore = await updateAppSettings({ factory_dispatch_without_stock: true });
+  try {
+    await page.context().clearCookies();
+    await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    await page.goto("/factory/round");
+    // طلب دابوق الجديد (Latte بس) آخر واحد
+    const branch = page.getByRole("listitem", { name: "توزيع فرع دابوق" }).last();
+    await branch.getByRole("button", { name: /أضف صنف ما انطلب/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Carrot" }).click();
+    await expect(branch.getByText("ما انطلب", { exact: true })).toBeVisible();
+    await branch.getByRole("button", { name: "زيد كيكة Carrot لـدابوق" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.getByRole("button", { name: /^طلّع/ }).click();
+    await expect(page.getByRole("heading", { name: "طلبات الفروع" })).toBeVisible();
+
+    const { data } = await db
+      .from("dispatch_lines")
+      .select("qty_pieces, products!inner(name_en)")
+      .eq("products.name_en", "Carrot")
+      .is("request_line_id", null);
+    expect(data?.some((l) => l.qty_pieces === 10)).toBe(true);
   } finally {
     await restore();
   }
