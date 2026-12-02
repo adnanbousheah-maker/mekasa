@@ -220,3 +220,32 @@ export async function setMaterialActiveAction(materialId: string, active: boolea
   refresh();
   return { status: "done" };
 }
+
+const correctionSchema = z.object({
+  lineId: z.uuid(),
+  unitId: z.uuid().nullable(),
+  qty: z.number().min(0, "الكمية مش منطقية").max(100000, "الكمية كبيرة كثير"),
+  reason: z.string().trim().min(3, "اكتب السبب (3 أحرف على الأقل)").max(300),
+});
+
+/** الأدمن بيصحّح سطر بجرد مواد مؤكد، بسبب إجباري. بينسجل بسجل التعديلات باسمه. */
+export async function correctRawCountLineAction(input: z.input<typeof correctionSchema>): Promise<RawResult> {
+  await requireAdmin();
+  const parsed = correctionSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_correct_raw_count_line", {
+    p_line_id: parsed.data.lineId,
+    // null = الوحدة الأساسية (الأنواع المولّدة ما بتعرف إنه بيقبل null)
+    p_unit_id: parsed.data.unitId as string,
+    p_qty: parsed.data.qty,
+    p_reason: parsed.data.reason,
+  });
+  if (error) {
+    console.error("correctRawCountLine", error);
+    if (error.code === "42501") return fail("التصحيح للأدمن بس");
+    return fail(error.code === "23514" ? "في معلومة مش منطقية" : "ما انحفظ. جرّب كمان مرة.");
+  }
+  refresh();
+  return { status: "done" };
+}

@@ -8,7 +8,8 @@ import { ExportButton, PageHeader } from "@/features/admin/components/AdminBits"
 import { AddUnit, NewMaterialButton, UnitEditor } from "@/features/raw/components/AdminRawControls";
 import { RawImportButton } from "@/features/raw/components/RawImport";
 import { amount, daysLeftLabel, daysTone } from "@/features/raw/logic";
-import { listRawMaterials, recentRawMoves } from "@/features/raw/queries";
+import { listRawMaterials, recentRawCounts, recentRawMoves } from "@/features/raw/queries";
+import Link from "next/link";
 import { InlineField } from "@/features/settings/components/InlineField";
 import { CategorySelect } from "@/features/lists/components/CategorySelect";
 import { categoryChoices } from "@/features/lists/queries";
@@ -47,11 +48,12 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
   const editor = canEdit(await requireManager());
   const f = rawFilter(await searchParams);
   await connection();
-  const [allMaterials, moves, categories, rawOptions] = await Promise.all([
+  const [allMaterials, moves, categories, rawOptions, counts] = await Promise.all([
     listRawMaterials(true),
     recentRawMoves(20),
     categoryChoices("raw_categories"),
     listOptions("raw_categories"),
+    recentRawCounts(10),
   ]);
   const parentOf = new Map(rawOptions.map((c) => [c.id, c.parentId]));
   const materials = applyRawFilter(allMaterials, f, (id) => parentOf.get(id) ?? null);
@@ -216,6 +218,27 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
           </tbody>
         </table>
       </div>
+      <section
+        aria-label="آخر جرودات المواد"
+        className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5"
+      >
+        <h2 className="text-[17px] font-bold">آخر جرودات المواد</h2>
+        {counts.length === 0 && <span className="text-sm text-muted">ما في جرودات لسا.</span>}
+        {counts.map((c) => (
+          <Link
+            key={c.id}
+            href={`/admin/raw/counts/${c.id}`}
+            className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-line-soft py-2 text-sm last:border-b-0"
+          >
+            <span className="font-semibold">
+              {c.locationName} · {when(c.startedAt)}
+            </span>
+            <span className="text-muted">
+              {c.lineCount} مادة · {c.countedBy} · {editor ? "شوف وصحّح" : "شوف"}
+            </span>
+          </Link>
+        ))}
+      </section>
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-[17px] font-bold">آخر الحركات</h2>
         {moves.length === 0 && <span className="text-sm text-muted">ما في حركات لسا.</span>}

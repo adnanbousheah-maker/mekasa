@@ -126,3 +126,145 @@ export async function recentRawMoves(limit = 30): Promise<RawMove[]> {
     by: (m.created_by && nameOf.get(m.created_by)) || "",
   }));
 }
+
+// ─── جرودات المواد (الأدمن بيصحّح بسبب، 2 ديسمبر) ─────────────────────
+
+export interface RawCountSummary {
+  id: string;
+  startedAt: string;
+  locationName: string;
+  countedBy: string;
+  lineCount: number;
+}
+
+async function staffNames(supabase: Awaited<ReturnType<typeof createClient>>, ids: string[]) {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return new Map<string, string>();
+  const { data } = await supabase.from("v_staff_names").select("id, full_name").in("id", unique);
+  return new Map((data ?? []).map((n) => [n.id!, n.full_name!]));
+}
+
+/** آخر جرودات المواد المؤكدة. */
+export async function recentRawCounts(limit = 10): Promise<RawCountSummary[]> {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("raw_counts")
+    .select("id, started_at, counted_by, location:locations(name), raw_count_lines(count)")
+    .eq("status", "confirmed")
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`Could not load raw counts: ${error.message}`);
+  const names = await staffNames(
+    supabase,
+    data.map((c) => c.counted_by),
+  );
+  return data.map((c) => ({
+    id: c.id,
+    startedAt: c.started_at,
+    locationName: c.location.name,
+    countedBy: names.get(c.counted_by) ?? "",
+    lineCount: c.raw_count_lines[0]?.count ?? 0,
+  }));
+}
+
+export interface RawCountLineRow {
+  id: string;
+  materialName: string;
+  baseUnit: string;
+  qtyBase: number;
+  enteredQty: number;
+  unitId: string | null;
+  unitName: string | null;
+  // أكثر من تعبئة (مثلاً "كيسين + 3 كيلو"): بيبين المجموع بس
+  multiUnit: boolean;
+  units: { id: string; name: string; factor: number }[];
+}
+
+export interface RawCountCorrection {
+  id: number;
+  at: string;
+  by: string;
+  reason: string | null;
+  materialName: string;
+  before: number;
+  after: number;
+  baseUnit: string;
+}
+
+export interface RawCountDetail extends RawCountSummary {
+  lines: RawCountLineRow[];
+  corrections: RawCountCorrection[];
+}
+
+export async function getRawCount(id: string): Promise<RawCountDetail | null> {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data: c, error } = await supabase
+    .from("raw_counts")
+    .select(
+      "id, started_at, counted_by, location:locations(name), raw_count_lines(id, qty_base, entered_qty, entered_unit_id, entered_parts, material:raw_materials(name, base_unit, sort_order, raw_material_units(id, unit_name, factor_to_base, is_active)))",
+    )
+    .eq("id", id)
+    .eq("status", "confirmed")
+    .maybeSingle();
+  if (error) throw new Error(`Could not load raw count: ${error.message}`);
+  if (!c) return null;
+  const lineIds = c.raw_count_lines.map((l) => l.id);
+  const { data: audit } = lineIds.length
+    ? await supabase
+        .from("audit_log")
+        .select("id, row_id, changed_at, changed_by, reason, old_values, new_values")
+        .eq("table_name", "raw_count_lines")
+        .in("row_id", lineIds)
+        .order("id", { ascending: false })
+    : { data: [] };
+  const names = await staffNames(supabase, [c.counted_by, ...(audit ?? []).map((a) => a.changed_by ?? "")]);
+  const lineById = new Map(c.raw_count_lines.map((l) => [l.id, l]));
+  return {
+    id: c.id,
+    startedAt: c.started_at,
+    locationName: c.location.name,
+    countedBy: names.get(c.counted_by) ?? "",
+    lineCount: c.raw_count_lines.length,
+    lines: [...c.raw_count_lines]
+      .sort(
+        (a, b) =>
+          a.material.sort_order - b.material.sort_order || a.material.name.localeCompare(b.material.name),
+      )
+      .map((l) => {
+        const units = l.material.raw_material_units.map((u) => ({
+          id: u.id,
+          name: u.unit_name,
+          factor: Number(u.factor_to_base),
+        }));
+        return {
+          id: l.id,
+          materialName: l.material.name,
+          baseUnit: l.material.base_unit,
+          qtyBase: Number(l.qty_base),
+          enteredQty: Number(l.entered_qty),
+          unitId: l.entered_unit_id,
+          unitName: units.find((u) => u.id === l.entered_unit_id)?.name ?? null,
+          multiUnit: l.entered_parts !== null,
+          units: l.material.raw_material_units
+            .filter((u) => u.is_active || u.id === l.entered_unit_id)
+            .map((u) => ({ id: u.id, name: u.unit_name, factor: Number(u.factor_to_base) })),
+        };
+      }),
+    corrections: (audit ?? []).map((a) => {
+      const line = lineById.get(a.row_id);
+      const value = (v: unknown) => Number((v as { qty_base?: number } | null)?.qty_base ?? 0);
+      return {
+        id: a.id,
+        at: a.changed_at,
+        by: (a.changed_by && names.get(a.changed_by)) || "",
+        reason: a.reason,
+        materialName: line?.material.name ?? "",
+        before: value(a.old_values),
+        after: value(a.new_values),
+        baseUnit: line?.material.base_unit ?? "",
+      };
+    }),
+  };
+}

@@ -79,6 +79,23 @@ test.describe("admin", () => {
     expect((await page.request.get("/admin/export/raw")).status()).toBe(200);
   });
 
+  test("the admin corrects a line of a confirmed raw count, with a reason", async ({ page }) => {
+    await signInAndWait(page, ADMIN.phone, ADMIN.pin);
+    await page.goto("/admin/raw");
+    await page.getByRole("region", { name: "آخر جرودات المواد" }).getByRole("link").first().click();
+    await expect(page.getByRole("heading", { name: /جرد مواد/ })).toBeVisible();
+    const row = page.getByRole("table", { name: "أسطر الجرد" }).getByRole("row", { name: "طحين" });
+    await row.getByRole("button", { name: "صحّح طحين" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("الكمية").fill("7");
+    await dialog.getByLabel("الوحدة").selectOption({ label: "كيلو" });
+    await dialog.getByLabel("السبب").fill("انكتب كيس بدل كيلو");
+    await dialog.getByRole("button", { name: "احفظ التصحيح" }).click();
+    await expect(row).toContainText("7 كيلو");
+    await expect(page.getByRole("region", { name: "التصحيحات" })).toContainText("انكتب كيس بدل كيلو");
+    await expect(page.getByRole("region", { name: "التصحيحات" })).toContainText(ADMIN.name);
+  });
+
   test("the admin counts raw materials from an Excel file", async ({ page }) => {
     await signInAndWait(page, ADMIN.phone, ADMIN.pin);
     // القالب بينزل وفيه المواد الموجودة
