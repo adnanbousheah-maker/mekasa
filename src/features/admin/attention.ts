@@ -158,7 +158,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
       title: `فرق استلام بـ${d.toName}`,
       sub: `${line.productName}: طلع ${formatQuantityCompact(line.qtyPieces, line.piecesPerCake)} ووصل ${formatQuantityCompact(line.received!.qtyPieces, line.piecesPerCake)}${line.received!.note ? ` · ${line.received!.note}` : ""}`,
       action: "شوف",
-      href: `/admin/orders?filter=diff&id=${d.requestId ?? d.id}`,
+      href: `/admin/orders?filter=diff&id=${d.id}`,
     });
   }
   const lowRaw = raw.filter((m) => m.belowMin);

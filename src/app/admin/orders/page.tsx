@@ -94,6 +94,9 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   const filter = typeof params.filter === "string" ? params.filter : "all";
+  // فرق بالاستلام حتى لو الطلب لسا "طلع جزء" (2 ديسمبر: التنبيه كان يبين والفلتر فاضي)
+  const hasDiff = (m: Move) =>
+    !!m.dispatch && m.dispatch.status === "received" && hasOpenDifference(m.dispatch);
   const visible = moves.filter((m) =>
     filter === "all"
       ? true
@@ -102,12 +105,17 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
         : filter === "road"
           ? m.state === "road" || m.state === "late"
           : filter === "diff"
-            ? m.state === "diff"
+            ? hasDiff(m)
             : filter === "move"
               ? m.dispatch?.kind === "transfer" || m.dispatch?.kind === "return"
               : true,
   );
-  const selected = visible.find((m) => m.id === params.id) ?? visible[0] ?? null;
+  // الرابط ممكن يكون برقم الطلب أو برقم الإخراج (تنبيه فرق الاستلام)
+  const selected =
+    visible.find((m) => m.id === params.id) ??
+    visible.find((m) => m.dispatch?.id === params.id) ??
+    visible[0] ??
+    null;
   const count = (states: Move["state"][]) => moves.filter((m) => states.includes(m.state)).length;
   const href = (f: string, id?: string) => `/admin/orders?filter=${f}${id ? `&id=${id}` : ""}`;
 
@@ -155,7 +163,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
           { value: "all", label: "الكل" },
           { value: "wait", label: `بانتظار الإخراج (${count(["wait", "approve", "partial"])})` },
           { value: "road", label: `بالطريق (${count(["road", "late"])})` },
-          { value: "diff", label: `فيها فرق (${count(["diff"])})` },
+          { value: "diff", label: `فيها فرق (${moves.filter(hasDiff).length})` },
           { value: "move", label: "تحويل وإرجاع" },
         ]}
       />
