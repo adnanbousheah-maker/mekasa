@@ -12,15 +12,16 @@ import { loadDocuments } from "@/features/orders/queries";
 import { addDays } from "@/features/reports/format";
 import {
   consumptionSince,
+  dailyMinLevels,
   listCounts,
   listWaste,
   minLevels,
-  parLevels,
   stockByProduct,
 } from "@/features/reports/queries";
 import { listStaff } from "@/features/staff/queries";
 import { ROLE_LABELS } from "@/features/staff/roles";
-import { businessDate, formatClock, formatLongDate } from "@/lib/time";
+import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
+import { businessDate, countDay, formatClock, formatLongDate } from "@/lib/time";
 import { countWord, formatQuantity, formatQuantityCompact } from "@/lib/units";
 
 type Params = Promise<{ id: string }>;
@@ -71,10 +72,16 @@ async function Location({ params }: { params: Params }) {
   const isBranch = loc.kind === "branch";
   const isPackaging = loc.kind === "packaging";
 
-  const [items, stock, par, min, use, near, docs, counts, waste, staff] = await Promise.all([
+  // الحد الأدنى حسب اليوم (الفروع والمصنع): حد يوم الجرد (الجرد بعد نص الليل لحد 5 الصبح على اليوم اللي قبل)،
+  // وحد بكرا اللي عليه بتنحسب الطلبية. بدون حد لليوم = الحد العام. نفس v_below_min والطلب.
+  const withDays = loc.kind !== "packaging";
+  const day = countDay(new Date());
+  const todayNo = dayNumberOf(day);
+  const tomorrowNo = dayNumberOf(addDays(day, 1));
+  const [items, stock, daily, min, use, near, docs, counts, waste, staff] = await Promise.all([
     locationItems(loc.kind),
     stockByProduct(),
-    parLevels(),
+    withDays ? dailyMinLevels(loc.id) : Promise.resolve(new Map<string, Map<number, number>>()),
     minLevels(),
     consumptionSince(addDays(today, -6)),
     isBranch ? nearExpiryAt(loc.id) : Promise.resolve(new Set<string>()),
@@ -90,8 +97,10 @@ async function Location({ params }: { params: Params }) {
 
   const qty = (pieces: number, ppc: number | null) =>
     isPackaging ? `${pieces} حبة` : formatQuantity(pieces, ppc);
+  const minOn = (productId: string, dayNo: number) =>
+    daily.get(productId)?.get(dayNo) ?? min.get(productId)?.get(loc.id);
   const lowCount = items.filter((p) => {
-    const floor = min.get(p.id)?.get(loc.id);
+    const floor = minOn(p.id, todayNo);
     return floor !== undefined && (stock.get(p.id)?.get(loc.id) ?? 0) < floor;
   }).length;
   const people = staff.filter(
@@ -149,6 +158,13 @@ async function Location({ params }: { params: Params }) {
           </Link>
         }
       >
+        {withDays && (
+          <p className="text-[13px] text-muted">
+            الأحمر = الموجود أقل من أدنى اليوم.{" "}
+            {isBranch ? "طلبية الفرع المقترحة = أدنى بكرا × 1.25 − الموجود. " : ""}
+            يوم الجرد بيخلص 5 الصبح.
+          </p>
+        )}
         <div className="scroll-hint overflow-x-auto">
           <table className="w-full min-w-[460px] border-collapse text-sm">
             <thead>
@@ -159,14 +175,14 @@ async function Location({ params }: { params: Params }) {
                 <th scope="col" className="px-3 py-2.5 font-semibold">
                   الموجود
                 </th>
-                {isBranch && (
+                <th scope="col" className="px-3 py-2.5 font-semibold">
+                  {withDays ? `أدنى اليوم (${DAY_NAMES[todayNo]})` : "الأدنى"}
+                </th>
+                {withDays && (
                   <th scope="col" className="px-3 py-2.5 font-semibold">
-                    المطلوب
+                    أدنى بكرا ({DAY_NAMES[tomorrowNo]})
                   </th>
                 )}
-                <th scope="col" className="px-3 py-2.5 font-semibold">
-                  الأدنى
-                </th>
                 {!isPackaging && (
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     استهلاك 7 أيام
@@ -177,7 +193,8 @@ async function Location({ params }: { params: Params }) {
             <tbody>
               {items.map((p) => {
                 const have = stock.get(p.id)?.get(loc.id) ?? 0;
-                const floor = min.get(p.id)?.get(loc.id);
+                const floor = minOn(p.id, todayNo);
+                const next = minOn(p.id, tomorrowNo);
                 const low = floor !== undefined && have < floor;
                 const used = use.get(p.id)?.get(loc.id);
                 return (
@@ -195,14 +212,14 @@ async function Location({ params }: { params: Params }) {
                     >
                       {qty(Math.max(0, have), p.piecesPerCake)}
                     </td>
-                    {isBranch && (
-                      <td className="px-3 py-2 text-center tabular-nums">
-                        {qty(par.get(p.id)?.get(loc.id) ?? 0, p.piecesPerCake)}
-                      </td>
-                    )}
                     <td className="px-3 py-2 text-center tabular-nums">
                       {floor === undefined ? "—" : qty(floor, p.piecesPerCake)}
                     </td>
+                    {withDays && (
+                      <td className="px-3 py-2 text-center text-muted tabular-nums">
+                        {next === undefined ? "—" : qty(next, p.piecesPerCake)}
+                      </td>
+                    )}
                     {!isPackaging && (
                       <td className="px-3 py-2 text-center text-muted tabular-nums">
                         {used ? formatQuantityCompact(used, p.piecesPerCake) : "—"}

@@ -180,6 +180,11 @@ test.describe("admin", () => {
       await expect(page.getByRole("region", { name: section })).toBeVisible();
     }
     await expect(page.getByRole("region", { name: "الموظفين" })).toContainText(BRANCH_DBQ.name);
+    // حد اليوم وحد بكرا (مش "المطلوب" القديم)
+    const stockTable = page.getByRole("region", { name: "الستوك والحدود" });
+    await expect(stockTable.getByRole("columnheader", { name: /أدنى اليوم/ })).toBeVisible();
+    await expect(stockTable.getByRole("columnheader", { name: /أدنى بكرا/ })).toBeVisible();
+    await expect(stockTable.getByRole("columnheader", { name: "المطلوب" })).toHaveCount(0);
     await page.goto("/admin/locations");
     await page.getByRole("link", { name: "مستودع التغليف" }).click();
     await expect(page.getByRole("region", { name: "مواد التغليف" })).toContainText("Cake Box");
