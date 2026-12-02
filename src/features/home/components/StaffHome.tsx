@@ -247,6 +247,7 @@ function BranchTasks({ data }: { data: BranchHomeData | null }) {
           description="علب وأكياس من مستودع التغليف"
           icon={<BoxIcon />}
         />
+        <TaskLink href="/order/raw" title="مواد خام" description="كاكاو وغيره من المصنع" icon={<BoxIcon />} />
       </nav>
       <div className="grid grid-cols-2 gap-3">
         <Link
@@ -521,6 +522,12 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
               href="/factory/raw/move"
               title="استلام مواد من مورد"
               icon={<TruckIcon size={24} />}
+            />
+            <TaskLink
+              variant="tile"
+              href="/factory/raw/requests"
+              title="مواد خام للفروع"
+              icon={<CartIcon size={24} />}
             />
           </TileGroup>
         </>

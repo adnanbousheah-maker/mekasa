@@ -249,3 +249,78 @@ export async function correctRawCountLineAction(input: z.input<typeof correction
   refresh();
   return { status: "done" };
 }
+
+// ─── طلب مواد خام من الفروع (2 ديسمبر) ────────────────────────────────
+
+const rawRequestSchema = z.object({
+  note: z.string().trim().max(200).default(""),
+  lines: z
+    .array(z.object({ materialId: z.uuid(), qty: z.number().positive().max(10000, "الكمية كبيرة كثير") }))
+    .min(1, "اكتب كمية لمادة وحدة على الأقل"),
+});
+
+export async function createRawRequestAction(input: z.input<typeof rawRequestSchema>): Promise<RawResult> {
+  await requireStaff();
+  const parsed = rawRequestSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_raw_request", {
+    p_lines: parsed.data.lines.map((l) => ({ material_id: l.materialId, qty: l.qty })) as Json,
+    p_note: parsed.data.note || undefined,
+  });
+  if (error) {
+    console.error("createRawRequest", error);
+    if (error.hint === "not_orderable") return fail("في مادة ما بتنطلب من الفروع");
+    if (error.code === "42501") return fail("الطلب لموظفين الفروع");
+    return fail("ما انبعت. جرّب كمان مرة.");
+  }
+  refresh();
+  return { status: "done" };
+}
+
+const rawDispatchSchema = z.object({
+  requestId: z.uuid(),
+  lines: z.array(z.object({ lineId: z.uuid(), sent: z.number().min(0).max(10000) })),
+});
+
+export async function dispatchRawRequestAction(input: z.input<typeof rawDispatchSchema>): Promise<RawResult> {
+  await requireStaff();
+  const parsed = rawDispatchSchema.safeParse(input);
+  if (!parsed.success) return fail("في كمية مش منطقية");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("dispatch_raw_request", {
+    p_request_id: parsed.data.requestId,
+    p_lines: parsed.data.lines.map((l) => ({ line_id: l.lineId, sent: l.sent })) as Json,
+  });
+  if (error) {
+    console.error("dispatchRawRequest", error);
+    if (error.code === "42501") return fail("التطليع لأمين المستودع بالمصنع");
+    return fail(error.code === "23514" ? "الطلب مش مفتوح" : "ما انحفظ. جرّب كمان مرة.");
+  }
+  refresh();
+  return { status: "done" };
+}
+
+export async function cancelRawRequestAction(requestId: string): Promise<RawResult> {
+  await requireStaff();
+  if (!idSchema.safeParse(requestId).success) return fail("الطلب مش موجود");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_raw_request", { p_request_id: requestId });
+  if (error) return fail(error.code === "23514" ? "الطلب طلع أو انلغى" : "ما انحفظ");
+  refresh();
+  return { status: "done" };
+}
+
+/** الأدمن: المادة بتنطلب من الفروع أو لأ. */
+export async function setMaterialBranchOrderableAction(materialId: string, on: boolean): Promise<RawResult> {
+  await requireAdmin();
+  if (!idSchema.safeParse(materialId).success || typeof on !== "boolean") return fail("المادة مش موجودة");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("raw_materials")
+    .update({ branch_orderable: on })
+    .eq("id", materialId);
+  if (error) return fail("ما انحفظ");
+  refresh();
+  return { status: "done" };
+}

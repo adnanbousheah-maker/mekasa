@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { expect, test } from "@playwright/test";
-import { ADMIN, FACTORY, serviceClient, signInAndWait } from "./support";
+import { ADMIN, BRANCH, FACTORY, serviceClient, signInAndWait } from "./support";
 
 test("the storekeeper receives two materials from one supplier, and counts every day", async ({ page }) => {
   await signInAndWait(page, FACTORY.phone, FACTORY.pin);
@@ -75,7 +75,7 @@ test.describe("admin", () => {
     const renamedRow = page.getByRole("row", { name: new RegExp(renamed) });
     await expect(renamedRow.getByLabel(`اسم ${renamed}`)).toHaveValue(renamed);
     await renamedRow.getByRole("switch", { name: `${renamed} فعّالة` }).click();
-    await expect(renamedRow.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    await expect(renamedRow.getByRole("switch", { name: `${renamed} فعّالة` })).toHaveAttribute("aria-checked", "false");
     expect((await page.request.get("/admin/export/raw")).status()).toBe(200);
   });
 
@@ -166,5 +166,36 @@ test("materials of one group are counted side by side in one card", async ({ pag
         "id",
         (data ?? []).map((r) => r.id),
       );
+  }
+});
+
+test("a branch orders a raw material, and the factory sends it from its raw stock", async ({ page }) => {
+  const db = serviceClient();
+  await db.from("raw_materials").update({ branch_orderable: true }).eq("name", "طحين");
+  try {
+    await signInAndWait(page, BRANCH.phone, BRANCH.pin);
+    await page.getByRole("link", { name: /مواد خام/ }).click();
+    await expect(page.getByRole("heading", { name: "طلب مواد خام" })).toBeVisible();
+    await page.getByLabel("كمية طحين").fill("2.5");
+    await page.getByRole("button", { name: "ابعت الطلب للمصنع" }).click();
+    await expect(page.getByText("انبعت طلبك للمصنع")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await page.context().clearCookies();
+    await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    await page.getByRole("link", { name: "مواد خام للفروع" }).click();
+    const request = page.getByRole("listitem", { name: /طلب مواد فرع/ }).last();
+    await expect(request.getByLabel("طلع طحين")).toHaveValue("2.5");
+    await request.getByLabel("طلع طحين").fill("2");
+    await request.getByRole("button", { name: /طلّعت الطلب/ }).click();
+    await expect(page.getByText("ما في طلبات جديدة.")).toBeVisible();
+
+    const { data } = await db
+      .from("raw_movements")
+      .select("qty_base, movement_type, raw_request_line_id")
+      .not("raw_request_line_id", "is", null);
+    expect(data?.some((m) => Number(m.qty_base) === -2 && m.movement_type === "issue")).toBe(true);
+  } finally {
+    await db.from("raw_materials").update({ branch_orderable: false }).eq("name", "طحين");
   }
 });

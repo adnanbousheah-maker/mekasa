@@ -1744,6 +1744,7 @@ export type Database = {
       raw_materials: {
         Row: {
           base_unit: string;
+          branch_orderable: boolean;
           category_id: string | null;
           code: string | null;
           count_group: string | null;
@@ -1758,6 +1759,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           base_unit: string;
+          branch_orderable?: boolean;
           category_id?: string | null;
           code?: string | null;
           count_group?: string | null;
@@ -1771,6 +1773,7 @@ export type Database = {
         };
         Update: {
           base_unit?: string;
+          branch_orderable?: boolean;
           category_id?: string | null;
           code?: string | null;
           count_group?: string | null;
@@ -1813,6 +1816,7 @@ export type Database = {
           occurred_at: string;
           qty_base: number;
           raw_count_line_id: string | null;
+          raw_request_line_id: string | null;
           recorded_at: string;
           supplier_name: string | null;
           supplier_option_id: string | null;
@@ -1831,6 +1835,7 @@ export type Database = {
           occurred_at: string;
           qty_base: number;
           raw_count_line_id?: string | null;
+          raw_request_line_id?: string | null;
           recorded_at?: string;
           supplier_name?: string | null;
           supplier_option_id?: string | null;
@@ -1848,6 +1853,7 @@ export type Database = {
           occurred_at?: string;
           qty_base?: number;
           raw_count_line_id?: string | null;
+          raw_request_line_id?: string | null;
           recorded_at?: string;
           supplier_name?: string | null;
           supplier_option_id?: string | null;
@@ -1917,6 +1923,13 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
+            foreignKeyName: "raw_movements_raw_request_line_id_fkey";
+            columns: ["raw_request_line_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_request_lines";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "raw_movements_supplier_option_id_fkey";
             columns: ["supplier_option_id"];
             isOneToOne: false;
@@ -1928,6 +1941,147 @@ export type Database = {
             columns: ["supplier_option_id"];
             isOneToOne: false;
             referencedRelation: "v_lookup_options";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      raw_request_lines: {
+        Row: {
+          id: string;
+          material_id: string;
+          qty_base: number;
+          request_id: string;
+          sent_qty_base: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          material_id: string;
+          qty_base: number;
+          request_id: string;
+          sent_qty_base?: number | null;
+        };
+        Update: {
+          id?: string;
+          material_id?: string;
+          qty_base?: number;
+          request_id?: string;
+          sent_qty_base?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "raw_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_raw_stock";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_request_lines_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      raw_requests: {
+        Row: {
+          branch_id: string;
+          closed_at: string | null;
+          closed_by: string | null;
+          factory_id: string;
+          id: string;
+          note: string | null;
+          requested_at: string;
+          requested_by: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          factory_id: string;
+          id?: string;
+          note?: string | null;
+          requested_at?: string;
+          requested_by: string;
+          status?: string;
+        };
+        Update: {
+          branch_id?: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          factory_id?: string;
+          id?: string;
+          note?: string | null;
+          requested_at?: string;
+          requested_by?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "raw_requests_branch_id_fkey";
+            columns: ["branch_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_branch_id_fkey";
+            columns: ["branch_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "raw_requests_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_factory_id_fkey";
+            columns: ["factory_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_factory_id_fkey";
+            columns: ["factory_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "raw_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
             referencedColumns: ["id"];
           },
         ];
@@ -4089,6 +4243,7 @@ export type Database = {
           stock_pieces: number;
         }[];
       };
+      cancel_raw_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_request: { Args: { p_request_id: string }; Returns: undefined };
       close_request: {
         Args: { p_request_id: string };
@@ -4143,6 +4298,7 @@ export type Database = {
         };
         Returns: string;
       };
+      create_raw_request: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       create_request: { Args: { p_lines: Json; p_missing?: Json; p_note?: string }; Returns: string };
       create_request_before_missing: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       day_number: { Args: { d: string }; Returns: number };
@@ -4155,6 +4311,7 @@ export type Database = {
         };
         Returns: string;
       };
+      dispatch_raw_request: { Args: { p_lines: Json; p_request_id: string }; Returns: undefined };
       dispatch_round: { Args: { p_round: Json }; Returns: string[] };
       edit_request: {
         Args: { p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };

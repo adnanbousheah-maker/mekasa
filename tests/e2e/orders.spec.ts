@@ -57,7 +57,7 @@ test("the branch orders what is missing from par", async ({ page }) => {
   await signInAndWait(page, BRANCH_DBQ.phone, BRANCH_DBQ.pin);
   const flanStock = await stockOf("DBQ", "Flan");
   test.skip(flanStock >= 20, "Flan is already at par in this database");
-  await page.getByRole("navigation", { name: "المهام" }).getByRole("link", { name: /طلب/ }).click();
+  await page.getByRole("navigation", { name: "المهام" }).getByRole("link", { name: /^طلب اطلب كيك/ }).click();
   const flan = page.getByRole("listitem", { name: "Flan" });
   const cakes = flan.getByRole("textbox", { name: "كيكات" });
   await expect(cakes).not.toHaveValue("0");

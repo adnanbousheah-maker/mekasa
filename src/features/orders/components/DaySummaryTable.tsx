@@ -84,7 +84,21 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.map((r, i) => [
+                // عنوان لكل تصنيف (2 ديسمبر: الكيك مع بعض، الكبّات مع بعض، الصوصات…)
+                ...(r.product.category && r.product.category !== rows[i - 1]?.product.category
+                  ? [
+                      <tr key={`cat-${r.product.id}`} className="border-t border-line bg-quiet">
+                        <th
+                          scope="colgroup"
+                          colSpan={branches.length + 2}
+                          className="px-3 py-1.5 text-right text-[13px] font-bold"
+                        >
+                          {r.product.category}
+                        </th>
+                      </tr>,
+                    ]
+                  : []),
                 <tr key={r.product.id} className="border-t border-line-soft">
                   <th scope="row" className="px-3 py-2 text-right font-semibold">
                     <ProductName name={r.product.nameEn} />
@@ -100,8 +114,8 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
                   <td className="bg-quiet px-3 py-2 text-center font-bold tabular-nums">
                     {amount(r.total, r.product)}
                   </td>
-                </tr>
-              ))}
+                </tr>,
+              ])}
             </tbody>
           </table>
         </div>

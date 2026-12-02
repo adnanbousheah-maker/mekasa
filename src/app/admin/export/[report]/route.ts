@@ -204,6 +204,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           name: `طلبيات ${date}`,
           rows: summary.rows,
           columns: [
+            { header: "التصنيف", value: (r) => r.product.category ?? "" },
             { header: "الصنف", value: (r) => r.product.nameEn, width: 28 },
             ...summary.branches.flatMap((b) => [
               {

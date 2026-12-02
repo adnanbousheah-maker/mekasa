@@ -10,6 +10,8 @@ export interface RawMaterialRow {
   baseUnit: string;
   minQty: number;
   isActive: boolean;
+  // الفروع بتطلبها من المصنع (2 ديسمبر)
+  branchOrderable: boolean;
   qty: number;
   dailyIssue: number;
   daysLeft: number | null;
@@ -27,7 +29,7 @@ export async function listRawMaterials(includeInactive = false): Promise<RawMate
   let materials = supabase
     .from("raw_materials")
     .select(
-      "id, code, name, base_unit, min_qty, is_active, category_id, count_group, raw_material_units(id, unit_name, factor_to_base, is_active)",
+      "id, code, name, base_unit, min_qty, is_active, branch_orderable, category_id, count_group, raw_material_units(id, unit_name, factor_to_base, is_active)",
     )
     .order("sort_order")
     .order("name");
@@ -55,6 +57,7 @@ export async function listRawMaterials(includeInactive = false): Promise<RawMate
       baseUnit: m.base_unit,
       minQty: Number(m.min_qty),
       isActive: m.is_active,
+      branchOrderable: m.branch_orderable,
       countGroup: m.count_group,
       qty: Number(s?.qty_base ?? 0),
       dailyIssue: Number(s?.avg_daily_issue ?? 0),
@@ -267,4 +270,76 @@ export async function getRawCount(id: string): Promise<RawCountDetail | null> {
       };
     }),
   };
+}
+
+// ─── طلب مواد خام من الفروع (2 ديسمبر) ────────────────────────────────
+
+export interface OrderableMaterial {
+  id: string;
+  name: string;
+  baseUnit: string;
+}
+
+/** المواد اللي الأدمن فتحها للفروع (`branch_orderable`). */
+export async function branchOrderableMaterials(): Promise<OrderableMaterial[]> {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("raw_materials")
+    .select("id, name, base_unit")
+    .eq("is_active", true)
+    .eq("branch_orderable", true)
+    .order("sort_order")
+    .order("name");
+  if (error) throw new Error(`Could not load orderable materials: ${error.message}`);
+  return data.map((m) => ({ id: m.id, name: m.name, baseUnit: m.base_unit }));
+}
+
+export interface RawRequestDoc {
+  id: string;
+  branchName: string;
+  status: "sent" | "dispatched" | "cancelled";
+  requestedAt: string;
+  requestedBy: string;
+  closedAt: string | null;
+  note: string | null;
+  lines: { id: string; materialName: string; baseUnit: string; qty: number; sent: number | null }[];
+}
+
+/** طلبات المواد الخام (RLS: الفرع طلباته، والمصنع والإدارة الكل). */
+export async function listRawRequests(
+  opts: { openOnly?: boolean; limit?: number } = {},
+): Promise<RawRequestDoc[]> {
+  await requireStaff();
+  const supabase = await createClient();
+  let query = supabase
+    .from("raw_requests")
+    .select(
+      "id, status, requested_at, requested_by, closed_at, note, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(id, qty_base, sent_qty_base, material:raw_materials(name, base_unit))",
+    )
+    .order("requested_at", { ascending: false })
+    .limit(opts.limit ?? 20);
+  if (opts.openOnly) query = query.eq("status", "sent");
+  const { data, error } = await query;
+  if (error) throw new Error(`Could not load raw requests: ${error.message}`);
+  const names = await staffNames(
+    supabase,
+    data.map((r) => r.requested_by),
+  );
+  return data.map((r) => ({
+    id: r.id,
+    branchName: r.branch.name,
+    status: r.status as RawRequestDoc["status"],
+    requestedAt: r.requested_at,
+    requestedBy: names.get(r.requested_by) ?? "",
+    closedAt: r.closed_at,
+    note: r.note,
+    lines: r.raw_request_lines.map((l) => ({
+      id: l.id,
+      materialName: l.material.name,
+      baseUnit: l.material.base_unit,
+      qty: Number(l.qty_base),
+      sent: l.sent_qty_base === null ? null : Number(l.sent_qty_base),
+    })),
+  }));
 }

@@ -16,6 +16,7 @@ import { categoryChoices } from "@/features/lists/queries";
 import { SavedSwitch } from "@/features/settings/components/SavedSwitch";
 import {
   setMaterialActiveAction,
+  setMaterialBranchOrderableAction,
   updateMaterialMinAction,
   updateMaterialNameAction,
 } from "@/features/raw/actions";
@@ -106,6 +107,7 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                 "بيكفي",
                 "التحويلات",
                 "آخر استلام",
+                "الفروع بتطلبها",
                 "فعّالة",
               ].map((h, i) => (
                 <th key={h} scope="col" className={`px-3 py-3 font-semibold ${i === 0 ? "text-right" : ""}`}>
@@ -197,6 +199,20 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                     {m.lastReceipt
                       ? `${when(m.lastReceipt.at)} · ${m.lastReceipt.enteredQty && m.lastReceipt.unitName ? `${m.lastReceipt.enteredQty} ${m.lastReceipt.unitName}` : amount(m.lastReceipt.qtyBase, m.baseUnit)}`
                       : "—"}
+                  </td>
+                  <td className="px-3 py-2.5 text-center">
+                    {editor ? (
+                      <SavedSwitch
+                        size="sm"
+                        label={`${m.name} بتنطلب من الفروع`}
+                        initial={m.branchOrderable}
+                        onSave={setMaterialBranchOrderableAction.bind(null, m.id)}
+                      />
+                    ) : m.branchOrderable ? (
+                      "✓"
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     {editor ? (

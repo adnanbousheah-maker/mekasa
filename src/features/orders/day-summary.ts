@@ -13,6 +13,8 @@ export interface DayProduct {
   piecesPerCake: number | null;
   kind?: string;
   unit?: string | null;
+  // التصنيف (كيك، كبّات، صوصات…): الجدول بيجمّع كل تصنيف تحت عنوانه
+  category?: string | null;
 }
 
 export interface DaySummary {
