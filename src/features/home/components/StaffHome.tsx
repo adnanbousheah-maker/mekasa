@@ -466,6 +466,12 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
           />
           <TaskLink
             variant="tile"
+            href="/factory/sheets"
+            title="أوراق الإخراج"
+            icon={<CheckListIcon size={24} />}
+          />
+          <TaskLink
+            variant="tile"
             href="/factory/today"
             title="مجموع طلبات اليوم"
             icon={<ClipboardIcon size={24} />}

@@ -145,7 +145,12 @@ async function Requests() {
           ])}
       </ul>
 
-      <h2 className="text-[15px] font-semibold text-muted">طلعت · بانتظار الاستلام</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-muted">طلعت · بانتظار الاستلام</h2>
+        <Link href="/factory/sheets" className="text-sm font-semibold underline">
+          أوراق الإخراج
+        </Link>
+      </div>
       {dispatches.length === 0 && <p className="text-sm text-muted">ما في شي بالطريق.</p>}
       <ul className="flex flex-col gap-3">
         {dispatches.map((d) => {
@@ -163,6 +168,12 @@ async function Requests() {
               <span className="text-sm text-muted">
                 طلع {formatClock(new Date(d.dispatchedAt))} · {linesSummary(d.lines, d.isPackaging)}
               </span>
+              <Link
+                href={`/factory/sheets?date=${countDay(new Date(d.dispatchedAt))}&id=${d.id}`}
+                className="flex h-12 items-center justify-center rounded-xl border border-line-strong bg-surface font-semibold"
+              >
+                ورقة الإخراج للسائق
+              </Link>
             </li>
           );
         })}

@@ -1,0 +1,99 @@
+import Image from "next/image";
+import { ProductName } from "@/components/ui/ProductName";
+import { formatDateTime } from "@/lib/time";
+import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
+import type { DispatchDoc } from "../queries";
+
+/** رقم قصير للإخراج على الورقة (أول 6 حروف). */
+export const sheetNumber = (id: string) => id.slice(0, 6).toUpperCase();
+
+/**
+ * ورقة الإخراج للسائق: اللي طلع فعلاً من المصنع لفرع (مش اللي انطلب)، مع خانة ✓ للفرع
+ * وتوقيعين. كل ورقة بصفحة لحالها بالطباعة، وواضحة بصورة الجوال.
+ */
+export function DispatchSheet({ dispatch, trip }: { dispatch: DispatchDoc; trip?: number }) {
+  const lines = dispatch.lines.filter((l) => l.qtyPieces > 0);
+  return (
+    <article
+      aria-label={`ورقة إخراج فرع ${dispatch.toName}`}
+      className="flex break-inside-avoid flex-col gap-3 rounded-2xl border border-line bg-surface p-4 print:break-after-page print:rounded-none print:border-0 print:p-0"
+    >
+      <header className="flex items-start justify-between gap-3 border-b-2 border-ink pb-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">ورقة إخراج من {dispatch.fromName}</span>
+          <h2 className="text-2xl font-bold">فرع {dispatch.toName}</h2>
+          <span className="text-[15px]">
+            {formatDateTime(new Date(dispatch.dispatchedAt))}
+            {trip ? ` · الدفعة ${trip}` : ""}
+          </span>
+        </div>
+        <Image src="/logo.png" alt="ميكاسا" width={72} height={72} className="h-14 w-auto" />
+      </header>
+
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted">رقم الإخراج</dt>
+        <dd className="font-semibold" dir="ltr">
+          {sheetNumber(dispatch.id)}
+        </dd>
+        <dt className="text-muted">طلّعها</dt>
+        <dd className="font-semibold">{dispatch.dispatchedBy || "—"}</dd>
+        <dt className="text-muted">السائق</dt>
+        <dd className="font-semibold">{dispatch.driverName || "……………………"}</dd>
+      </dl>
+
+      <table className="w-full border-collapse text-[15px]">
+        <thead>
+          <tr className="border-y-2 border-ink">
+            <th scope="col" className="w-8 py-2 text-right font-semibold">
+              #
+            </th>
+            <th scope="col" className="py-2 text-right font-semibold">
+              الصنف
+            </th>
+            <th scope="col" className="py-2 text-right font-semibold">
+              الكمية
+            </th>
+            <th scope="col" className="w-14 py-2 text-center font-semibold">
+              وصل ✓
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={l.lineId} className="border-b border-line print:border-print-rule">
+              <td className="py-2 text-muted">{i + 1}</td>
+              <td className="py-2 font-semibold">
+                <ProductName name={l.productName} />
+              </td>
+              <td className="py-2 font-bold">
+                {formatQuantity(
+                  l.qtyPieces,
+                  l.piecesPerCake,
+                  l.unit ?? (l.kind === "sauce" ? SAUCE_UNIT : null),
+                )}
+              </td>
+              <td className="py-2">
+                <span aria-hidden className="mx-auto block size-6 rounded border-2 border-ink" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-sm text-muted">
+        {lines.length} {lines.length === 1 ? "صنف" : lines.length === 2 ? "صنفين" : "أصناف"}. هاد اللي طلع
+        فعلاً بهالسيارة. إذا في نواقص من الطلب بتطلع بدفعة ثانية.
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-6 text-sm">
+        <div className="flex flex-col gap-8">
+          <span>توقيع السائق</span>
+          <span className="border-b border-ink" />
+        </div>
+        <div className="flex flex-col gap-8">
+          <span>توقيع المستلم بالفرع</span>
+          <span className="border-b border-ink" />
+        </div>
+      </div>
+    </article>
+  );
+}
