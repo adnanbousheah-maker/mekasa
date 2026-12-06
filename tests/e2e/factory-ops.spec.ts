@@ -144,6 +144,9 @@ test("the factory manager sees the factory report and a count's differences", as
     if (await first.count()) {
       await first.click();
       await expect(page.getByRole("heading", { name: "جرد المصنع" })).toBeVisible();
+      // نفس جدول الإدارة، قراءة بس
+      await expect(page.getByRole("columnheader", { name: "الفرق" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "تعديل الأرقام" })).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {

@@ -7,7 +7,7 @@ import { canEdit, requireManager } from "@/features/auth/session";
 import { AddCountLine } from "@/features/counts/components/AddCountLine";
 import { CountLinesTable } from "@/features/reports/components/CountLinesTable";
 import { createClient } from "@/lib/supabase/server";
-import { cakesLabel } from "@/features/reports/format";
+import { cakesLabel, factoryDiffLabel } from "@/features/reports/format";
 import { getCountDetail } from "@/features/reports/queries";
 import { formatScheduleTime } from "@/features/settings/schemas";
 import { formatClock, formatLongDate } from "@/lib/time";
@@ -71,7 +71,13 @@ async function CountDetail({ params }: { params: Params }) {
       <div className="flex flex-wrap gap-3">
         <Kpi
           label={detail.locationKind === "factory" ? "الفرق عن المتوقع" : "الاستهلاك من الجرد اللي قبله"}
-          value={c.isOpening ? "رصيد افتتاحي" : cakesLabel(c.consumedCakes)}
+          value={
+            c.isOpening
+              ? "رصيد افتتاحي"
+              : detail.locationKind === "factory"
+                ? factoryDiffLabel(c.consumedCakes)
+                : cakesLabel(c.consumedCakes)
+          }
         />
         <Kpi
           label="رقم مستحيل"

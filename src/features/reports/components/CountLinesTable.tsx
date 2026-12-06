@@ -37,6 +37,8 @@ export function CountLinesTable({ lines, isOpening, isFactory, canEdit = true }:
   const visible = showAll || editing ? lines : lines.filter((l) => !isEmpty(l));
 
   const q = (n: number, ppc: number | null) => (n === 0 ? "0" : formatQuantityCompact(n, ppc));
+  // المصنع (6 ديسمبر): الفرق = العد − المتوقع، فالزيادة + والناقص −
+  const diff = (n: number, ppc: number | null) => (n > 0 ? `+${q(n, ppc)}` : q(n, ppc));
 
   const changed = lines.filter((l) => {
     const e = edits[l.lineId];
@@ -187,7 +189,11 @@ export function CountLinesTable({ lines, isOpening, isFactory, canEdit = true }:
                     )}
                   </td>
                   <td className={`${cell} ${impossible ? "font-bold text-danger" : ""}`}>
-                    {isOpening ? "افتتاحي" : q(-l.adjustment, l.piecesPerCake)}
+                    {isOpening
+                      ? "افتتاحي"
+                      : isFactory
+                        ? diff(l.adjustment, l.piecesPerCake)
+                        : q(-l.adjustment, l.piecesPerCake)}
                   </td>
                 </tr>
               );

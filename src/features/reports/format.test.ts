@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, cakesLabel, parseRange, percent, rangeStart, toCakes, totalCakesAndPieces } from "./format";
+import {
+  addDays,
+  cakesLabel,
+  factoryDiffLabel,
+  parseRange,
+  percent,
+  rangeStart,
+  toCakes,
+  totalCakesAndPieces,
+} from "./format";
 
 describe("totalCakesAndPieces", () => {
   it("splits each product by its own size, then adds up", () => {
@@ -50,5 +59,13 @@ describe("percent", () => {
   it("has one decimal and no base means null", () => {
     expect(percent(14, 340)).toBe(4.1);
     expect(percent(1, 0)).toBeNull();
+  });
+});
+
+describe("factoryDiffLabel", () => {
+  it("says surplus when the count is above expected, and short when below", () => {
+    expect(factoryDiffLabel(-84)).toBe("زيادة 84 كيكة");
+    expect(factoryDiffLabel(5)).toBe("ناقص 5 كيكات");
+    expect(factoryDiffLabel(0.01)).toBe("مضبوط");
   });
 });

@@ -1,18 +1,17 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BatchBadge } from "@/components/ui/BatchBadge";
-import { ProductName } from "@/components/ui/ProductName";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate, formatClock, formatLongDate } from "@/lib/time";
-import { formatQuantityCompact } from "@/lib/units";
+import { CountLinesTable } from "@/features/reports/components/CountLinesTable";
+import type { BreakdownLine } from "@/features/reports/queries";
 
 type Params = Promise<{ id: string }>;
 const UUID = /^[0-9a-f-]{36}$/i;
 
-// جرد مصنع واحد لمسؤول المصنع: لكل دفعة المتوقع والمعدود والفرق (بعد الجرد، مش وقته)
+// جرد مصنع واحد لمسؤول المصنع: نفس جدول الإدارة (الجرد قبل، دخل، طلع، تالف، المتوقع، العد، الفرق)، بعد الجرد مش وقته
 export default function FactoryCountPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<StaffLoading />}>
@@ -36,28 +35,41 @@ async function FactoryCount({ params }: { params: Params }) {
       .eq("location_id", staff.location.id)
       .maybeSingle(),
     supabase.rpc("count_breakdown", { p_count_id: id }),
-    supabase.from("v_products").select("id, name_en, sort_order, effective_shelf_life_days"),
+    supabase.from("v_products").select("id, name_en, sort_order"),
   ]);
   if (!count) redirect("/factory/report");
   const batchIds = [...new Set((lines ?? []).flatMap((l) => (l.batch_id ? [l.batch_id] : [])))];
   const { data: batches } = batchIds.length
-    ? await supabase.from("batches").select("id, production_date, is_frozen").in("id", batchIds)
+    ? await supabase.from("batches").select("id, production_date, is_frozen, day_number").in("id", batchIds)
     : { data: [] };
   const productOf = new Map((products ?? []).map((p) => [p.id!, p]));
   const batchOf = new Map((batches ?? []).map((b) => [b.id, b]));
-  const rows = (lines ?? [])
-    .filter((l) => l.counted_qty !== 0 || l.expected_qty !== 0)
-    .map((l) => ({
-      ...l,
-      product: productOf.get(l.product_id),
-      batch: l.batch_id ? batchOf.get(l.batch_id) : undefined,
-    }))
+  // نفس جدول الإدارة (6 ديسمبر، طلب صاحب المشروع)، قراءة بس
+  const rows: BreakdownLine[] = (lines ?? [])
+    .map((l) => ({ l, p: productOf.get(l.product_id), b: l.batch_id ? batchOf.get(l.batch_id) : undefined }))
     .sort(
-      (a, b) =>
-        (a.product?.sort_order ?? 0) - (b.product?.sort_order ?? 0) ||
-        (a.batch?.production_date ?? "").localeCompare(b.batch?.production_date ?? ""),
-    );
-  const q = (n: number, ppc: number | null) => (n === 0 ? "0" : formatQuantityCompact(n, ppc));
+      (x, y) =>
+        (x.p?.sort_order ?? 0) - (y.p?.sort_order ?? 0) ||
+        (x.b?.production_date ?? "").localeCompare(y.b?.production_date ?? ""),
+    )
+    .map(({ l, p, b }) => ({
+      lineId: l.line_id,
+      productId: l.product_id,
+      productName: `${p?.name_en ?? ""}${b?.is_frozen ? " ❄" : ""}`,
+      dayNumber: b?.day_number ?? null,
+      piecesPerCake: l.pieces_per_cake,
+      wholeCakes: l.whole_cakes,
+      loosePieces: l.loose_pieces,
+      counted: l.counted_qty,
+      prev: l.prev_qty,
+      in: l.in_qty,
+      out: l.out_qty,
+      waste: l.waste_qty,
+      other: l.other_qty,
+      adjustment: l.adjustment_qty,
+      expected: l.expected_qty,
+      ocr: { wholeCakes: null, loosePieces: null, wholeConfidence: null, piecesConfidence: null },
+    }));
 
   return (
     <StaffScreen>
@@ -67,47 +79,13 @@ async function FactoryCount({ params }: { params: Params }) {
         backHref="/factory/report"
       />
       <p className="text-sm text-muted">
-        المتوقع = الجرد اللي قبله + الإنتاج − اللي طلع − التالف. الفرق بالأحمر ناقص، وبالأزرق زيادة.
+        المتوقع = الجرد اللي قبله + الإنتاج − اللي طلع − التالف. الفرق = العد − المتوقع: + يعني زيادة (العد
+        أكثر من المتوقع، والسطر بالأحمر)، و− يعني ناقص. اسحب الجدول لتشوف كل الأعمدة.
       </p>
       {rows.length === 0 ? (
         <p className="text-muted">ما في أسطر بهالجرد.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((l) => {
-            const diff = (l.counted_qty ?? 0) - (l.expected_qty ?? 0);
-            const ppc = l.pieces_per_cake;
-            return (
-              <li
-                key={l.line_id}
-                className="flex items-center gap-3 rounded-[14px] border border-line bg-surface px-3 py-2.5"
-              >
-                {l.batch && (
-                  <BatchBadge
-                    productionDate={l.batch.production_date}
-                    shelfLifeDays={l.product?.effective_shelf_life_days ?? 7}
-                    frozen={l.batch.is_frozen}
-                    size="sm"
-                  />
-                )}
-                <span className="flex min-w-0 grow flex-col">
-                  <ProductName name={l.product?.name_en ?? ""} className="font-semibold" />
-                  <span className="text-xs text-muted">
-                    متوقع {q(l.expected_qty ?? 0, ppc)} · انعدّ {q(l.counted_qty ?? 0, ppc)}
-                  </span>
-                </span>
-                <span
-                  className={`shrink-0 text-sm font-bold tabular-nums ${count.is_opening || diff === 0 ? "text-muted" : diff < 0 ? "text-danger-text" : "text-info-text"}`}
-                >
-                  {count.is_opening
-                    ? "—"
-                    : diff === 0
-                      ? "مضبوط"
-                      : `${diff > 0 ? "+" : "−"}${q(Math.abs(diff), ppc)}`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <CountLinesTable lines={rows} isOpening={count.is_opening} isFactory canEdit={false} />
       )}
     </StaffScreen>
   );

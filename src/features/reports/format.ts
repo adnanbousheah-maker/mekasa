@@ -24,6 +24,13 @@ export function cakesLabel(cakes: number): string {
   return cakes < 0 ? `زيادة ${rounded} ${word}` : `${rounded} ${word}`;
 }
 
+/** فرق جرد المصنع من "الاستهلاك" (المتوقع − العد): زيادة لما العد أكثر، وناقص لما أقل. */
+export function factoryDiffLabel(consumedCakes: number): string {
+  if (Math.round(consumedCakes * 10) === 0) return "مضبوط";
+  const label = cakesLabel(Math.abs(consumedCakes));
+  return consumedCakes < 0 ? `زيادة ${label}` : `ناقص ${label}`;
+}
+
 export function toCakes(qty: number, piecesPerCake: number | null): number {
   return piecesPerCake ? qty / piecesPerCake : 0;
 }
