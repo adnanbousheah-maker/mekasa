@@ -25,7 +25,9 @@ export default function AdminLayout({ children }: Readonly<{ children: ReactNode
         <Suspense fallback={<span className="text-muted">لحظة…</span>}>
           <AdminGate>{children}</AdminGate>
         </Suspense>
-        <FocusTarget />
+        <Suspense fallback={null}>
+          <FocusTarget />
+        </Suspense>
       </main>
     </div>
   );
