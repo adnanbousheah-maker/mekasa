@@ -1,3 +1,4 @@
+import { RequestLetters } from "@/features/orders/components/RequestLetters";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -374,6 +375,7 @@ function MoveDetail({
           وصل غير اللي طلع (مشكلة)
         </span>
       </div>
+      {r && <RequestLetters letters={r.letters} />}
       {r && r.missing.length > 0 && (
         <p role="note" className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm text-warn-text">
           <span className="font-semibold">ما طلبوا أصناف مقترحة: </span>

@@ -141,6 +141,8 @@ export interface RequestDoc {
   replacesRequestId: string | null;
   // طلب من مستودع التغليف
   isPackaging: boolean;
+  // حروف (A–Z) الفرع طلبها مع الطلبية، بدون كمية ولا ستوك
+  letters: string | null;
   // dispatchedPieces: اللي طلع من هالسطر لحد هلا (الطلب ممكن يطلع على دفعتين)
   lines: (DocLine & { lineId: string; suggestedPieces: number | null; dispatchedPieces: number })[];
   // أصناف كانت مقترحة والفرع بعت بدونها
@@ -187,7 +189,7 @@ export interface DispatchDoc {
 }
 
 const REQUEST_COLUMNS =
-  "id, status, requested_at, requested_by, requesting_location_id, replaces_request_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(name, kind), stock_request_lines(id, product_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, suggested_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status))), stock_request_missing(product_id, suggested_pieces)";
+  "id, status, requested_at, requested_by, requesting_location_id, replaces_request_id, letters, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(name, kind), stock_request_lines(id, product_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, suggested_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status))), stock_request_missing(product_id, suggested_pieces)";
 
 const DISPATCH_COLUMNS =
   "id, kind, status, request_id, from_location_id, to_location_id, dispatched_at, dispatched_by, driver_name, from:locations!dispatches_from_location_id_fkey(name, kind), to:locations!dispatches_to_location_id_fkey(name), dispatch_lines(id, product_id, request_line_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, dispatch_line_batches(qty_pieces, is_fefo_override, batch:batches(production_date, day_number))), receipts(received_at, received_by, receipt_lines(id, dispatch_line_id, whole_cakes, loose_pieces, qty_pieces, note, resolution, damaged_pieces))";
@@ -265,6 +267,7 @@ export async function loadDocuments(filter: {
       requestingLocationId: r.requesting_location_id,
       replacesRequestId: r.replaces_request_id,
       isPackaging: r.supplying.kind === "packaging",
+      letters: r.letters,
       lines: r.stock_request_lines.map((l) => ({
         lineId: l.id,
         productId: l.product_id,
@@ -526,7 +529,7 @@ export async function ordersOfDay(date: string, opts: { all?: boolean } = {}): P
     supabase
       .from("stock_requests")
       .select(
-        "id, status, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(kind), stock_request_lines(product_id, qty_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status)))",
+        "id, status, requested_at, requesting_location_id, letters, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(kind), stock_request_lines(product_id, qty_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status)))",
       )
       .gte("requested_at", `${shiftDate(date, -1)}T00:00:00Z`)
       .lt("requested_at", `${shiftDate(date, 2)}T00:00:00Z`)
@@ -572,6 +575,7 @@ export async function ordersOfDay(date: string, opts: { all?: boolean } = {}): P
     repeated: [...perBranch.values()].filter((b) => b.count > 1),
     all,
     hidden: ofDay.length - counted.length,
+    letters: counted.flatMap((r) => (r.letters ? [{ name: r.requesting.name, letters: r.letters }] : [])),
   };
 }
 

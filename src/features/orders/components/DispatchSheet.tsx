@@ -11,7 +11,16 @@ export const sheetNumber = (id: string) => id.slice(0, 6).toUpperCase();
  * ورقة الإخراج للسائق: اللي طلع فعلاً من المصنع لفرع (مش اللي انطلب)، مع خانة ✓ للفرع
  * وتوقيعين. كل ورقة بصفحة لحالها بالطباعة، وواضحة بصورة الجوال.
  */
-export function DispatchSheet({ dispatch, trip }: { dispatch: DispatchDoc; trip?: number }) {
+export function DispatchSheet({
+  dispatch,
+  trip,
+  letters,
+}: {
+  dispatch: DispatchDoc;
+  trip?: number;
+  // حروف الطلب (بتطلع مع أول دفعة)
+  letters?: string | null;
+}) {
   const lines = dispatch.lines.filter((l) => l.qtyPieces > 0);
   return (
     <article
@@ -77,6 +86,18 @@ export function DispatchSheet({ dispatch, trip }: { dispatch: DispatchDoc; trip?
               </td>
             </tr>
           ))}
+          {letters && (
+            <tr className="border-b border-line print:border-print-rule">
+              <td className="py-2 text-muted">{lines.length + 1}</td>
+              <td className="py-2 font-semibold">حروف</td>
+              <td dir="ltr" className="py-2 text-right font-latin font-bold tracking-widest">
+                {letters.split("").join(" ")}
+              </td>
+              <td className="py-2">
+                <span aria-hidden className="mx-auto block size-6 rounded border-2 border-ink" />
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
       <p className="text-sm text-muted">

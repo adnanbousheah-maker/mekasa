@@ -143,6 +143,24 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
           </table>
         </div>
       )}
+      {summary.letters && summary.letters.length > 0 && (
+        <section aria-label="الحروف" className="flex flex-col gap-2">
+          <h3 className="text-base font-bold">الحروف</h3>
+          <ul className="flex flex-col gap-1.5">
+            {summary.letters.map((l, i) => (
+              <li
+                key={i}
+                className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2 print:border-ink"
+              >
+                <span className="font-semibold">{l.name}</span>
+                <span dir="ltr" className="font-latin text-lg font-semibold tracking-widest">
+                  {l.letters.split("").join(" ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

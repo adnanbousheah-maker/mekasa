@@ -8,6 +8,7 @@ import { Stepper } from "@/components/ui/Stepper";
 import { batchLabel } from "@/lib/batch-label";
 import { formatQuantity, formatQuantityCompact, SAUCE_UNIT } from "@/lib/units";
 import { dispatchRoundAction } from "../actions";
+import { RequestLetters } from "./RequestLetters";
 import { asWholeCakes, fairAllocate, type BatchPick } from "../logic";
 import type { FactoryBatchStock, RequestDoc } from "../queries";
 
@@ -143,6 +144,7 @@ export function RoundForm({
             className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
           >
             <span className="text-[17px] font-bold">فرع {r.fromName}</span>
+            <RequestLetters letters={r.letters} />
             <label className="flex flex-col gap-1">
               <span className="text-sm text-muted">اسم السائق</span>
               <input

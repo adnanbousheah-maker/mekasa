@@ -7,7 +7,7 @@ import { requireStaff } from "@/features/auth/session";
 import { CloseRequestButton } from "@/features/orders/components/CloseRequestButton";
 import { MarkRequestOutButton } from "@/features/orders/components/MarkRequestOutButton";
 import { getFeatures } from "@/features/settings/features";
-import { NotForYou, STATUS_TONES } from "@/features/orders/components/OrderBits";
+import { NotForYou, RequestLetters, STATUS_TONES } from "@/features/orders/components/OrderBits";
 import { linesSummary } from "@/features/orders/logic";
 import { loadDocuments, openForDispatch } from "@/features/orders/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -129,6 +129,7 @@ async function Requests() {
               <span className="text-sm text-muted">
                 {linesSummary(r.lines, r.isPackaging)} · طلبها {r.requestedBy}
               </span>
+              <RequestLetters letters={r.letters} />
               {isDispatcher && (
                 <Link
                   href={`/factory/dispatch?request=${r.id}`}

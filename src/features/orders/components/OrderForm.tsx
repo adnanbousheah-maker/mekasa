@@ -8,7 +8,7 @@ import { QuantityField } from "@/components/ui/QuantityField";
 import { Stepper } from "@/components/ui/Stepper";
 import { countPhrase, formatQuantity, SAUCE_UNIT, unitOf } from "@/lib/units";
 import { createRequestAction, editRequestAction } from "../actions";
-import { MAX_REQUEST_PIECES } from "../logic";
+import { LETTERS, MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
 import type { OrderProduct } from "../queries";
 
@@ -29,7 +29,11 @@ export function OrderForm({
   // إعداد الأدمن: المصنع بيطلّع كيكات كاملة بس (بدون خانة قطع)
   cakesOnly?: boolean;
   // تعديل طلب (خلال ربع ساعة): الكميات من الطلب نفسه
-  edit?: { requestId: string; rows: Record<string, { wholeCakes: number; loosePieces: number }> };
+  edit?: {
+    requestId: string;
+    rows: Record<string, { wholeCakes: number; loosePieces: number }>;
+    letters?: string | null;
+  };
 }) {
   const router = useRouter();
   const [rows, setRows] = useState<Record<string, Row>>(() =>
@@ -46,6 +50,10 @@ export function OrderForm({
       }),
     ),
   );
+  // حروف (A–Z) مع الطلب من المصنع، بدون عدد
+  const [letters, setLetters] = useState<string[]>(() => (edit?.letters ?? "").split("").filter(Boolean));
+  const toggleLetter = (c: string) =>
+    setLetters((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c].sort()));
   const [q, setQ] = useState("");
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +76,7 @@ export function OrderForm({
           ? linesSummary(picked.filter((p) => p.kind !== "sauce").map((p) => rows[p.id]))
           : "",
         sauceUnits > 0 ? `${sauceUnits} ${SAUCE_UNIT} صوص` : "",
+        letters.length ? `حروف ${letters.join(" ")}` : "",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -88,6 +97,7 @@ export function OrderForm({
       const input = {
         lines: picked.map((p) => ({ productId: p.id, ...rows[p.id] })),
         missing: forgotten.map((p) => ({ productId: p.id, suggestedPieces: rows[p.id].suggestedPieces })),
+        letters: packaging ? "" : letters.join(""),
       };
       const result = edit ? await editRequestAction(edit.requestId, input) : await createRequestAction(input);
       if (result.status === "error") {
@@ -210,6 +220,47 @@ export function OrderForm({
             item,
           ];
         })}
+        {!packaging && (
+          <li
+            aria-label="حروف"
+            className={`mt-3 flex flex-col gap-2.5 rounded-2xl bg-surface p-3 ${letters.length ? "border-2 border-ink" : "border border-line"}`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col">
+                <h2 className="text-[17px] font-semibold">حروف</h2>
+                <span className="text-[13px] text-muted">
+                  كبّس على الحروف اللي بدك ياها، والمصنع بيبعتها مع الطلبية
+                </span>
+              </div>
+              {letters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLetters([])}
+                  className="h-12 shrink-0 rounded-xl border border-line-strong px-3 text-sm"
+                >
+                  امسح الحروف
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-6 gap-1.5" dir="ltr">
+              {LETTERS.map((c) => {
+                const on = letters.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`حرف ${c}`}
+                    onClick={() => toggleLetter(c)}
+                    className={`h-12 rounded-xl font-latin text-lg font-semibold ${on ? "bg-ink text-white" : "border border-line-strong bg-surface"}`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          </li>
+        )}
       </ul>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
@@ -258,6 +309,17 @@ export function OrderForm({
               </li>
             ))}
           </ul>
+        )}
+        {letters.length > 0 && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-quiet p-3">
+            <span className="font-semibold">حروف</span>
+            <span dir="ltr" className="font-latin text-lg font-semibold tracking-widest">
+              {letters.join(" ")}
+            </span>
+          </div>
+        )}
+        {picked.length === 0 && letters.length > 0 && (
+          <p className="mb-4 text-sm text-muted">الحروف بتنبعت مع طلب الكيك. اختار صنف واحد على الأقل.</p>
         )}
         {picked.length > 0 && forgotten.length > 0 && (
           <div role="alert" className="mb-4 flex flex-col gap-1.5 rounded-xl bg-warn-soft p-3 text-warn-text">

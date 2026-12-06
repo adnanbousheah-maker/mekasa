@@ -275,6 +275,11 @@ export const requestLineSchema = z.object({
 });
 
 export const createRequestSchema = z.object({
+  // حروف (A–Z) مع الطلب من المصنع، بدون كمية
+  letters: z
+    .string()
+    .default("")
+    .transform((v) => normalizeLetters(v)),
   lines: z
     .array(requestLineSchema)
     .max(200)
@@ -287,6 +292,16 @@ export const createRequestSchema = z.object({
     .max(200)
     .default([]),
 });
+
+export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+/** "b a A" → "AB": إنجليزي كبير، مرتب، بدون تكرار (متل private.normalize_letters). */
+export function normalizeLetters(value: string): string {
+  return [...new Set(value.toUpperCase().split(""))]
+    .filter((c) => /^[A-Z]$/.test(c))
+    .sort()
+    .join("");
+}
 
 /** الأصناف اللي إلها كمية مقترحة والموظف خلاها صفر. */
 export function forgottenItems<T extends { id: string }>(

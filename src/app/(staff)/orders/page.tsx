@@ -1,3 +1,4 @@
+import { RequestLetters } from "@/features/orders/components/RequestLetters";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -166,6 +167,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                     {linesSummary(r.lines, r.isPackaging)} · {formatClock(new Date(r.requestedAt))}
                   </span>
                 )}
+                <RequestLetters letters={r.letters} />
                 <RequestButtons request={r} now={now} />
               </li>
             );

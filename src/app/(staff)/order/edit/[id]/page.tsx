@@ -59,7 +59,7 @@ async function EditOrder({ params }: { params: Params }) {
         tomorrowName={tomorrowName}
         packaging={r.isPackaging}
         cakesOnly={!piecesEnabled}
-        edit={{ requestId: r.id, rows }}
+        edit={{ requestId: r.id, rows, letters: r.letters }}
       />
     </StaffScreen>
   );

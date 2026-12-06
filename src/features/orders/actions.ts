@@ -35,6 +35,8 @@ function messageFor(error: { code?: string; hint?: string; message: string }): O
   if (error.hint === "not_editable")
     return { status: "error", message: "عدّت ربع ساعة على الطلب، ما بينعدّل. احكي مع الإدارة." };
   if (error.hint === "too_many_pieces") return { status: "error", message: "القطع لحد 99" };
+  if (error.hint === "letters_factory_only")
+    return { status: "error", message: "الحروف بتنطلب مع طلب المصنع بس" };
   if (error.code === "42501") return { status: "error", message: "ما إلك صلاحية لهالعملية" };
   if (error.code === "23514" || error.code === "23505")
     return { status: "error", message: "في معلومة مش منطقية أو العملية انعملت قبل" };
@@ -60,6 +62,7 @@ export async function createRequestAction(input: CreateRequestInput): Promise<Or
       product_id: m.productId,
       suggested_pieces: m.suggestedPieces,
     })) as Json,
+    p_letters: parsed.data.letters || undefined,
   });
   if (error) {
     console.error("createRequest", error);
@@ -91,6 +94,7 @@ export async function editRequestAction(requestId: string, input: CreateRequestI
       product_id: m.productId,
       suggested_pieces: m.suggestedPieces,
     })) as Json,
+    p_letters: parsed.data.letters || undefined,
   });
   if (error) {
     console.error("editRequest", error);

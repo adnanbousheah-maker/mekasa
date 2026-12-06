@@ -3022,6 +3022,7 @@ export type Database = {
           approved_at: string | null;
           approved_by: string | null;
           id: string;
+          letters: string | null;
           note: string | null;
           replaces_request_id: string | null;
           requested_at: string;
@@ -3035,6 +3036,7 @@ export type Database = {
           approved_at?: string | null;
           approved_by?: string | null;
           id?: string;
+          letters?: string | null;
           note?: string | null;
           replaces_request_id?: string | null;
           requested_at?: string;
@@ -3047,6 +3049,7 @@ export type Database = {
           approved_at?: string | null;
           approved_by?: string | null;
           id?: string;
+          letters?: string | null;
           note?: string | null;
           replaces_request_id?: string | null;
           requested_at?: string;
@@ -4299,7 +4302,14 @@ export type Database = {
         Returns: string;
       };
       create_raw_request: { Args: { p_lines: Json; p_note?: string }; Returns: string };
-      create_request: { Args: { p_lines: Json; p_missing?: Json; p_note?: string }; Returns: string };
+      create_request: {
+        Args: { p_letters?: string; p_lines: Json; p_missing?: Json; p_note?: string };
+        Returns: string;
+      };
+      create_request_before_letters: {
+        Args: { p_lines: Json; p_missing?: Json; p_note?: string };
+        Returns: string;
+      };
       create_request_before_missing: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       day_number: { Args: { d: string }; Returns: number };
       decide_return: {
@@ -4314,6 +4324,10 @@ export type Database = {
       dispatch_raw_request: { Args: { p_lines: Json; p_request_id: string }; Returns: undefined };
       dispatch_round: { Args: { p_round: Json }; Returns: string[] };
       edit_request: {
+        Args: { p_letters?: string; p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };
+        Returns: string;
+      };
+      edit_request_before_letters: {
         Args: { p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };
         Returns: string;
       };

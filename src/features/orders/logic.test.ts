@@ -312,3 +312,11 @@ describe("manualAllocate", () => {
     expect(manualAllocate(b, { "2026-11-29": 31 }).over).toEqual(["2026-11-29"]);
   });
 });
+
+describe("normalizeLetters", () => {
+  it("keeps English letters only, upper case, sorted, once", async () => {
+    const { normalizeLetters } = await import("./logic");
+    expect(normalizeLetters("m k a A ب 1")).toBe("AKM");
+    expect(normalizeLetters("")).toBe("");
+  });
+});

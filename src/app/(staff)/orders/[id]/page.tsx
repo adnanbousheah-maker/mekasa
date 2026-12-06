@@ -1,3 +1,4 @@
+import { RequestLetters } from "@/features/orders/components/RequestLetters";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -62,6 +63,7 @@ async function RequestView({ params }: { params: Params }) {
       >
         {REQUEST_STATUS_LABELS[r.status]}
       </span>
+      <RequestLetters letters={r.letters} />
       <ul aria-label="أصناف الطلب" className="flex flex-col rounded-2xl border border-line bg-surface">
         {r.lines
           .filter((l) => l.qtyPieces > 0)

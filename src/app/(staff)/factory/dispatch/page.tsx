@@ -1,3 +1,4 @@
+import { RequestLetters } from "@/features/orders/components/RequestLetters";
 import { Suspense } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
@@ -58,6 +59,7 @@ async function Dispatch({ searchParams }: { searchParams: SearchParams }) {
         }
         backHref="/factory/requests"
       />
+      {request && <RequestLetters letters={request.letters} />}
       <DispatchForm
         key={new Date().toISOString()}
         products={products}

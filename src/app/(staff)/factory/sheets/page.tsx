@@ -46,6 +46,19 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
   const ofDay = orderSheets(
     dispatches.filter((d) => d.kind !== "return" && countDay(new Date(d.dispatchedAt)) === date),
   );
+  // الحروف بتطلع مع أول إخراج للطلب
+  const requestIds = [...new Set(ofDay.flatMap(({ dispatch: d }) => (d.requestId ? [d.requestId] : [])))];
+  const { requests } = requestIds.length
+    ? await loadDocuments({ requests: { ids: requestIds }, sinceDays: daysBack + 30 })
+    : { requests: [] };
+  const lettersOf = (d: (typeof dispatches)[number]) => {
+    const request = requests.find((r) => r.id === d.requestId);
+    if (!request?.letters) return null;
+    const first = dispatches
+      .filter((x) => x.requestId === d.requestId)
+      .sort((a, b) => a.dispatchedAt.localeCompare(b.dispatchedAt))[0];
+    return first?.id === d.id ? request.letters : null;
+  };
   const only = typeof id === "string" ? ofDay.filter((s) => s.dispatch.id === id) : [];
   const shown = only.length > 0 ? only : ofDay;
 
@@ -109,7 +122,7 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
       ) : (
         <div className="flex flex-col gap-6 print:gap-0">
           {shown.map(({ dispatch, trip }) => (
-            <DispatchSheet key={dispatch.id} dispatch={dispatch} trip={trip} />
+            <DispatchSheet key={dispatch.id} dispatch={dispatch} trip={trip} letters={lettersOf(dispatch)} />
           ))}
         </div>
       )}
