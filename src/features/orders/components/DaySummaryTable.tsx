@@ -14,19 +14,21 @@ type Props = { summary: DaySummary; date: string; today: string; basePath: strin
 /** طلبيات يوم من المصنع مجمّعة حسب الصنف، للإنتاج. بتنطبع على ورقة وحدة. */
 export function DaySummaryTable({ summary, date, today, basePath, exportHref }: Props) {
   const { branches, rows } = summary;
+  const all = summary.all ?? false;
+  const href = (d: string, showAll = all) => `${basePath}?date=${d}${showAll ? "&all=1" : ""}`;
   return (
     <section aria-label="مجموع طلبات اليوم" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="flex items-center gap-2">
           <Link
-            href={`${basePath}?date=${shiftDate(date, -1)}`}
+            href={href(shiftDate(date, -1))}
             className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-3"
           >
             → اليوم اللي قبل
           </Link>
           {date !== today && (
             <Link
-              href={`${basePath}?date=${shiftDate(date, 1)}`}
+              href={href(shiftDate(date, 1))}
               className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-3"
             >
               اللي بعده ←
@@ -47,13 +49,34 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
         </div>
       </div>
 
+      <div role="group" aria-label="شو تعرض" className="flex gap-2 print:hidden">
+        <Link
+          href={href(date, false)}
+          aria-current={!all ? "page" : undefined}
+          className={`flex h-12 flex-1 items-center justify-center rounded-xl border px-3 font-semibold ${!all ? "border-ink bg-ink text-white" : "border-line-strong bg-surface"}`}
+        >
+          اللي لسا ما طلع
+        </Link>
+        <Link
+          href={href(date, true)}
+          aria-current={all ? "page" : undefined}
+          className={`flex h-12 flex-1 items-center justify-center rounded-xl border px-3 font-semibold ${all ? "border-ink bg-ink text-white" : "border-line-strong bg-surface"}`}
+        >
+          كل طلبات اليوم
+        </Link>
+      </div>
+
       <h2 className="text-lg font-bold">
-        طلبات {formatLongDate(date)}
+        {all ? "طلبات" : "الباقي من طلبات"} {formatLongDate(date)}
         {date === today ? " (اليوم)" : ""} · {summary.requests} {summary.requests === 1 ? "طلب" : "طلبات"}
       </h2>
       <p className="text-sm text-muted print:hidden">
-        اللي طلبته الفروع من المصنع بهاليوم (بدون الملغي)، وبيطلع غالباً تاني يوم. الكميات زي ما طلبوها، قبل
-        أي تعديل بالإخراج.
+        {all
+          ? "كل اللي طلبته الفروع من المصنع بهاليوم (بدون الملغي)، زي ما طلبوه، حتى اللي طلع."
+          : "اللي لسا ما طلع من طلبات الفروع بهاليوم. الطلب اللي طلع كله مش هون، واللي طلع جزء منه بيبين الباقي بس."}
+        {!all && summary.hidden
+          ? ` (${summary.hidden} ${summary.hidden === 1 ? "طلب طلع وانشال" : "طلبات طلعت وانشالت"})`
+          : ""}
       </p>
 
       {summary.repeated && summary.repeated.length > 0 && (
@@ -64,7 +87,7 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="text-muted">ما في طلبات بهاليوم.</p>
+        <p className="text-muted">{all ? "ما في طلبات بهاليوم." : "ما ضل شي ما طلع من طلبات هاليوم."}</p>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-surface print:overflow-visible print:border-ink">
           <table className="w-full min-w-[420px] border-collapse text-sm print:text-[13px]">

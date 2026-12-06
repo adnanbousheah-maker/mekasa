@@ -30,6 +30,20 @@ describe("summarizeDay", () => {
   });
 });
 
+it("puts the branches in the agreed order: Sweifieh, Dabouq, Jubeiha", () => {
+  const s = summarizeDay(
+    [
+      { branchId: "jbh", branchName: "الجبيهة", productId: "flan", qtyPieces: 10 },
+      { branchId: "new", branchName: "فرع جديد", productId: "flan", qtyPieces: 10 },
+      { branchId: "dbq", branchName: "دابوق", productId: "flan", qtyPieces: 10 },
+      { branchId: "swf", branchName: "الصويفية", productId: "flan", qtyPieces: 10 },
+    ],
+    products,
+    4,
+  );
+  expect(s.branches.map((b) => b.id)).toEqual(["swf", "dbq", "jbh", "new"]);
+});
+
 describe("shiftDate", () => {
   it("moves across months", () => {
     expect(shiftDate("2026-10-31", 1)).toBe("2026-11-01");

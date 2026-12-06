@@ -57,7 +57,10 @@ test("the branch orders what is missing from par", async ({ page }) => {
   await signInAndWait(page, BRANCH_DBQ.phone, BRANCH_DBQ.pin);
   const flanStock = await stockOf("DBQ", "Flan");
   test.skip(flanStock >= 20, "Flan is already at par in this database");
-  await page.getByRole("navigation", { name: "المهام" }).getByRole("link", { name: /^طلب اطلب كيك/ }).click();
+  await page
+    .getByRole("navigation", { name: "المهام" })
+    .getByRole("link", { name: /^طلب اطلب كيك/ })
+    .click();
   const flan = page.getByRole("listitem", { name: "Flan" });
   const cakes = flan.getByRole("textbox", { name: "كيكات" });
   await expect(cakes).not.toHaveValue("0");
@@ -155,10 +158,14 @@ test.describe("admin", () => {
     await page.goto("/admin/orders");
     await page.getByRole("link", { name: "مجموع طلبات اليوم (للإنتاج)" }).click();
     const table = page.getByRole("region", { name: "مجموع طلبات اليوم" });
-    await expect(table.getByRole("heading", { name: /\(اليوم\)/ })).toBeVisible();
+    // افتراضياً اللي لسا ما طلع بس؛ طلب دابوق طلع بالاختبار اللي قبل
+    await expect(table.getByRole("heading", { name: /الباقي من طلبات.*\(اليوم\)/ })).toBeVisible();
+    await table.getByRole("link", { name: "كل طلبات اليوم" }).click();
+    await expect(table.getByRole("heading", { name: /^طلبات .*\(اليوم\)/ })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "دابوق" })).toBeVisible();
     await expect(table.getByRole("row", { name: /Flan/ })).toContainText("كيك");
     expect((await page.request.get("/admin/export/orders-day")).status()).toBe(200);
+    expect((await page.request.get("/admin/export/orders-day?all=1")).status()).toBe(200);
   });
 
   test("each branch and store has its own page with everything about it", async ({ page }) => {

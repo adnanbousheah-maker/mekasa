@@ -1,3 +1,5 @@
+import { branchRank } from "@/lib/branch-order";
+
 // طلبيات يوم: كل اللي طلبته الفروع من المصنع، مجمّع حسب الصنف (للإنتاج)
 
 export interface DayLine {
@@ -23,9 +25,12 @@ export interface DaySummary {
   requests: number;
   // فروع بعتت أكثر من طلب بنفس اليوم (الأرقام مجموعهم): اسم الفرع ← عدد الطلبات
   repeated?: { name: string; count: number }[];
+  // كل طلبات اليوم (true) أو اللي لسا ما طلع بس، وعدد الطلبات اللي طلعت كلها وانشالت
+  all?: boolean;
+  hidden?: number;
 }
 
-/** الأصناف بترتيب المنيو، والفروع حسب أول ظهور، وبس الأصناف اللي انطلبت. */
+/** الأصناف بترتيب المنيو، والفروع بترتيب الفروع (الصويفية، دابوق، الجبيهة)، وبس الأصناف اللي انطلبت. */
 export function summarizeDay(lines: DayLine[], products: DayProduct[], requests: number): DaySummary {
   const branches: DaySummary["branches"] = [];
   const totals = new Map<string, Map<string, number>>();
@@ -41,6 +46,7 @@ export function summarizeDay(lines: DayLine[], products: DayProduct[], requests:
     if (!byBranch) return [];
     return [{ product, byBranch, total: [...byBranch.values()].reduce((s, q) => s + q, 0) }];
   });
+  branches.sort((a, b) => branchRank(a.name) - branchRank(b.name) || a.name.localeCompare(b.name, "ar"));
   return { branches, rows, requests };
 }
 

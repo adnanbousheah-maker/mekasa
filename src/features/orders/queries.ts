@@ -514,16 +514,19 @@ export async function listOpenReturns(factoryId: string): Promise<OpenReturn[]> 
 
 /**
  * طلبيات يوم من المصنع (بتاريخ الطلب بتوقيت عمّان، بدون الملغية)، مجمّعة حسب الصنف.
+ * افتراضياً اللي لسا ما طلع بس (6 ديسمبر): الطلب اللي طلع كله بينشال، واللي طلع جزء منه بيبين
+ * الباقي. `all` = كل اللي انطلب بهاليوم زي ما انطلب.
  * الأدمن بيشوف الكل، وموظفين المصنع طلبات مصنعهم (RLS).
  */
-export async function ordersOfDay(date: string): Promise<DaySummary> {
+export async function ordersOfDay(date: string, opts: { all?: boolean } = {}): Promise<DaySummary> {
   await requireStaff();
+  const all = opts.all ?? false;
   const supabase = await createClient();
-  const [{ data, error }, all] = await Promise.all([
+  const [{ data, error }, catalog] = await Promise.all([
     supabase
       .from("stock_requests")
       .select(
-        "id, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(kind), stock_request_lines(product_id, qty_pieces)",
+        "id, status, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(kind), stock_request_lines(product_id, qty_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status)))",
       )
       .gte("requested_at", `${shiftDate(date, -1)}T00:00:00Z`)
       .lt("requested_at", `${shiftDate(date, 2)}T00:00:00Z`)
@@ -531,27 +534,45 @@ export async function ordersOfDay(date: string): Promise<DaySummary> {
     products(supabase),
   ]);
   if (error) throw new Error(`Could not load the day's requests: ${error.message}`);
-  const requests = data.filter(
+  const ofDay = data.filter(
     (r) => r.supplying.kind === "factory" && countDay(new Date(r.requested_at)) === date,
   );
+  const requests = all ? ofDay : ofDay.filter((r) => r.status === "sent" || r.status === "partial");
+  const perRequest = requests.map((r) => ({
+    r,
+    lines: r.stock_request_lines.map((l) => {
+      const sent = l.dispatch_lines
+        .filter((d) => d.dispatch?.status !== "cancelled")
+        .reduce((s, d) => s + (d.qty_pieces ?? 0), 0);
+      const asked = l.qty_pieces ?? 0;
+      return {
+        branchId: r.requesting_location_id,
+        branchName: r.requesting.name,
+        productId: l.product_id,
+        qtyPieces: all || r.status === "sent" ? asked : Math.max(0, asked - sent),
+      };
+    }),
+  }));
+  // طلب جزئي ما ضل منه شي (الحالة لسا ما تحدّثت) ما بينعدّ
+  const kept = all ? perRequest : perRequest.filter((x) => x.lines.some((l) => l.qtyPieces > 0));
+  const counted = kept.map((x) => x.r);
+  const lines = kept.flatMap((x) => x.lines);
   const perBranch = new Map<string, { name: string; count: number }>();
-  for (const r of requests) {
+  for (const r of counted) {
     const b = perBranch.get(r.requesting_location_id) ?? { name: r.requesting.name, count: 0 };
     perBranch.set(r.requesting_location_id, { ...b, count: b.count + 1 });
   }
   const summary = summarizeDay(
-    requests.flatMap((r) =>
-      r.stock_request_lines.map((l) => ({
-        branchId: r.requesting_location_id,
-        branchName: r.requesting.name,
-        productId: l.product_id,
-        qtyPieces: l.qty_pieces ?? 0,
-      })),
-    ),
-    all.filter((p) => p.kind === "cake" || p.kind === "sauce"),
-    requests.length,
+    lines,
+    catalog.filter((p) => p.kind === "cake" || p.kind === "sauce"),
+    counted.length,
   );
-  return { ...summary, repeated: [...perBranch.values()].filter((b) => b.count > 1) };
+  return {
+    ...summary,
+    repeated: [...perBranch.values()].filter((b) => b.count > 1),
+    all,
+    hidden: ofDay.length - counted.length,
+  };
 }
 
 /**

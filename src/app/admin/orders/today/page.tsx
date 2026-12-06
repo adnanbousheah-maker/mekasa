@@ -20,12 +20,13 @@ export default function OrdersTodayPage({ searchParams }: { searchParams: Search
 }
 
 async function OrdersToday({ searchParams }: { searchParams: SearchParams }) {
-  const { date: param } = await searchParams;
+  const { date: param, all: allParam } = await searchParams;
+  const all = allParam === "1";
   await requireManager();
   await connection();
   const today = countDay(new Date());
   const date = typeof param === "string" && ISO.test(param) && param <= today ? param : today;
-  const summary = await ordersOfDay(date);
+  const summary = await ordersOfDay(date, { all });
   return (
     <>
       <div className="print:hidden">
@@ -36,7 +37,7 @@ async function OrdersToday({ searchParams }: { searchParams: SearchParams }) {
         date={date}
         today={today}
         basePath="/admin/orders/today"
-        exportHref={`/admin/export/orders-day?date=${date}`}
+        exportHref={`/admin/export/orders-day?date=${date}${all ? "&all=1" : ""}`}
       />
     </>
   );

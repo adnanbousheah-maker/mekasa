@@ -210,11 +210,11 @@ export function moreAssistantTools(db: Db, now: Date) {
     betaZodTool({
       name: "orders_day_totals",
       description:
-        "Totals of everything the branches ordered from the factory on one day, per product and per branch (the production list). Default today.",
-      inputSchema: z.object({ date: isoDate.optional() }),
-      run: async ({ date }) => {
+        "Totals of what the branches ordered from the factory on one day, per product and per branch (the production list). Default today. By default only what has not left the factory yet (fully dispatched requests removed, partial ones show the rest); include_dispatched=true gives everything ordered that day as ordered.",
+      inputSchema: z.object({ date: isoDate.optional(), include_dispatched: z.boolean().optional() }),
+      run: async ({ date, include_dispatched }) => {
         const day = date ?? businessDate(now);
-        const summary = await ordersOfDay(day);
+        const summary = await ordersOfDay(day, { all: include_dispatched ?? false });
         return json({
           date: day,
           requests: summary.requests,
@@ -228,7 +228,7 @@ export function moreAssistantTools(db: Db, now: Date) {
               ]),
             ),
           })),
-          source: `مجموع طلبات ${formatLongDate(day)}`,
+          source: `${summary.all ? "مجموع طلبات" : "الباقي من طلبات"} ${formatLongDate(day)}`,
         });
       },
     }),

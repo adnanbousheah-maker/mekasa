@@ -21,7 +21,8 @@ export default function FactoryTodayPage({ searchParams }: { searchParams: Searc
 }
 
 async function FactoryToday({ searchParams }: { searchParams: SearchParams }) {
-  const { date: param } = await searchParams;
+  const { date: param, all: allParam } = await searchParams;
+  const all = allParam === "1";
   const staff = await requireStaff();
   if (
     staff.location?.kind !== "factory" ||
@@ -38,7 +39,7 @@ async function FactoryToday({ searchParams }: { searchParams: SearchParams }) {
         <ScreenHeader title="مجموع طلبات اليوم" subtitle="للإنتاج: مجموع طلبات الفروع" />
       </div>
       <DaySummaryTable
-        summary={await ordersOfDay(date)}
+        summary={await ordersOfDay(date, { all })}
         date={date}
         today={today}
         basePath="/factory/today"

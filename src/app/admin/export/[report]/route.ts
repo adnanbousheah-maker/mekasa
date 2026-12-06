@@ -196,7 +196,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       // طلبيات يوم مجمّعة حسب الصنف (للإنتاج)، بالكيكات والقطع
       const param = search.get("date");
       const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : countDay(new Date());
-      const summary = await ordersOfDay(date);
+      const summary = await ordersOfDay(date, { all: search.get("all") === "1" });
       const split = (pieces: number, ppc: number | null) =>
         ppc ? { cakes: Math.floor(pieces / ppc), pieces: pieces % ppc } : { cakes: 0, pieces };
       sheets = [
