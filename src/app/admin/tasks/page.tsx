@@ -92,6 +92,7 @@ async function Tasks() {
             return (
               <article
                 key={id}
+                id={`loc-${id}`}
                 aria-label={name}
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
               >

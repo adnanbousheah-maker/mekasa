@@ -25,19 +25,37 @@ import { businessDate, countDay, formatClock, formatLongDate } from "@/lib/time"
 import { countWord, formatQuantity, formatQuantityCompact } from "@/lib/units";
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // كل شي بخص موقع واحد: الستوك والحدود، الطلبات، الجرد، التالف، والموظفين
-export default function LocationPage({ params }: { params: Params }) {
+export default function LocationPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     <Suspense fallback={<AdminLoading />}>
-      <Location params={params} />
+      <Location params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Section({
+  title,
+  children,
+  action,
+  id,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+  id?: string;
+}) {
   return (
     <section
+      id={id}
       aria-label={title}
       className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-4"
     >
@@ -52,8 +70,10 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 
 const linkClass = "text-sm font-semibold text-info-text underline-offset-2 hover:underline";
 
-async function Location({ params }: { params: Params }) {
+async function Location({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { id } = await params;
+  // من تنبيه "تحت الحد الأدنى": الأصناف اللي تحته بس
+  const lowOnly = (await searchParams).low === "1";
   await requireManager();
   await connection();
   const locations = await listAdminLocations();
@@ -151,13 +171,37 @@ async function Location({ params }: { params: Params }) {
       />
 
       <Section
+        id="stock"
         title={isPackaging ? "مواد التغليف" : "الستوك والحدود"}
         action={
-          <Link href={`/admin/settings?tab=par&loc=${loc.id}`} className={linkClass}>
-            عدّل الحدود
-          </Link>
+          <span className="flex flex-wrap gap-3">
+            {lowOnly ? (
+              <Link href={`/admin/locations/${loc.id}`} className={linkClass}>
+                اعرض كل الأصناف
+              </Link>
+            ) : (
+              lowCount > 0 && (
+                <Link href={`/admin/locations/${loc.id}?low=1#stock`} className={linkClass}>
+                  اللي تحت الحد الأدنى بس
+                </Link>
+              )
+            )}
+            <Link href={`/admin/settings?tab=par&loc=${loc.id}`} className={linkClass}>
+              عدّل الحدود
+            </Link>
+          </span>
         }
       >
+        {lowOnly && (
+          <p
+            role="note"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-text"
+          >
+            {lowCount === 0
+              ? "ما في أصناف تحت الحد الأدنى هلا."
+              : `${loc.name}: ${lowCount} ${lowCount >= 3 && lowCount <= 10 ? "أصناف" : "صنف"} تحت أدنى اليوم`}
+          </p>
+        )}
         {withDays && (
           <p className="text-[13px] text-muted">
             الأحمر = الموجود أقل من أدنى اليوم.{" "}
@@ -196,6 +240,7 @@ async function Location({ params }: { params: Params }) {
                 const floor = minOn(p.id, todayNo);
                 const next = minOn(p.id, tomorrowNo);
                 const low = floor !== undefined && have < floor;
+                if (lowOnly && !low) return null;
                 const used = use.get(p.id)?.get(loc.id);
                 return (
                   <tr key={p.id} className={`border-t border-line-soft ${low ? "bg-danger-soft" : ""}`}>

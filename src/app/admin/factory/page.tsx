@@ -79,7 +79,7 @@ async function Factory() {
             {matrix.rows.map((r) => {
               const total = [...r.byDate.values()].reduce((s, n) => s + n, 0) + r.frozen;
               return (
-                <tr key={r.productId} className="border-t border-line-soft">
+                <tr key={r.productId} id={`p-${r.productId}`} className="border-t border-line-soft">
                   <th scope="row" className="px-3 py-2.5 text-right font-semibold">
                     <ProductName name={r.nameEn} />
                   </th>

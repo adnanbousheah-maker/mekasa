@@ -101,3 +101,23 @@
     color: var(--color-muted);
   }
 }
+
+/* رابط "شوف" من "لازم تتصرف" بيوصل على المشكلة نفسها (#id) وبيعلّمها */
+:target,
+[data-focus] {
+  scroll-margin-top: 96px;
+}
+li:target,
+article:target,
+section:target,
+:not(tr)[data-focus] {
+  outline: 3px solid var(--color-danger);
+  outline-offset: -3px;
+}
+/* outline ما بيرسم على صف الجدول، فالخط فوق وتحت كل خانة */
+tr:target > *,
+tr[data-focus] > * {
+  box-shadow:
+    inset 0 3px 0 var(--color-danger),
+    inset 0 -3px 0 var(--color-danger);
+}

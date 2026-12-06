@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { LogoutButton } from "@/features/auth/components/LogoutButton";
 import { getCurrentStaff, requireManager } from "@/features/auth/session";
 import { AdminNav } from "@/features/admin/components/AdminNav";
+import { FocusTarget } from "@/features/admin/components/FocusTarget";
 
 export const metadata: Metadata = { title: "لوحة الإدارة · ميكاسا" };
 
@@ -24,6 +25,7 @@ export default function AdminLayout({ children }: Readonly<{ children: ReactNode
         <Suspense fallback={<span className="text-muted">لحظة…</span>}>
           <AdminGate>{children}</AdminGate>
         </Suspense>
+        <FocusTarget />
       </main>
     </div>
   );

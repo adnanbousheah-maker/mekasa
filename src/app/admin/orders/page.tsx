@@ -330,7 +330,11 @@ function MoveDetail({
               const problem =
                 row.got && row.sent ? receiptDifference(row.sent.qtyPieces, row.got.qtyPieces, null) : null;
               return (
-                <tr key={row.productId} className="border-t border-line-soft">
+                <tr
+                  key={row.productId}
+                  id={row.got ? `r-${row.got.lineId}` : undefined}
+                  className="border-t border-line-soft"
+                >
                   <th scope="row" className="px-3 py-2.5 text-right font-semibold">
                     <ProductName name={row.name} />
                   </th>

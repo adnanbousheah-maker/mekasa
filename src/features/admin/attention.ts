@@ -151,14 +151,16 @@ export function buildAlerts(data: OverviewData): Alert[] {
   for (const d of docs.dispatches.filter((d) =>
     d.lines.some((l) => l.received && l.received.qtyPieces !== l.qtyPieces && !l.received.resolution),
   )) {
-    const line = d.lines.find((l) => l.received && l.received.qtyPieces !== l.qtyPieces)!;
+    const line = d.lines.find(
+      (l) => l.received && l.received.qtyPieces !== l.qtyPieces && !l.received.resolution,
+    )!;
     alerts.push({
       area: "orders",
       tone: "danger",
       title: `فرق استلام بـ${d.toName}`,
       sub: `${line.productName}: طلع ${formatQuantityCompact(line.qtyPieces, line.piecesPerCake)} ووصل ${formatQuantityCompact(line.received!.qtyPieces, line.piecesPerCake)}${line.received!.note ? ` · ${line.received!.note}` : ""}`,
       action: "شوف",
-      href: `/admin/orders?filter=diff&id=${d.id}`,
+      href: `/admin/orders?filter=diff&id=${d.id}#r-${line.received!.lineId}`,
     });
   }
   const lowRaw = raw.filter((m) => m.belowMin);
@@ -172,7 +174,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
         .map((m) => `${m.name} ${amount(m.qty, m.baseUnit)} من ${amount(m.minQty, m.baseUnit)}`)
         .join(" · "),
       action: "شوف",
-      href: "/admin/raw",
+      href: "/admin/raw?low=1",
     });
   }
   for (const r of docs.requests.filter((r) => r.status === "pending_approval")) {
@@ -194,7 +196,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
         : `دفعة رقم ${b.dayNumber} آخر يوم بالمصنع`,
       sub: `${b.productName}: ${formatQuantityCompact(b.qty, b.piecesPerCake)} لازم تطلع اليوم أو تنسجل تالف`,
       action: "شوف",
-      href: "/admin/stock",
+      href: `/admin/factory#p-${b.productId}`,
     });
   }
   for (const s of slots.filter((s) => s.status === "late")) {
@@ -219,7 +221,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
         title: `${c.impossibleLines} رقم مستحيل بجرد ${c.locationName}`,
         sub: "العد أكثر من المتوقع: يا غلط بالعد، يا استلام ما انسجل",
         action: "راجع",
-        href: `/admin/counts/${c.id}`,
+        href: `/admin/counts/${c.id}#impossible`,
       });
     }
   }
@@ -235,7 +237,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
           : `${late.length} مهام متأخرة بـ${late[0].locationName}`,
       sub: late.map((t) => `${t.title} (قبل ${t.dueTime})`).join(" · "),
       action: "شوف",
-      href: "/admin/tasks",
+      href: `/admin/tasks#loc-${locationId}`,
     });
   }
   for (const loc of belowMin) {
@@ -253,7 +255,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
         )
         .join(" · "),
       action: "شوف",
-      href: `/admin/settings?tab=par&loc=${loc.locationId}`,
+      href: `/admin/locations/${loc.locationId}?low=1#stock`,
     });
   }
   for (const loc of locations.filter((l) => l.kind === "branch")) {
@@ -271,7 +273,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
           .map((p) => p.nameEn)
           .join("، "),
         action: "شوف",
-        href: "/admin/stock",
+        href: "/admin/stock?low=1",
       });
     }
   }
@@ -283,7 +285,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
       title: `${s.fullName} مقفول`,
       sub: "محاولات دخول غلط. إذا هو نسي الرمز، أعطيه رمز جديد",
       action: "رمز جديد",
-      href: `/admin/staff`,
+      href: `/admin/staff/${s.id}`,
     });
   }
 

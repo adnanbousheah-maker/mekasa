@@ -137,6 +137,7 @@ export function CountLinesTable({ lines, isOpening, isFactory, canEdit = true }:
           <tbody>
             {visible.map((l) => {
               const impossible = !isOpening && l.adjustment > 0;
+              const firstImpossible = impossible && visible.find((x) => !isOpening && x.adjustment > 0) === l;
               const unsureOcr =
                 (l.ocr.wholeConfidence !== null && l.ocr.wholeConfidence < 0.85) ||
                 (l.ocr.piecesConfidence !== null && l.ocr.piecesConfidence < 0.85);
@@ -147,6 +148,7 @@ export function CountLinesTable({ lines, isOpening, isFactory, canEdit = true }:
               return (
                 <tr
                   key={l.lineId}
+                  id={firstImpossible ? "impossible" : undefined}
                   className={`border-t border-line-soft ${impossible ? "bg-danger-soft" : ""}`}
                 >
                   <th scope="row" className="px-3 py-2.5 text-right font-semibold">

@@ -509,6 +509,7 @@ export async function slotsToday(): Promise<SlotToday[]> {
 }
 
 export interface FactoryBatchAlert {
+  productId: string;
   productName: string;
   dayNumber: number;
   qty: number;
@@ -529,6 +530,7 @@ export async function factoryBatchAlerts(): Promise<FactoryBatchAlert[]> {
   if (error) fail("batches", error);
   const byId = new Map(products.map((p) => [p.id, p]));
   return data.map((b) => ({
+    productId: b.product_id!,
     productName: byId.get(b.product_id!)?.nameEn ?? "",
     dayNumber: b.day_number!,
     qty: b.qty_pieces!,

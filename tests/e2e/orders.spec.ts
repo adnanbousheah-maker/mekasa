@@ -131,8 +131,14 @@ test.describe("admin", () => {
   test("the admin sees the difference and settles it as waste", async ({ page }) => {
     await signInAndWait(page, ADMIN.phone, ADMIN.pin);
     await expect(page.getByText(/فرق استلام بـدابوق/).first()).toBeVisible();
-    await page.goto("/admin/orders?filter=diff");
+    // "شوف" بيوصل على السطر اللي فيه المشكلة نفسه، ومعلّم
+    await page
+      .getByRole("link", { name: /فرق استلام بـدابوق/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/filter=diff&id=.*#r-/);
     const detail = page.getByRole("region", { name: "التفاصيل" });
+    await expect(detail.locator("tr[data-focus]")).toContainText("Flan");
     await expect(detail).toContainText("وحدة مكسورة");
     const id = new URL(
       (await page.locator('a[aria-current="true"]').getAttribute("href"))!,
