@@ -211,6 +211,8 @@ export interface CountListRow {
   impossibleLines: number;
   staffCorrectedLines: number;
   photoPath: string | null;
+  // الأدمن اعتمد الفرق (بس من lastCountByLocation)
+  approved?: boolean;
 }
 
 const COUNT_LIST_COLUMNS =
@@ -540,6 +542,19 @@ export async function lastCountByLocation(): Promise<Map<string, CountListRow>> 
   const counts = await listCounts({ limit: 200 });
   const map = new Map<string, CountListRow>();
   for (const c of counts) if (!map.has(c.locationId)) map.set(c.locationId, c);
+  if (map.size > 0) {
+    const supabase = await db();
+    const { data, error } = await supabase
+      .from("count_approvals")
+      .select("count_id")
+      .in(
+        "count_id",
+        [...map.values()].map((c) => c.id),
+      );
+    if (error) fail("count approvals", error);
+    const approved = new Set(data.map((a) => a.count_id));
+    for (const c of map.values()) c.approved = approved.has(c.id);
+  }
   return map;
 }
 

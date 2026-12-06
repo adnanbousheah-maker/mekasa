@@ -5,12 +5,13 @@ import { AdminLoading } from "@/components/ui/AdminLoading";
 import { ExportButton, Kpi, PageHeader } from "@/features/admin/components/AdminBits";
 import { canEdit, requireManager } from "@/features/auth/session";
 import { AddCountLine } from "@/features/counts/components/AddCountLine";
+import { ApproveCount } from "@/features/counts/components/ApproveCount";
 import { CountLinesTable } from "@/features/reports/components/CountLinesTable";
 import { createClient } from "@/lib/supabase/server";
 import { cakesLabel, factoryDiffLabel } from "@/features/reports/format";
 import { getCountDetail } from "@/features/reports/queries";
 import { formatScheduleTime } from "@/features/settings/schemas";
-import { formatClock, formatLongDate } from "@/lib/time";
+import { formatClock, formatDateTime, formatLongDate } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Params = Promise<{ id: string }>;
@@ -50,6 +51,14 @@ async function CountDetail({ params }: { params: Params }) {
       piecesPerCake: p.effective_pieces_per_cake,
     }));
   }
+
+  // اعتماد الفرق (الأرقام المستحيلة)
+  const supabaseRead = await createClient();
+  const { data: approval } = await supabaseRead
+    .from("count_approvals")
+    .select("approved_at, note, staff:staff!count_approvals_approved_by_fkey(full_name)")
+    .eq("count_id", c.id)
+    .maybeSingle();
 
   const slotAt = c.scheduleTime ? formatScheduleTime(c.scheduleTime) : null;
   const ocrCorrections = lines.filter(
@@ -95,6 +104,15 @@ async function CountDetail({ params }: { params: Params }) {
         )}
       </div>
 
+      {approval ? (
+        <p role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-sm text-ok-text">
+          <span className="font-semibold">انعتمد الفرق</span> · {approval.staff?.full_name ?? ""} ·{" "}
+          {formatDateTime(new Date(approval.approved_at))}
+          {approval.note ? ` · ${approval.note}` : ""}
+        </p>
+      ) : (
+        editor && !c.isOpening && c.impossibleLines > 0 && <ApproveCount countId={c.id} />
+      )}
       <div className="flex flex-wrap items-start gap-4">
         {detail.photoUrl && (
           <section
@@ -120,7 +138,7 @@ async function CountDetail({ params }: { params: Params }) {
             </a>
           </section>
         )}
-        <div className="flex flex-[2_1_480px] flex-col gap-3">
+        <div className="flex min-w-0 flex-[2_1_480px] flex-col gap-3">
           <CountLinesTable
             lines={lines}
             isOpening={c.isOpening}

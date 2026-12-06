@@ -431,6 +431,43 @@ export type Database = {
           },
         ];
       };
+      count_approvals: {
+        Row: {
+          approved_at: string;
+          approved_by: string;
+          count_id: string;
+          note: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          approved_at?: string;
+          approved_by: string;
+          count_id: string;
+          note?: string | null;
+        };
+        Update: {
+          approved_at?: string;
+          approved_by?: string;
+          count_id?: string;
+          note?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "count_approvals_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "count_approvals_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       count_form_versions: {
         Row: {
           created_at: string;
@@ -4179,6 +4216,7 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_approve_count: { Args: { p_count_id: string; p_note?: string }; Returns: undefined };
       admin_correct_count_line: {
         Args: { p_line_id: string; p_loose_pieces: number; p_reason: string; p_whole_cakes: number };
         Returns: undefined;

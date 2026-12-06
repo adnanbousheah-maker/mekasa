@@ -188,3 +188,21 @@ export async function editCountAction(input: z.input<typeof editCountSchema>): P
   refresh();
   return { status: "done", countId: parsed.data.countId };
 }
+
+/** الأدمن بيعتمد فرق الجرد بعد ما يتأكد إنه حقيقي: بيشيل التنبيه وما بيغيّر الستوك. */
+export async function approveCountAction(countId: string, note: string): Promise<CorrectionResult> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(countId).success) return { status: "error", message: "الجرد مش موجود" };
+  const clean = note.trim().slice(0, 300);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_approve_count", {
+    p_count_id: countId,
+    p_note: clean || undefined,
+  });
+  if (error) {
+    console.error("approveCount", error);
+    return { status: "error", message: "ما انحفظ. جرّب كمان مرة." };
+  }
+  refresh();
+  return { status: "done" };
+}

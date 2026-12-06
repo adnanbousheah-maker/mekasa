@@ -212,7 +212,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
     });
   }
   for (const c of lastCounts.values()) {
-    if (c.businessDate === today && c.impossibleLines > 0) {
+    if (c.businessDate === today && c.impossibleLines > 0 && !c.approved) {
       alerts.push({
         area: "counts",
         tone: "danger",
