@@ -303,6 +303,39 @@ export async function resolveReceiptLineAction(
   return { status: "done", id: parsed.data.lineId };
 }
 
+const receiptCorrectionSchema = z.object({
+  lineId: z.uuid(),
+  wholeCakes: z.number().int().min(0).max(999),
+  loosePieces: z.number().int().min(0).max(9999),
+  reason: z.string().trim().min(3, "اكتب السبب (3 أحرف على الأقل)").max(300),
+});
+
+/** الأدمن بيصحح اللي وصل بسطر استلام (بسبب). الستوك بيتصحح من وقت الاستلام والتعديل بسجل التعديلات. */
+export async function correctReceiptLineAction(
+  input: z.input<typeof receiptCorrectionSchema>,
+): Promise<OrderResult> {
+  await requireAdmin();
+  const parsed = receiptCorrectionSchema.safeParse(input);
+  if (!parsed.success)
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "في معلومة مش صحيحة" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_correct_receipt_line", {
+    p_line_id: parsed.data.lineId,
+    p_whole_cakes: parsed.data.wholeCakes,
+    p_loose_pieces: parsed.data.loosePieces,
+    p_reason: parsed.data.reason,
+  });
+  if (error) {
+    if (error.hint === "not_a_branch")
+      return { status: "error", message: "التصحيح هون للاستلام بالفروع والمستودع بس" };
+    if (error.code === "23514")
+      return { status: "error", message: "الكمية مش منطقية (لازم تكون أكثر من التالف بالتوصيل)" };
+    return messageFor(error);
+  }
+  refresh();
+  return { status: "done", id: parsed.data.lineId };
+}
+
 /** الكمية المقترحة لفرع (للإخراج بدون طلب): الحد − الموجود لكل صنف. */
 export async function branchSuggestionsAction(branchId: string): Promise<
   {

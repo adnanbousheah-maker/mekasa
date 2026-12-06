@@ -144,6 +144,20 @@ test.describe("admin", () => {
     await page.goto(`/admin/orders?filter=all&id=${id}`);
     await expect(detail).toContainText("اعتُمد تالف");
 
+    // الفرع طلع استلم الكيكتين: الأدمن بيصحح اللي وصل بسبب
+    const stock = await stockOf("DBQ", "Flan");
+    await detail.getByRole("button", { name: "صحّح اللي وصل من Flan" }).click();
+    const fix = page.getByRole("dialog", { name: "صحّح الاستلام: Flan" });
+    await fix.getByLabel("كيكات").fill("2");
+    await fix.getByLabel("قطع").fill("0");
+    await fix.getByRole("button", { name: "احفظ التصحيح" }).click();
+    await expect(fix.getByRole("alert")).toContainText("اكتب السبب");
+    await fix.getByLabel("السبب").fill("استلموا الكيكتين وسجلوا وحدة بالغلط");
+    await fix.getByRole("button", { name: "احفظ التصحيح" }).click();
+    await expect(fix).toBeHidden();
+    await expect(detail).not.toContainText("اعتُمد تالف");
+    expect(await stockOf("DBQ", "Flan")).toBe(stock + 10);
+
     await page.goto("/admin/factory");
     await expect(page.getByRole("heading", { name: "إنتاج اليوم مقابل الجرد" })).toBeVisible();
     await expect(page.getByRole("row", { name: /Flan/ }).first()).toBeVisible();

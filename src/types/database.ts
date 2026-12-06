@@ -4225,6 +4225,10 @@ export type Database = {
         Args: { p_line_id: string; p_qty: number; p_reason: string; p_unit_id: string };
         Returns: undefined;
       };
+      admin_correct_receipt_line: {
+        Args: { p_line_id: string; p_loose_pieces: number; p_reason: string; p_whole_cakes: number };
+        Returns: undefined;
+      };
       admin_decide_request: { Args: { p_approve: boolean; p_request_id: string }; Returns: undefined };
       admin_delete_option: { Args: { p_option_id: string }; Returns: undefined };
       admin_import_raw_count: { Args: { p_rows: Json; p_started_at?: string }; Returns: string };

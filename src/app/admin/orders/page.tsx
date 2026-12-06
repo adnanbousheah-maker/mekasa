@@ -1,4 +1,5 @@
 import { RequestLetters } from "@/features/orders/components/RequestLetters";
+import { CorrectReceiptLine } from "@/features/orders/components/CorrectReceiptLine";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -344,7 +345,18 @@ function MoveDetail({
                   <td
                     className={`px-3 py-2.5 text-center tabular-nums ${problem ? "bg-danger-soft font-semibold text-danger-text" : ""}`}
                   >
-                    {row.got ? q(row.got.qtyPieces, row.ppc) : "—"}
+                    <span className="inline-flex items-center gap-2">
+                      {row.got ? q(row.got.qtyPieces, row.ppc) : "—"}
+                      {editor && row.got && row.sent && (
+                        <CorrectReceiptLine
+                          lineId={row.got.lineId}
+                          productName={row.name}
+                          piecesPerCake={row.ppc}
+                          sentPieces={row.sent.qtyPieces}
+                          received={row.got}
+                        />
+                      )}
+                    </span>
                   </td>
                   <td className="px-3 py-2.5 text-[13px] text-muted">
                     {[
