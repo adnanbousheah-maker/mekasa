@@ -8,6 +8,7 @@ import {
   formatLongDate,
   greetingFor,
   isLastDayOfMonth,
+  requestDay,
 } from "./time";
 
 describe("countDay", () => {
@@ -16,6 +17,15 @@ describe("countDay", () => {
     expect(countDay(new Date("2026-11-05T04:59:00+03:00"))).toBe("2026-11-04");
     expect(countDay(new Date("2026-11-05T05:00:00+03:00"))).toBe("2026-11-05");
     expect(countDay(new Date("2026-11-04T23:00:00+03:00"))).toBe("2026-11-04");
+  });
+});
+
+describe("requestDay", () => {
+  it("keeps night orders on the day before, until 10 in the morning", () => {
+    expect(requestDay(new Date("2026-12-07T06:10:00+03:00"))).toBe("2026-12-06");
+    expect(requestDay(new Date("2026-12-07T09:59:00+03:00"))).toBe("2026-12-06");
+    expect(requestDay(new Date("2026-12-07T10:00:00+03:00"))).toBe("2026-12-07");
+    expect(requestDay(new Date("2026-12-06T23:42:00+03:00"))).toBe("2026-12-06");
   });
 });
 

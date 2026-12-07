@@ -4492,6 +4492,7 @@ export type Database = {
           on_time: number;
         }[];
       };
+      request_day_today: { Args: Record<PropertyKey, never>; Returns: string };
       set_factory_dispatch_without_stock: { Args: { p_on: boolean }; Returns: undefined };
       staff_edit_count: { Args: { p_count_id: string; p_lines: Json }; Returns: undefined };
       submit_count: {

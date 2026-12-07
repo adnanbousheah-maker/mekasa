@@ -66,7 +66,11 @@ select ok(
   (select count(*) from public.par_level_daily_min) > 0, 'the branch can read its own daily minimums'
 );
 
--- اقتراح الطلبية بياخذ حد بكرا (الحد اللي نقلناه لبكرا فوق = 50)
+-- اقتراح الطلبية بياخذ حد بكرا (بكرا = يوم الطلب + 1، ويوم الطلب بيخلص 10 الصبح)
+select tests.as_postgres();
+update public.par_level_daily_min set weekday = public.day_number(public.request_day_today() + 1)
+where location_id = tests.location('SWF') and product_id = tests.product('Flan');
+select tests.authenticate_as('9c9c9c9c-0000-4000-8000-000000000002');
 select is(
   (select min_pieces from public.branch_min_tomorrow(tests.location('SWF')) where product_id = tests.product('Flan')),
   50, 'the order suggestion reads tomorrow''s minimum'

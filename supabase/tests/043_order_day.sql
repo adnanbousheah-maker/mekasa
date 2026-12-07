@@ -3,7 +3,8 @@ begin;
 select no_plan();
 
 select is(private.request_day('2026-11-30 00:30+03'), date '2026-11-29', 'an order at 00:30 belongs to the day before');
-select is(private.request_day('2026-11-30 05:30+03'), date '2026-11-30', 'after 5 in the morning it is the new day');
+select is(private.request_day('2026-11-30 06:10+03'), date '2026-11-29', 'an order at 6:10 in the morning still belongs to the night before');
+select is(private.request_day('2026-11-30 10:00+03'), date '2026-11-30', 'from 10 in the morning it is the new day');
 select ok(
   not (select active from cron.job where jobname = 'mekasa-close-partial-requests'),
   'open orders are no longer closed at night'

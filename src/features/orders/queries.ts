@@ -2,7 +2,7 @@ import "server-only";
 import { requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { recentDates } from "@/lib/day-number";
-import { businessDate, countDay } from "@/lib/time";
+import { businessDate, requestDay } from "@/lib/time";
 import { shiftDate, summarizeDay, type DaySummary } from "./day-summary";
 import { treeOrder } from "@/features/lists/types";
 
@@ -538,7 +538,7 @@ export async function ordersOfDay(date: string, opts: { all?: boolean } = {}): P
   ]);
   if (error) throw new Error(`Could not load the day's requests: ${error.message}`);
   const ofDay = data.filter(
-    (r) => r.supplying.kind === "factory" && countDay(new Date(r.requested_at)) === date,
+    (r) => r.supplying.kind === "factory" && requestDay(new Date(r.requested_at)) === date,
   );
   const requests = all ? ofDay : ofDay.filter((r) => r.status === "sent" || r.status === "partial");
   const perRequest = requests.map((r) => ({

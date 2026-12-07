@@ -37,7 +37,7 @@ import { getFeatures } from "@/features/settings/features";
 import { allTasksToday, recentTaskRuns } from "@/features/tasks/queries";
 import { ROLE_LABELS } from "@/features/staff/roles";
 import { buildWorkbook, excelResponse, sheet, type ExcelSheet } from "@/lib/excel";
-import { businessDate, countDay, formatClock } from "@/lib/time";
+import { businessDate, countDay, formatClock, requestDay } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -195,7 +195,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     case "orders-day": {
       // طلبيات يوم مجمّعة حسب الصنف (للإنتاج)، بالكيكات والقطع
       const param = search.get("date");
-      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : countDay(new Date());
+      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : requestDay(new Date());
       const summary = await ordersOfDay(date, { all: search.get("all") === "1" });
       const split = (pieces: number, ppc: number | null) =>
         ppc ? { cakes: Math.floor(pieces / ppc), pieces: pieces % ppc } : { cakes: 0, pieces };

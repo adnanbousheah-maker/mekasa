@@ -12,7 +12,7 @@ import { linesSummary } from "@/features/orders/logic";
 import { loadDocuments, openForDispatch } from "@/features/orders/queries";
 import { createClient } from "@/lib/supabase/server";
 import { formatQuantity, unitOf } from "@/lib/units";
-import { countDay, formatClock, formatDateTime, formatLongDate } from "@/lib/time";
+import { countDay, formatClock, formatDateTime, formatLongDate, requestDay } from "@/lib/time";
 
 // design/factory/FactoryRequests
 export default function FactoryRequestsPage() {
@@ -76,11 +76,12 @@ async function Requests() {
           .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
           .flatMap((r, i, all) => [
             // فاصل بين الأيام (يوم الطلب بيخلص 5 الصبح)
-            ...(i === 0 || countDay(new Date(all[i - 1]!.requestedAt)) !== countDay(new Date(r.requestedAt))
+            ...(i === 0 ||
+            requestDay(new Date(all[i - 1]!.requestedAt)) !== requestDay(new Date(r.requestedAt))
               ? [
                   <li key={`day-${r.id}`} role="presentation" className="flex items-center gap-2 pt-1">
                     <span className="text-[15px] font-bold">
-                      {formatLongDate(countDay(new Date(r.requestedAt)))}
+                      {formatLongDate(requestDay(new Date(r.requestedAt)))}
                     </span>
                     <span className="h-px flex-1 bg-line" />
                   </li>,

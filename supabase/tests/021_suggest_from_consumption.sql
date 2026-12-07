@@ -26,8 +26,8 @@ select results_eq(
 -- ننقل الجردين لنفس يوم بكرا قبل أسبوع وقبل أسبوعين
 select tests.as_postgres();
 set local session_replication_role = replica;
-update public.stock_counts set business_date = public.amman_today() + 1 - 7 where id = (select id from ids where name = 'week1');
-update public.stock_counts set business_date = public.amman_today() + 1 - 14 where id = (select id from ids where name = 'week2');
+update public.stock_counts set business_date = public.request_day_today() + 1 - 7 where id = (select id from ids where name = 'week1');
+update public.stock_counts set business_date = public.request_day_today() + 1 - 14 where id = (select id from ids where name = 'week2');
 set local session_replication_role = origin;
 
 select tests.authenticate_as('acacacac-0000-4000-8000-000000000001');
@@ -46,7 +46,7 @@ select results_eq(
 -- يوم مش نفس يوم بكرا ما بيدخل
 select tests.as_postgres();
 set local session_replication_role = replica;
-update public.stock_counts set business_date = public.amman_today() + 1 - 10 where id = (select id from ids where name = 'week2');
+update public.stock_counts set business_date = public.request_day_today() + 1 - 10 where id = (select id from ids where name = 'week2');
 set local session_replication_role = origin;
 select tests.authenticate_as('acacacac-0000-4000-8000-000000000001');
 select results_eq(

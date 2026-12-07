@@ -15,7 +15,7 @@ type Props = { summary: DaySummary; date: string; today: string; basePath: strin
 export function DaySummaryTable({ summary, date, today, basePath, exportHref }: Props) {
   const { branches, rows } = summary;
   const all = summary.all ?? false;
-  const href = (d: string, showAll = all) => `${basePath}?date=${d}${showAll ? "&all=1" : ""}`;
+  const href = (d: string) => `${basePath}?date=${d}`;
   return (
     <section aria-label="مجموع طلبات اليوم" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -47,23 +47,6 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
           )}
           <PrintButton label="اطبع للإنتاج" />
         </div>
-      </div>
-
-      <div role="group" aria-label="شو تعرض" className="flex gap-2 print:hidden">
-        <Link
-          href={href(date, false)}
-          aria-current={!all ? "page" : undefined}
-          className={`flex h-12 flex-1 items-center justify-center rounded-xl border px-3 font-semibold ${!all ? "border-ink bg-ink text-white" : "border-line-strong bg-surface"}`}
-        >
-          اللي لسا ما طلع
-        </Link>
-        <Link
-          href={href(date, true)}
-          aria-current={all ? "page" : undefined}
-          className={`flex h-12 flex-1 items-center justify-center rounded-xl border px-3 font-semibold ${all ? "border-ink bg-ink text-white" : "border-line-strong bg-surface"}`}
-        >
-          كل طلبات اليوم
-        </Link>
       </div>
 
       <h2 className="text-lg font-bold">

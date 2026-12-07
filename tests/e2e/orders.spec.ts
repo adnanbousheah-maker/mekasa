@@ -180,10 +180,9 @@ test.describe("admin", () => {
     const table = page.getByRole("region", { name: "مجموع طلبات اليوم" });
     // افتراضياً اللي لسا ما طلع بس؛ طلب دابوق طلع بالاختبار اللي قبل
     await expect(table.getByRole("heading", { name: /الباقي من طلبات.*\(اليوم\)/ })).toBeVisible();
-    await table.getByRole("link", { name: "كل طلبات اليوم" }).click();
-    await expect(table.getByRole("heading", { name: /^طلبات .*\(اليوم\)/ })).toBeVisible();
-    await expect(table.getByRole("columnheader", { name: "دابوق" })).toBeVisible();
-    await expect(table.getByRole("row", { name: /Flan/ })).toContainText("كيك");
+    // الطلب اللي طلع ما في طريقة يرجع يبين هون
+    await expect(table.getByRole("link", { name: "كل طلبات اليوم" })).toHaveCount(0);
+    await expect(table.getByText(/طلعت? وانشال/)).toBeVisible();
     expect((await page.request.get("/admin/export/orders-day")).status()).toBe(200);
     expect((await page.request.get("/admin/export/orders-day?all=1")).status()).toBe(200);
   });

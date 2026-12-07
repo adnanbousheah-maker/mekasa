@@ -6,7 +6,7 @@ import { NotForYou } from "@/features/orders/components/OrderBits";
 import { OrderForm } from "@/features/orders/components/OrderForm";
 import { factoryLoosePiecesEnabled, productsForBranch } from "@/features/orders/queries";
 import { DAY_NAMES, dayNumberOf, type DayNumber } from "@/lib/day-number";
-import { countDay } from "@/lib/time";
+import { requestDay } from "@/lib/time";
 
 // design/branch/Order
 export default function OrderPage() {
@@ -27,7 +27,7 @@ async function Order() {
     factoryLoosePiecesEnabled(),
   ]);
   // الطلبية بتوصل بكرا الصبح
-  const tomorrowName = DAY_NAMES[((dayNumberOf(countDay(new Date())) % 7) + 1) as DayNumber];
+  const tomorrowName = DAY_NAMES[((dayNumberOf(requestDay(new Date())) % 7) + 1) as DayNumber];
   return (
     <StaffScreen>
       <ScreenHeader

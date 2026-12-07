@@ -5,7 +5,7 @@ import { PageHeader } from "@/features/admin/components/AdminBits";
 import { requireManager } from "@/features/auth/session";
 import { DaySummaryTable } from "@/features/orders/components/DaySummaryTable";
 import { ordersOfDay } from "@/features/orders/queries";
-import { countDay } from "@/lib/time";
+import { requestDay } from "@/lib/time";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,13 +20,13 @@ export default function OrdersTodayPage({ searchParams }: { searchParams: Search
 }
 
 async function OrdersToday({ searchParams }: { searchParams: SearchParams }) {
-  const { date: param, all: allParam } = await searchParams;
-  const all = allParam === "1";
+  // 7 ديسمبر: الطلب اللي طلع ما بيبين هون أبداً (بدون خيار "كل الطلبات")
+  const { date: param } = await searchParams;
   await requireManager();
   await connection();
-  const today = countDay(new Date());
+  const today = requestDay(new Date());
   const date = typeof param === "string" && ISO.test(param) && param <= today ? param : today;
-  const summary = await ordersOfDay(date, { all });
+  const summary = await ordersOfDay(date);
   return (
     <>
       <div className="print:hidden">
@@ -37,7 +37,7 @@ async function OrdersToday({ searchParams }: { searchParams: SearchParams }) {
         date={date}
         today={today}
         basePath="/admin/orders/today"
-        exportHref={`/admin/export/orders-day?date=${date}${all ? "&all=1" : ""}`}
+        exportHref={`/admin/export/orders-day?date=${date}`}
       />
     </>
   );

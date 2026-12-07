@@ -54,6 +54,14 @@ export function countDay(at: Date): string {
   return businessDate(new Date(at.getTime() - COUNT_DAY_START_HOUR * 3_600_000));
 }
 
+/** يوم الطلب بيخلص 10 الصبح (7 ديسمبر): طلب الليل لحد 10 الصبح من طلبية اليوم اللي قبل. */
+export const REQUEST_DAY_START_HOUR = 10;
+
+/** يوم الطلب بعمّان (YYYY-MM-DD): قبل 10 الصبح بيرجع اليوم اللي قبل. نفس private.request_day. */
+export function requestDay(at: Date): string {
+  return businessDate(new Date(at.getTime() - REQUEST_DAY_START_HOUR * 3_600_000));
+}
+
 /** آخر يوم بالشهر؟ (تاريخ YYYY-MM-DD) */
 export function isLastDayOfMonth(isoDate: string): boolean {
   const next = parseIsoDate(isoDate);
