@@ -52,6 +52,8 @@ export type RawReceiptInput = z.input<typeof rawReceiptSchema>;
 
 export const rawCountSchema = z.object({
   startedAt: z.iso.datetime({ offset: true }),
+  // 7 ديسمبر: انستلمت مواد وهو بيجرد والعامل قال إنه عدّها، فالجرد بينحسب على وقت التأكيد
+  countAtSubmit: z.boolean().default(false),
   lines: z
     .array(
       z.object({

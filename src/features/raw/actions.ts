@@ -70,7 +70,8 @@ export async function submitRawCountAction(input: RawCountInput): Promise<RawRes
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_raw_count", {
-    p_started_at: parsed.data.startedAt,
+    // وقت التأكيد = now() بقاعدة البيانات (مش ساعة الجوال)
+    p_started_at: parsed.data.countAtSubmit ? undefined : parsed.data.startedAt,
     p_lines: parsed.data.lines.map((l) => ({
       material_id: l.materialId,
       unit_id: l.unitId,
@@ -83,6 +84,34 @@ export async function submitRawCountAction(input: RawCountInput): Promise<RawRes
   }
   refresh();
   return { status: "done" };
+}
+
+export interface ReceiptDuringCount {
+  materialId: string;
+  qtyBase: number;
+  at: string;
+}
+
+/**
+ * استلامات من الموردين انسجّلت بعد ما بلّش الجرد (7 ديسمبر: 7 شوالات سكر انستلمت 4:49 والجرد مفتوح
+ * من 9:36، فانعدّوا مرتين). الشاشة بتسأل العامل إذا عدّهم قبل التأكيد.
+ */
+export async function receiptsDuringCountAction(startedAt: string): Promise<ReceiptDuringCount[]> {
+  await requireStaff();
+  const parsed = z.iso.datetime({ offset: true }).safeParse(startedAt);
+  if (!parsed.success) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("raw_movements")
+    .select("material_id, qty_base, occurred_at")
+    .eq("movement_type", "receipt")
+    .gt("occurred_at", parsed.data)
+    .order("occurred_at");
+  if (error) {
+    console.error("receiptsDuringCount", error);
+    return [];
+  }
+  return data.map((m) => ({ materialId: m.material_id, qtyBase: Number(m.qty_base), at: m.occurred_at }));
 }
 
 // ─── الأدمن: المواد والتحويلات (RLS للأدمن، والتغييرات بسجل التعديلات) ───

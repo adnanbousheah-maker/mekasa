@@ -5,7 +5,8 @@ import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { DraftNotice } from "@/features/counts/components/DraftNotice";
 import { useCountDraft } from "@/features/counts/draft";
-import { submitRawCountAction } from "../actions";
+import { formatClock } from "@/lib/time";
+import { receiptsDuringCountAction, submitRawCountAction, type ReceiptDuringCount } from "../actions";
 import { amount, groupMaterials, shortName } from "../logic";
 import type { RawMaterialRow } from "../queries";
 
@@ -44,6 +45,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
   );
   const [error, setError] = useState<string | null>(null);
   const [missingOpen, setMissingOpen] = useState(false);
+  const [received, setReceived] = useState<ReceiptDuringCount[]>([]);
   const [isSaving, startTransition] = useTransition();
 
   const unitsOf = (m: RawMaterialRow) => [
@@ -77,27 +79,43 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
       </label>
     ));
 
-  const submit = () =>
+  const byId = new Map(materials.map((m) => [m.id, m]));
+
+  // قبل التأكيد: إذا انستلمت مواد بعد ما بلّش الجرد، منسأل إذا انعدّت (وإلا بتنحسب مرتين)
+  const confirm = () =>
     startTransition(async () => {
       setMissingOpen(false);
-      const result = await submitRawCountAction({
-        startedAt: draft.startedAt,
-        lines: materials.flatMap((m) => {
-          const parts = filledKeys(m);
-          if (parts.length === 0) return [{ materialId: m.id, unitId: null, qty: 0 }];
-          return parts.map((u) => ({
-            materialId: m.id,
-            unitId: u.key === BASE ? null : u.key,
-            qty: parse(rows[m.id][u.key]),
-          }));
-        }),
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        draft.clear();
-        router.replace("/factory/raw?counted=1");
-      }
+      const during = (await receiptsDuringCountAction(draft.startedAt)).filter((r) => byId.has(r.materialId));
+      if (during.length > 0) setReceived(during);
+      else await send(false);
     });
+
+  const submit = (countAtSubmit: boolean) =>
+    startTransition(async () => {
+      setReceived([]);
+      await send(countAtSubmit);
+    });
+
+  const send = async (countAtSubmit: boolean) => {
+    const result = await submitRawCountAction({
+      startedAt: draft.startedAt,
+      countAtSubmit,
+      lines: materials.flatMap((m) => {
+        const parts = filledKeys(m);
+        if (parts.length === 0) return [{ materialId: m.id, unitId: null, qty: 0 }];
+        return parts.map((u) => ({
+          materialId: m.id,
+          unitId: u.key === BASE ? null : u.key,
+          qty: parse(rows[m.id][u.key]),
+        }));
+      }),
+    });
+    if (result.status === "error") setError(result.message);
+    else {
+      draft.clear();
+      router.replace("/factory/raw?counted=1");
+    }
+  };
 
   return (
     <>
@@ -174,7 +192,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
           <button
             type="button"
             disabled={isSaving || materials.length === 0}
-            onClick={() => (missing.length > 0 ? setMissingOpen(true) : submit())}
+            onClick={() => (missing.length > 0 ? setMissingOpen(true) : confirm())}
             className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
           >
             {isSaving ? "لحظة…" : "تأكيد جرد المواد"}
@@ -200,10 +218,43 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
           <button
             type="button"
             disabled={isSaving}
-            onClick={submit}
+            onClick={confirm}
             className="h-12 rounded-xl border border-line-strong font-semibold"
           >
             أكيد، ما في منهم
+          </button>
+        </div>
+      </Dialog>
+      <Dialog open={received.length > 0} onClose={() => setReceived([])} title="انستلمت مواد وانت بتجرد">
+        <p className="text-[15px]">بعد ما بلّشت الجرد انسجّل استلام:</p>
+        <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
+          {received.map((r, i) => {
+            const m = byId.get(r.materialId)!;
+            return (
+              <li key={i}>
+                <b>{m.name}</b> {amount(r.qtyBase, m.baseUnit)}{" "}
+                <span className="text-muted">· {formatClock(new Date(r.at))}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 text-[15px] font-semibold">الأرقام اللي كتبتها فيها هالاستلام؟</p>
+        <div className="mt-4 grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => submit(true)}
+            className="h-12 rounded-xl bg-ink font-semibold text-white"
+          >
+            آه، عدّيتهم مع الموجود
+          </button>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => submit(false)}
+            className="h-12 rounded-xl border border-line-strong font-semibold"
+          >
+            لا، عدّيت قبل ما يوصلوا
           </button>
         </div>
       </Dialog>

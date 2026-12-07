@@ -48,6 +48,37 @@ test("the storekeeper receives two materials from one supplier, and counts every
   await expect(flour).toContainText("80 كيلو");
 });
 
+test("a receipt recorded while the count is open is not counted twice", async ({ page, context }) => {
+  await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+  await page.goto("/factory/raw/count");
+  await expect(page.getByRole("heading", { name: "جرد المواد الأولية" })).toBeVisible();
+  const countRow = page.getByRole("main").getByRole("listitem", { name: "طحين" });
+  await countRow.getByRole("textbox", { name: "طحين كيس" }).fill("2");
+
+  // وهو بيجرد، انستلم 4 أكياس طحين (من شاشة ثانية)
+  const other = await context.newPage();
+  await other.goto("/factory/raw/move");
+  await other.getByRole("button", { name: "+ اختار المادة" }).click();
+  await other.getByRole("dialog").getByRole("button", { name: /^طحين/ }).click();
+  await other.getByRole("listitem", { name: "طحين" }).getByLabel("كمية طحين").fill("4");
+  await other.getByRole("button", { name: "سجّل الاستلام" }).click();
+  await expect(other.getByText("انحفظت الحركة")).toBeVisible();
+  await other.close();
+
+  await page.getByRole("button", { name: "تأكيد جرد المواد" }).click();
+  await page
+    .getByRole("dialog", { name: "في مواد ما عدّيتها" })
+    .getByRole("button", { name: "أكيد، ما في منهم" })
+    .click();
+  const during = page.getByRole("dialog", { name: "انستلمت مواد وانت بتجرد" });
+  await expect(during).toContainText("طحين");
+  await expect(during).toContainText("100 كيلو");
+  await during.getByRole("button", { name: "آه، عدّيتهم مع الموجود" }).click();
+  await expect(page.getByText("انحفظ جرد المواد")).toBeVisible();
+  // الموجود = اللي انعدّ (مش العد + الاستلام)
+  await expect(page.getByRole("listitem", { name: "طحين" })).toContainText("50 كيلو");
+});
+
 test.describe("admin", () => {
   test.use({ viewport: { width: 1360, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -75,7 +106,10 @@ test.describe("admin", () => {
     const renamedRow = page.getByRole("row", { name: new RegExp(renamed) });
     await expect(renamedRow.getByLabel(`اسم ${renamed}`)).toHaveValue(renamed);
     await renamedRow.getByRole("switch", { name: `${renamed} فعّالة` }).click();
-    await expect(renamedRow.getByRole("switch", { name: `${renamed} فعّالة` })).toHaveAttribute("aria-checked", "false");
+    await expect(renamedRow.getByRole("switch", { name: `${renamed} فعّالة` })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
     expect((await page.request.get("/admin/export/raw")).status()).toBe(200);
   });
 
