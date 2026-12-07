@@ -4378,6 +4378,7 @@ export type Database = {
         Returns: Json;
       };
       it_reset_operations: { Args: { p_confirm: string }; Returns: undefined };
+      it_set_display_order: { Args: { p_ids: string[]; p_list: string }; Returns: number };
       log_waste: {
         Args: {
           p_frozen?: boolean;

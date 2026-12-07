@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SavedSwitch } from "@/features/settings/components/SavedSwitch";
 import { endPreviewAction, resetOperationsAction, setFeatureAction } from "../actions";
 import { END_PREVIEW_WORD, RESET_WORD } from "../words";
@@ -52,6 +53,19 @@ export function ItControls({
             onSave={(next) => setFeatureAction("request_mark_out", next)}
           />
         </div>
+      </section>
+
+      <section aria-label="ترتيب العرض" className={card}>
+        <h2 className="text-[17px] font-bold">ترتيب العرض</h2>
+        <p className="text-[15px] text-muted">
+          رتّب المواد الأولية والكيك والصوصات والتغليف زي ما بدك تشوفهم بكل الشاشات.
+        </p>
+        <Link
+          href="/admin/it/order"
+          className="flex h-12 items-center justify-center rounded-xl bg-ink font-semibold text-white"
+        >
+          رتّب
+        </Link>
       </section>
 
       <section aria-label="تصفير جرودات موقع" className={`${card} border-danger-line`}>

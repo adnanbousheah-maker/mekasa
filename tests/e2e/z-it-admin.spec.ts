@@ -23,6 +23,35 @@ test("a plain admin sees no IT page, no hidden tasks, and cannot open the IT acc
   }
 });
 
+test("IT reorders the cakes and the new order is kept", async ({ browser }) => {
+  const db = serviceClient();
+  const { data: before } = await db.from("products").select("id, sort_order").eq("kind", "cake");
+  const it = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await signInAndWait(it, IT_ADMIN.phone, IT_ADMIN.pin);
+    await it.goto("/admin/it");
+    await it.getByRole("link", { name: "رتّب" }).click();
+    await it.getByRole("link", { name: "الكيك" }).click();
+    await it.waitForURL(/list=cake/);
+    const rows = it.getByRole("list", { name: "الترتيب" }).getByRole("listitem");
+    await expect(rows.first()).toContainText("Classic Choco");
+    const last = (await rows.last().locator("span.font-semibold").innerText()).trim();
+    // زر أدوات Next بالتطوير بيغطّي زاوية الشاشة
+    await it.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+    await rows.last().getByRole("button", { name: "انقل" }).click();
+    await rows.first().getByRole("button", { name: "حطّه هون" }).click();
+    await expect(it.getByText("انحفظ الترتيب")).toBeVisible();
+    await expect(rows.first()).toContainText(last);
+    await it.reload();
+    await expect(rows.first()).toContainText(last);
+    expect(await it.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally {
+    await it.close();
+    for (const p of before ?? [])
+      await db.from("products").update({ sort_order: p.sort_order }).eq("id", p.id);
+  }
+});
+
 test("IT shows the tasks, and the branch sees them", async ({ browser }) => {
   const it = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   try {

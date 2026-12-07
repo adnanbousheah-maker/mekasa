@@ -112,3 +112,20 @@ export async function resetLocationCountsAction(
       .concat(". الجرد الجاي بيصير أول جرد."),
   };
 }
+
+export type DisplayList = "raw" | "cake" | "sauce" | "packaging";
+const DISPLAY_LISTS: DisplayList[] = ["raw", "cake", "sauce", "packaging"];
+
+/** ترتيب العرض: القائمة كاملة بالترتيب الجديد. */
+export async function setDisplayOrderAction(list: DisplayList, ids: string[]): Promise<SaveResult> {
+  await requireItAdmin();
+  if (!DISPLAY_LISTS.includes(list) || !Array.isArray(ids) || ids.length === 0 || ids.length > 500)
+    return { status: "error", message: "القيمة مش صحيحة" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("it_set_display_order", { p_list: list, p_ids: ids });
+  if (error) {
+    console.error("setDisplayOrder", error);
+    return { status: "error", message: "ما انحفظ الترتيب. حدّث الصفحة وجرّب كمان مرة." };
+  }
+  return { status: "done" };
+}
