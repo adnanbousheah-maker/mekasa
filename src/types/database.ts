@@ -4373,6 +4373,7 @@ export type Database = {
         Args: { p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };
         Returns: string;
       };
+      home_summary: { Args: { p_location: string; p_roles: string[] }; Returns: Json };
       it_reset_location_counts: {
         Args: { p_confirm: string; p_location_id: string; p_scope: string };
         Returns: Json;

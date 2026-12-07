@@ -42,18 +42,6 @@ export async function packagingStock(storeId: string): Promise<Map<string, numbe
 }
 
 /** عدد طلبات التغليف اللي بانتظار الإخراج (للرئيسية). */
-export async function pendingPackagingRequests(storeId: string): Promise<number> {
-  await requireStaff();
-  const supabase = await createClient();
-  const { count, error } = await supabase
-    .from("stock_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("supplying_location_id", storeId)
-    .in("status", ["sent", "partial"]);
-  if (error) throw new Error(`Could not load packaging requests: ${error.message}`);
-  return count ?? 0;
-}
-
 /** مواد المستودع اللي تحت الحد الأدنى: [مادة] → الحد بالحبة. */
 export async function packagingBelowMin(storeId: string): Promise<Map<string, number>> {
   await requireStaff();

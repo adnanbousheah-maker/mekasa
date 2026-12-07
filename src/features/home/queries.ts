@@ -1,5 +1,11 @@
 import "server-only";
-import { requireStaff } from "@/features/auth/session";
+import type { CurrentStaff } from "@/features/auth/session";
+import {
+  monthlyForRoles,
+  type MonthlyCountDue,
+  type MonthlyCountRow,
+  type OpenSlot,
+} from "@/features/reminders/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export interface BranchHomeData {
@@ -27,106 +33,46 @@ export interface FactoryHomeData {
   belowMin: { name: string; qty: number; min: number; piecesPerCake: number | null }[];
 }
 
-async function productNames(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase.from("v_products").select("id, name_en, effective_pieces_per_cake");
-  return new Map((data ?? []).map((p) => [p.id!, { name: p.name_en!, ppc: p.effective_pieces_per_cake }]));
+export interface HomeSummary {
+  unread: number;
+  slot: OpenSlot | null;
+  monthly: MonthlyCountDue[];
+  branch: BranchHomeData | null;
+  factory: FactoryHomeData | null;
+  packaging: { storeName: string; pending: number } | null;
+  tasks: { total: number; done: number; late: number };
 }
 
-export async function branchHomeData(branchId: string): Promise<BranchHomeData> {
-  await requireStaff();
-  const supabase = await createClient();
-  const [{ count }, { data: ages }, names, { data: below }] = await Promise.all([
-    supabase
-      .from("dispatches")
-      .select("id", { count: "exact", head: true })
-      .eq("to_location_id", branchId)
-      .eq("status", "in_transit"),
-    supabase
-      .from("v_branch_stock_age")
-      .select("product_id, near_expiry")
-      .eq("location_id", branchId)
-      .eq("near_expiry", true),
-    productNames(supabase),
-    supabase.from("v_below_min").select("product_id, qty_pieces, min_pieces").eq("location_id", branchId),
-  ]);
-  return {
-    incoming: count ?? 0,
-    nearExpiry: (ages ?? []).map((a) => names.get(a.product_id!)?.name ?? "").filter(Boolean),
-    belowMin: (below ?? []).flatMap((b) => {
-      const p = names.get(b.product_id!);
-      return p ? [{ name: p.name, qty: b.qty_pieces!, min: b.min_pieces!, piecesPerCake: p.ppc }] : [];
-    }),
-  };
+interface RawHomeSummary {
+  features: { tasks: boolean };
+  unread: number;
+  monthly: MonthlyCountRow[];
+  slot?: { time_of_day: string; slot_at: string; status: OpenSlot["status"] } | null;
+  tasks?: { total: number; done: number; late: number } | null;
+  branch?: BranchHomeData;
+  factory?: FactoryHomeData;
+  packaging?: { storeName: string; pending: number };
 }
 
-export async function factoryHomeData(factoryId: string): Promise<FactoryHomeData> {
-  await requireStaff();
+/**
+ * الصفحة الرئيسية للموظف برحلة وحدة لقاعدة البيانات (home_summary، خطة السرعة المرحلة 2):
+ * الموعد، الجرد الشهري، أرقام الفرع/المصنع/التغليف، المهام، وعدد الإشعارات غير المقروءة.
+ */
+export async function homeSummary(staff: CurrentStaff): Promise<HomeSummary> {
   const supabase = await createClient();
-  const [{ count }, { data: batches }, { data: settings }, { data: raw }, names, { data: below }] =
-    await Promise.all([
-      supabase
-        .from("stock_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("supplying_location_id", factoryId)
-        // الجديدة واللي طلع منها جزء (الباقي بيطلع بدفعة ثانية)
-        .in("status", ["sent", "partial"]),
-      supabase
-        .from("v_factory_batches")
-        .select("product_id, day_number, production_date, shelf_life_days, qty_pieces, is_frozen")
-        .eq("location_id", factoryId)
-        .eq("is_last_day", true)
-        .gt("qty_pieces", 0),
-      supabase.from("app_settings").select("returns_enabled").single(),
-      supabase.from("v_raw_stock").select("material_id, below_min, location_id").eq("below_min", true),
-      productNames(supabase),
-      supabase.from("v_below_min").select("product_id, qty_pieces, min_pieces").eq("location_id", factoryId),
-    ]);
-  const { data: materials } = raw?.length
-    ? await supabase
-        .from("raw_materials")
-        .select("id, name")
-        .in(
-          "id",
-          raw.map((r) => r.material_id!),
-        )
-    : { data: [] };
-
-  let openReturns = 0;
-  if (settings?.returns_enabled) {
-    const { data: bins } = await supabase
-      .from("locations")
-      .select("id")
-      .eq("kind", "returns_bin")
-      .eq("parent_location_id", factoryId);
-    if (bins?.length) {
-      const { data: stock } = await supabase
-        .from("v_stock_by_product")
-        .select("qty_pieces")
-        .in(
-          "location_id",
-          bins.map((b) => b.id),
-        );
-      openReturns = (stock ?? []).filter((s) => (s.qty_pieces ?? 0) > 0).length;
-    }
-  }
-
+  const { data, error } = await supabase.rpc("home_summary", {
+    p_location: (staff.location?.id ?? null) as string,
+    p_roles: [...staff.roles],
+  });
+  if (error) throw new Error(`Could not load the home summary: ${error.message}`);
+  const h = data as unknown as RawHomeSummary;
   return {
-    pendingRequests: count ?? 0,
-    lastDay: (batches ?? []).map((b) => ({
-      productName: names.get(b.product_id!)?.name ?? "",
-      dayNumber: b.day_number!,
-      productionDate: b.production_date!,
-      shelfLifeDays: b.shelf_life_days ?? 7,
-      frozen: b.is_frozen ?? false,
-      qty: b.qty_pieces!,
-      piecesPerCake: names.get(b.product_id!)?.ppc ?? null,
-    })),
-    openReturns,
-    returnsEnabled: settings?.returns_enabled ?? false,
-    rawBelowMin: (materials ?? []).map((m) => m.name),
-    belowMin: (below ?? []).flatMap((b) => {
-      const p = names.get(b.product_id!);
-      return p ? [{ name: p.name, qty: b.qty_pieces!, min: b.min_pieces!, piecesPerCake: p.ppc }] : [];
-    }),
+    unread: h.unread ?? 0,
+    slot: h.slot ? { timeOfDay: h.slot.time_of_day, slotAt: h.slot.slot_at, status: h.slot.status } : null,
+    monthly: monthlyForRoles(h.monthly ?? [], staff.roles),
+    branch: h.branch ?? null,
+    factory: h.factory ?? null,
+    packaging: h.packaging ?? null,
+    tasks: h.features.tasks && h.tasks ? h.tasks : { total: 0, done: 0, late: 0 },
   };
 }

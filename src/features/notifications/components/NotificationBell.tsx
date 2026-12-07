@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { unreadCount } from "../queries";
 
-/** الجرس مع عدد غير المقروء. */
-export async function NotificationBell({ href, className = "" }: { href: string; className?: string }) {
-  const unread = await unreadCount();
+/** الجرس مع عدد غير المقروء (`count` إذا الصفحة جابته، وإلا منجيبه). */
+export async function NotificationBell({
+  href,
+  className = "",
+  count,
+}: {
+  href: string;
+  className?: string;
+  count?: number;
+}) {
+  const unread = count ?? (await unreadCount());
   return (
     <Link
       href={href}
