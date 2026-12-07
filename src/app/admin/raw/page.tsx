@@ -21,6 +21,7 @@ import {
   updateMaterialNameAction,
 } from "@/features/raw/actions";
 import { canEdit, requireManager } from "@/features/auth/session";
+import { signedPhotoUrl } from "@/features/photos/queries";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
 import { businessDate, formatClock } from "@/lib/time";
 
@@ -56,6 +57,14 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
     listOptions("raw_categories"),
     recentRawCounts(10),
   ]);
+  // رابط مؤقت لصورة الفاتورة (10 دقايق)
+  const invoiceUrls = new Map(
+    await Promise.all(
+      moves
+        .filter((m) => m.invoicePath)
+        .map(async (m) => [m.id, await signedPhotoUrl("invoices", m.invoicePath!)] as const),
+    ),
+  );
   const parentOf = new Map(rawOptions.map((c) => [c.id, c.parentId]));
   const materials = applyRawFilter(allMaterials, f, (id) => parentOf.get(id) ?? null);
   const query = toQuery({ ...f });
@@ -275,8 +284,17 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                 ? ` · فرق ${m.qtyBase > 0 ? "+" : "−"}${amount(Math.abs(m.qtyBase), m.baseUnit)}`
                 : ""}
               {m.supplierName ? ` · ${m.supplierName}` : ""}
-              {m.hasInvoice ? " · مع صورة فاتورة" : ""}
             </span>
+            {m.invoicePath && invoiceUrls.get(m.id) && (
+              <a
+                href={invoiceUrls.get(m.id)!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center rounded-xl border border-line px-3 text-xs font-semibold"
+              >
+                شوف الفاتورة
+              </a>
+            )}
             <span className="text-muted">
               {m.by} · {when(m.at)}
             </span>
