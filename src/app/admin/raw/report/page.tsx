@@ -199,7 +199,8 @@ async function RawReport({ searchParams }: { searchParams: SearchParams }) {
                     {r.supplierName ? ` · ${r.supplierName}` : ""}
                     <span className="text-muted">
                       {" "}
-                      · {r.by ? `${r.by} · ` : ""}{formatClock(new Date(r.at))}
+                      · {r.by ? `${r.by} · ` : ""}
+                      {formatClock(new Date(r.at))}
                     </span>
                   </span>
                   {invoiceUrls.get(r.id) ? (
