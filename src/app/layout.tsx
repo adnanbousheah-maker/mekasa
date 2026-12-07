@@ -6,13 +6,14 @@ import "./globals.css";
 const plexArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-plex-arabic",
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
+  // 400 و600 و700 بس (font-medium نادر وبيطلع 400). docs/perf-2026-12.md
+  weight: ["400", "600", "700"],
 });
 
 const jost = Jost({
   variable: "--font-jost",
+  // خط متغيّر: ملف واحد لكل الأوزان بدل أربعة
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
 });
 
 export const metadata: Metadata = {

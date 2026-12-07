@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,28 @@ export interface CurrentStaff {
 export const getCurrentStaff = cache(async (): Promise<CurrentStaff | null> => {
   // الجلسة (ووقتها) لكل طلب لحاله: Next ما بيحاول يجهز هالجزء مسبقاً
   await connection();
+  // React cache ما بيشتغل بالـ server actions وroute handlers (مش render)، فكل استعلام جواهم
+  // كان يعيد "مين الموظف" (17 مرة بأعداد القائمة). منحفظه لنفس الطلب ونفس كوكي الجلسة بس.
+  const store = await cookies();
+  const key = sessionKey(store.getAll());
+  const hit = perRequest.get(store);
+  if (hit && hit.key === key) return hit.staff;
+  const staff = loadCurrentStaff();
+  perRequest.set(store, { key, staff });
+  staff.catch(() => perRequest.delete(store));
+  return staff;
+});
+
+const perRequest = new WeakMap<object, { key: string; staff: Promise<CurrentStaff | null> }>();
+
+function sessionKey(all: { name: string; value: string }[]): string {
+  return all
+    .filter((c) => c.name.startsWith("sb-"))
+    .map((c) => `${c.name}=${c.value}`)
+    .join(";");
+}
+
+async function loadCurrentStaff(): Promise<CurrentStaff | null> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
@@ -56,7 +79,7 @@ export const getCurrentStaff = cache(async (): Promise<CurrentStaff | null> => {
     roles: withImpliedRoles(roles),
     location: data.location,
   };
-});
+}
 
 /** للصفحات: إذا ما في موظف فعّال، بنطلع الجلسة (لو موقوف) وبنروح على شاشة الدخول. */
 export async function requireStaff(): Promise<CurrentStaff> {

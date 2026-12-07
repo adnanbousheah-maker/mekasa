@@ -15,5 +15,15 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // كل شي إلا ملفات Next الثابتة والصور واللوجو
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)"],
+  // التحميل المسبق للروابط (next-router-prefetch) بيجيب هيكل الصفحة الثابت بس، بدون بيانات الموظف،
+  // فما بيمر من هون: كل شاشة كانت تطلّع ~14 تشغيل للـ proxy بس للتحميل المسبق. docs/perf-2026-12.md
+  matcher: [
+    {
+      source: "/((?!_next/static|_next/image|favicon.ico|logo.png|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };
