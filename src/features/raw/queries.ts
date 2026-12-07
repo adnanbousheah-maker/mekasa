@@ -1,6 +1,9 @@
 import "server-only";
 import { requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { countDay } from "@/lib/time";
+import { addDays } from "@/features/reports/format";
+import { summarizeRawPeriod, type RawLedgerMove, type RawPeriodRow } from "./period-report";
 
 export interface RawMaterialRow {
   categoryId: string | null;
@@ -342,4 +345,118 @@ export async function listRawRequests(
       sent: l.sent_qty_base === null ? null : Number(l.sent_qty_base),
     })),
   }));
+}
+
+// ─── تقرير المواد لفترة: المستلم والاستهلاك من فروقات الجرد (7 ديسمبر) ─────────
+
+export interface RawReceiptRow {
+  id: number;
+  at: string;
+  day: string;
+  materialId: string;
+  materialName: string;
+  baseUnit: string;
+  qtyBase: number;
+  enteredQty: number | null;
+  unitName: string | null;
+  supplierName: string | null;
+  invoicePath: string | null;
+  by: string;
+}
+
+export interface RawPeriodReport {
+  materials: { id: string; code: string | null; name: string; baseUnit: string; row: RawPeriodRow }[];
+  receipts: RawReceiptRow[];
+}
+
+/** كل حركات المواد (صفحات 1000) مصنّفة بيوم الجرد، والمستلم بالتفصيل جوا الفترة. */
+export async function rawPeriodReport(from: string, to: string): Promise<RawPeriodReport> {
+  await requireStaff();
+  const supabase = await createClient();
+  const all: RawLedgerMove[] = [];
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await supabase
+      .from("raw_movements")
+      .select("material_id, occurred_at, movement_type, qty_base, raw_request_line_id")
+      .order("id")
+      .range(start, start + 999);
+    if (error) throw new Error(`Could not load raw movements: ${error.message}`);
+    for (const m of data)
+      all.push({
+        materialId: m.material_id,
+        day: countDay(new Date(m.occurred_at)),
+        kind: m.movement_type,
+        qtyBase: Number(m.qty_base),
+        toBranch: m.raw_request_line_id !== null,
+      });
+    if (data.length < 1000) break;
+  }
+  const rows = summarizeRawPeriod(all, from, to);
+
+  const [{ data: mats, error: matError }, { data: rec, error: recError }] = await Promise.all([
+    supabase
+      .from("raw_materials")
+      .select("id, code, name, base_unit, is_active")
+      .order("sort_order")
+      .order("name"),
+    supabase
+      .from("raw_movements")
+      .select(
+        "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name)",
+      )
+      .eq("movement_type", "receipt")
+      // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
+      .gte("occurred_at", `${from}T00:00:00Z`)
+      .lt("occurred_at", `${addDays(to, 1)}T03:00:00Z`)
+      .order("occurred_at", { ascending: false }),
+  ]);
+  if (matError) throw new Error(`Could not load raw materials: ${matError.message}`);
+  if (recError) throw new Error(`Could not load raw receipts: ${recError.message}`);
+  const ids = [...new Set((rec ?? []).map((m) => m.created_by).filter((id): id is string => !!id))];
+  const { data: names } = ids.length
+    ? await supabase.from("v_staff_names").select("id, full_name").in("id", ids)
+    : { data: [] };
+  const nameOf = new Map((names ?? []).map((n) => [n.id!, n.full_name!]));
+
+  const empty = (id: string): RawPeriodRow => ({
+    materialId: id,
+    opening: 0,
+    received: 0,
+    toBranches: 0,
+    consumed: 0,
+    closing: 0,
+  });
+  return {
+    materials: mats
+      .map((m) => ({
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        baseUnit: m.base_unit,
+        active: m.is_active,
+        row: rows.get(m.id) ?? empty(m.id),
+      }))
+      // الموقوفة بتبين بس إذا إلها حركة أو ستوك
+      .filter(
+        (m) =>
+          m.active || m.row.opening || m.row.received || m.row.consumed || m.row.toBranches || m.row.closing,
+      )
+      .map((m) => ({ id: m.id, code: m.code, name: m.name, baseUnit: m.baseUnit, row: m.row })),
+    receipts: (rec ?? [])
+      .map((m) => ({
+        id: m.id,
+        at: m.occurred_at,
+        day: countDay(new Date(m.occurred_at)),
+        materialId: m.material_id,
+        materialName: m.material.name,
+        baseUnit: m.material.base_unit,
+        qtyBase: Number(m.qty_base),
+        enteredQty: m.entered_qty === null ? null : Number(m.entered_qty),
+        unitName: m.unit?.unit_name ?? null,
+        supplierName: m.supplier_option?.name ?? m.supplier_name,
+        invoicePath: m.invoice_photo_path,
+        by: (m.created_by && nameOf.get(m.created_by)) || "",
+      }))
+      .filter((r) => r.day >= from && r.day <= to),
+  };
 }

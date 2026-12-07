@@ -31,7 +31,7 @@ import { resolvePeriod, wasteShare } from "@/features/reports/period";
 import { listAudit } from "@/features/audit/queries";
 import { loadDocuments, ordersOfDay } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
-import { listRawMaterials, recentRawMoves } from "@/features/raw/queries";
+import { listRawMaterials, rawPeriodReport, recentRawMoves } from "@/features/raw/queries";
 import { listStaff } from "@/features/staff/queries";
 import { getFeatures } from "@/features/settings/features";
 import { allTasksToday, recentTaskRuns } from "@/features/tasks/queries";
@@ -514,6 +514,52 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             },
             { header: "المورد", value: (m) => m.supplierName ?? "" },
             { header: "مين", value: (m) => m.by },
+          ],
+        }),
+      ];
+      break;
+    }
+    case "raw-report": {
+      // تقرير المواد لفترة: الاستهلاك من الجرد والاستلامات
+      const period = resolvePeriod(
+        countDay(new Date()),
+        search.get("p") ?? "month",
+        search.get("from") ?? undefined,
+        search.get("to") ?? undefined,
+      );
+      const { materials, receipts } = await rawPeriodReport(period.from, period.to);
+      const rows = materials.filter((m) => m.row.received || m.row.consumed || m.row.toBranches);
+      sheets = [
+        sheet({
+          name: "الاستهلاك",
+          rows,
+          columns: [
+            { header: "الكود", value: (m: (typeof rows)[number]) => m.code ?? "" },
+            { header: "المادة", value: (m) => m.name, width: 24 },
+            { header: "الوحدة", value: (m) => m.baseUnit },
+            { header: "أول الفترة", value: (m) => m.row.opening },
+            { header: "المستلم", value: (m) => m.row.received },
+            { header: "طلع للفروع", value: (m) => m.row.toBranches },
+            { header: "الاستهلاك", value: (m) => m.row.consumed },
+            { header: "آخر الفترة", value: (m) => m.row.closing },
+          ],
+        }),
+        sheet({
+          name: "الاستلامات",
+          rows: receipts,
+          columns: [
+            { header: "اليوم", value: (r: (typeof receipts)[number]) => r.day },
+            { header: "الساعة", value: (r) => formatClock(new Date(r.at)) },
+            { header: "المادة", value: (r) => r.materialName, width: 22 },
+            {
+              header: "انكتب",
+              value: (r) => (r.enteredQty ? `${r.enteredQty} ${r.unitName ?? r.baseUnit}` : ""),
+            },
+            { header: "بالوحدة الأساسية", value: (r) => r.qtyBase },
+            { header: "الوحدة", value: (r) => r.baseUnit },
+            { header: "المورد", value: (r) => r.supplierName ?? "" },
+            { header: "فاتورة", value: (r) => (r.invoicePath ? "في" : "") },
+            { header: "مين", value: (r) => r.by },
           ],
         }),
       ];

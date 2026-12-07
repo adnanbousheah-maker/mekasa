@@ -82,6 +82,12 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
         subtitle="الأيام المتبقية محسوبة من معدل الصرف بآخر 14 يوم"
         actions={
           <>
+            <Link
+              href="/admin/raw/report"
+              className="flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white"
+            >
+              تقرير الشهر
+            </Link>
             <ExportButton href={`/admin/export/raw${query ? `?${query}` : ""}`} />
             {editor && <RawImportButton />}
             {editor && <NewMaterialButton />}
