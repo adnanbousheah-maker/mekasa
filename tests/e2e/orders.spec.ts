@@ -125,6 +125,30 @@ test("the dispatcher sends it from the oldest batch, and the branch receives one
   });
 });
 
+test("half of the missing cake arrives later and the branch adds it to the same receipt", async ({
+  page,
+}) => {
+  const before = await stockOf("DBQ", "Flan");
+  await signInAndWait(page, BRANCH_DBQ.phone, BRANCH_DBQ.pin);
+  await page.goto("/orders");
+  const short = page.getByRole("table", { name: "النواقص" }).first();
+  await short.getByRole("button", { name: "وصل الباقي من Flan" }).click();
+  const dialog = page.getByRole("dialog", { name: /وصل الباقي: Flan/ });
+  await expect(dialog.getByRole("textbox", { name: "Flan كيكات" })).toHaveValue("1");
+  // أكثر من الناقص ممنوع
+  await dialog.getByRole("textbox", { name: "Flan كيكات" }).fill("2");
+  await dialog.getByRole("button", { name: "سجّل اللي وصل" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  // وصلت 5 قطع بس، والباقي 5 قطع
+  await dialog.getByRole("textbox", { name: "Flan كيكات" }).fill("0");
+  await dialog.getByRole("textbox", { name: "Flan قطع" }).fill("5");
+  await dialog.getByRole("button", { name: "سجّل اللي وصل" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await stockOf("DBQ", "Flan")).toBe(before + 5);
+  await expect(short.getByRole("row", { name: /Flan/ })).toContainText("5 قطع");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test.describe("admin", () => {
   test.use({ viewport: { width: 1360, height: 900 }, isMobile: false, hasTouch: false });
 
@@ -162,7 +186,8 @@ test.describe("admin", () => {
     await fix.getByRole("button", { name: "احفظ التصحيح" }).click();
     await expect(fix).toBeHidden();
     await expect(detail).not.toContainText("اعتُمد تالف");
-    expect(await stockOf("DBQ", "Flan")).toBe(stock + 10);
+    // وصل 5 قطع بعدين (الاختبار اللي قبل)، فالتصحيح لكيكتين بيزيد 5
+    expect(await stockOf("DBQ", "Flan")).toBe(stock + 5);
 
     await page.goto("/admin/factory");
     await expect(page.getByRole("heading", { name: "إنتاج اليوم مقابل الجرد" })).toBeVisible();

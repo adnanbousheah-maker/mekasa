@@ -4414,6 +4414,10 @@ export type Database = {
         Returns: boolean;
       };
       receive_dispatch: { Args: { p_dispatch_id: string; p_lines: Json }; Returns: string };
+      receive_remainder: {
+        Args: { p_line_id: string; p_loose_pieces: number; p_whole_cakes: number };
+        Returns: number;
+      };
       record_production: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       record_raw_movement: {
         Args: {

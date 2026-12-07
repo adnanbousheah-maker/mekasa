@@ -21,6 +21,7 @@ import {
 import { formatClock } from "@/lib/time";
 import { formatQuantity, unitOf } from "@/lib/units";
 import { ProductName } from "@/components/ui/ProductName";
+import { ReceiveRemainder } from "@/features/orders/components/ReceiveRemainder";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -148,7 +149,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                         {d.status === "received" && receivedDiff(d) && (
                           <>
                             <span className="text-sm font-semibold text-danger-text">{receivedDiff(d)}</span>
-                            <ReceiptDiff dispatch={d} />
+                            <ReceiptDiff dispatch={d} now={now} />
                           </>
                         )}
                         {d.status === "in_transit" && (
@@ -194,7 +195,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
               </div>
               <span className="text-sm text-muted">{sent(d)}</span>
               {e.kind === "incoming" && d.status === "received" && receivedDiff(d) && (
-                <ReceiptDiff dispatch={d} />
+                <ReceiptDiff dispatch={d} now={now} />
               )}
               {e.kind === "incoming" && d.status === "in_transit" && (
                 <Link
@@ -244,8 +245,14 @@ function RequestButtons({ request: r, now }: { request: RequestDoc; now: Date })
   );
 }
 
-/** النواقص بعد الاستلام (1 ديسمبر): كل صنف وصل غير اللي طلع، لمسؤول الفرع والموظفين. */
-function ReceiptDiff({ dispatch }: { dispatch: DispatchDoc }) {
+// "وصل الباقي" مسموح خلال أسبوع من الاستلام (نفس receive_remainder)
+const REMAINDER_DAYS = 7;
+
+/**
+ * النواقص بعد الاستلام (1 ديسمبر): كل صنف وصل غير اللي طلع، لمسؤول الفرع والموظفين.
+ * الناقص إله زر "وصل الباقي" (7 ديسمبر) إذا وصل بعدين.
+ */
+function ReceiptDiff({ dispatch, now }: { dispatch: DispatchDoc; now: Date }) {
   const amount = (pieces: number, l: DispatchDoc["lines"][number]) =>
     l.kind === "sauce" || l.unit
       ? `${pieces} ${unitOf(l)}`
@@ -254,6 +261,9 @@ function ReceiptDiff({ dispatch }: { dispatch: DispatchDoc }) {
         : formatQuantity(pieces, l.piecesPerCake);
   const rows = dispatch.lines.filter((l) => l.received && l.received.qtyPieces !== l.qtyPieces);
   if (rows.length === 0) return null;
+  const canAdd =
+    !!dispatch.receivedAt &&
+    now.getTime() - new Date(dispatch.receivedAt).getTime() < REMAINDER_DAYS * 24 * 3600 * 1000;
   return (
     <table aria-label="النواقص" className="w-full text-sm">
       <thead>
@@ -261,6 +271,9 @@ function ReceiptDiff({ dispatch }: { dispatch: DispatchDoc }) {
           <th className="pb-1 text-start font-normal">الصنف</th>
           <th className="pb-1 text-center font-normal">طلع</th>
           <th className="pb-1 text-center font-normal">وصل</th>
+          <th className="pb-1">
+            <span className="sr-only">وصل بعدين</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -272,6 +285,18 @@ function ReceiptDiff({ dispatch }: { dispatch: DispatchDoc }) {
             <td className="py-1.5 text-center">{amount(l.qtyPieces, l)}</td>
             <td className="py-1.5 text-center font-semibold text-danger-text">
               {amount(l.received!.qtyPieces, l)}
+            </td>
+            <td className="py-1.5 text-end">
+              {canAdd && l.received!.qtyPieces < l.qtyPieces && (
+                <ReceiveRemainder
+                  lineId={l.received!.lineId}
+                  productName={l.productName}
+                  piecesPerCake={l.piecesPerCake}
+                  missingPieces={l.qtyPieces - l.received!.qtyPieces}
+                  missingLabel={amount(l.qtyPieces - l.received!.qtyPieces, l)}
+                  unit={dispatch.isPackaging ? "حبة" : unitOf(l)}
+                />
+              )}
             </td>
           </tr>
         ))}

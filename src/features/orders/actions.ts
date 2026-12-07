@@ -408,3 +408,37 @@ export async function setDispatchWithoutStockAction(on: boolean): Promise<SaveRe
   refresh();
   return { status: "done" };
 }
+
+const remainderSchema = z.object({
+  lineId: z.uuid(),
+  wholeCakes: z.number().int().min(0).max(999),
+  loosePieces: z.number().int().min(0).max(9999),
+});
+
+/**
+ * الفرع: "وصل الباقي" (7 ديسمبر). إخراج وصل ناقص وبعدين الناقص وصل: بينضاف لنفس سطر الاستلام
+ * لحد اللي طلع، والستوك بيزيد من هلا (receive_remainder).
+ */
+export async function receiveRemainderAction(input: z.input<typeof remainderSchema>): Promise<OrderResult> {
+  await requireStaff();
+  const parsed = remainderSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", message: "اكتب اللي وصل" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_remainder", {
+    p_line_id: parsed.data.lineId,
+    p_whole_cakes: parsed.data.wholeCakes,
+    p_loose_pieces: parsed.data.loosePieces,
+  });
+  if (error) {
+    console.error("receiveRemainder", error);
+    if (error.hint === "more_than_missing")
+      return { status: "error", message: "هاد أكثر من الناقص. اكتب بس اللي وصل بعدين." };
+    if (error.hint === "too_old")
+      return { status: "error", message: "الاستلام أقدم من أسبوع. احكي مع الإدارة." };
+    if (error.code === "42501") return { status: "error", message: "الاستلام هون لموظفين الفرع بس" };
+    if (error.code === "23514") return { status: "error", message: "اكتب اللي وصل" };
+    return messageFor(error);
+  }
+  refresh();
+  return { status: "done", id: parsed.data.lineId };
+}
