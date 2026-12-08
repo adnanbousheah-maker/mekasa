@@ -6,6 +6,17 @@ export function amount(n: number, unit: string): string {
   return `${Number.isInteger(rounded) ? rounded : rounded.toString()} ${unit}`;
 }
 
+/** التعبئة اللي الفروع بتطلب فيها المادة (مثلاً كرتونة = 12 لتر)، أو null = الوحدة الأساسية. */
+export type OrderUnit = { name: string; factor: number } | null;
+
+/** "4 كرتونة (48 لتر)" إذا الكمية عدد كامل من التعبئة، وإلا بالوحدة الأساسية لحالها. */
+export function packAmount(qtyBase: number, baseUnit: string, unit: OrderUnit): string {
+  if (!unit || unit.factor <= 0) return amount(qtyBase, baseUnit);
+  const packs = qtyBase / unit.factor;
+  if (Math.abs(packs - Math.round(packs)) > 1e-9) return amount(qtyBase, baseUnit);
+  return `${Math.round(packs)} ${unit.name} (${amount(qtyBase, baseUnit)})`;
+}
+
 /** "بيكفي 5 أيام"، "يومين"، "أقل من يوم"، أو null إذا ما في صرف. */
 export function daysLeftLabel(days: number | null): string | null {
   if (days === null) return null;

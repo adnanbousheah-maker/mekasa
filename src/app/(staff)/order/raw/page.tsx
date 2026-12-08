@@ -5,7 +5,7 @@ import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { NotForYou } from "@/features/orders/components/OrderBits";
 import { BranchRawOrderForm, CancelRawRequest } from "@/features/raw/components/RawRequests";
-import { amount } from "@/features/raw/logic";
+import { packAmount } from "@/features/raw/logic";
 import { branchOrderableMaterials, listRawRequests } from "@/features/raw/queries";
 import { formatDateTime } from "@/lib/time";
 
@@ -57,8 +57,10 @@ async function RawOrder() {
             </div>
             {r.lines.map((l) => (
               <span key={l.id} className="text-[15px]">
-                {l.materialName}: {amount(l.qty, l.baseUnit)}
-                {l.sent !== null && l.sent !== l.qty ? ` · طلع ${amount(l.sent, l.baseUnit)}` : ""}
+                {l.materialName}: {packAmount(l.qty, l.baseUnit, l.orderUnit)}
+                {l.sent !== null && l.sent !== l.qty
+                  ? ` · طلع ${packAmount(l.sent, l.baseUnit, l.orderUnit)}`
+                  : ""}
               </span>
             ))}
             {r.status === "sent" && <CancelRawRequest id={r.id} />}

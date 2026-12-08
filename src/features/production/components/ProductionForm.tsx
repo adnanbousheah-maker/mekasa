@@ -7,6 +7,7 @@ import { NumberField } from "@/components/ui/Stepper";
 import { countPhrase } from "@/lib/units";
 import { recordProductionAction } from "../actions";
 import { splitFrozen } from "../logic";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 type Product = { id: string; nameEn: string; piecesPerCake: number | null };
 
@@ -49,7 +50,7 @@ export function ProductionForm({ products, dayNumber }: { products: Product[]; d
 
   return (
     <>
-      <ul className="flex flex-col gap-2 pb-40">
+      <ul className="flex flex-col gap-2">
         {products.map((p) => {
           const n = qty[p.id] ?? 0;
           const f = splitFrozen(n, frozen[p.id] ?? 0).frozen;
@@ -117,33 +118,31 @@ export function ProductionForm({ products, dayNumber }: { products: Product[]; d
           );
         })}
       </ul>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <span className="text-center text-sm text-muted">
-            {used.length} {used.length >= 3 && used.length <= 10 ? "أصناف" : "صنف"} ·{" "}
-            {countPhrase(cakes, "cake")} · {countPhrase(pieces, "piece")} ·{" "}
-            {frozenTotal > 0
-              ? `منها ${frozenTotal} مفرّز ❄ · الطازة رقم ${dayNumber}`
-              : `كلها رقم ${dayNumber}`}
-          </span>
-          <button
-            type="button"
-            disabled={used.length === 0 || isSaving}
-            onClick={save}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : "حفظ الإنتاج"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <span className="text-center text-sm text-muted">
+          {used.length} {used.length >= 3 && used.length <= 10 ? "أصناف" : "صنف"} ·{" "}
+          {countPhrase(cakes, "cake")} · {countPhrase(pieces, "piece")} ·{" "}
+          {frozenTotal > 0
+            ? `منها ${frozenTotal} مفرّز ❄ · الطازة رقم ${dayNumber}`
+            : `كلها رقم ${dayNumber}`}
+        </span>
+        <button
+          type="button"
+          disabled={used.length === 0 || isSaving}
+          onClick={save}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving ? "لحظة…" : "حفظ الإنتاج"}
+        </button>
+      </FixedFooter>
     </>
   );
 }

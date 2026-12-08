@@ -8,6 +8,7 @@ import { QuantityField } from "@/components/ui/QuantityField";
 import { DraftNotice } from "@/features/counts/components/DraftNotice";
 import { useCountDraft } from "@/features/counts/draft";
 import { submitPackagingCountAction, submitSauceCountAction } from "../actions";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 type Item = { id: string; nameEn: string };
 
@@ -86,7 +87,7 @@ export function PackagingCountForm({
           }}
         />
       )}
-      <ul className="flex flex-col gap-2.5 pb-44">
+      <ul className="flex flex-col gap-2.5">
         {items.map((i) => {
           const done = counted.has(i.id);
           return (
@@ -120,31 +121,29 @@ export function PackagingCountForm({
           );
         })}
       </ul>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <strong
-            className={`text-center text-sm ${notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}`}
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            عدّيت {items.length - notCounted.length} من {items.length}
-          </strong>
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={() => (notCounted.length > 0 ? setAskMissing(true) : save())}
-            className="h-14 rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
-          >
-            {isSaving ? "لحظة…" : "تأكيد الجرد"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <strong
+          className={`text-center text-sm ${notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}`}
+        >
+          عدّيت {items.length - notCounted.length} من {items.length}
+        </strong>
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={() => (notCounted.length > 0 ? setAskMissing(true) : save())}
+          className="h-14 rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving ? "لحظة…" : "تأكيد الجرد"}
+        </button>
+      </FixedFooter>
 
       <Dialog open={askMissing} onClose={() => setAskMissing(false)} title={text.missingTitle}>
         <p className="mb-2 text-[15px]">

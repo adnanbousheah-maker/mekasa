@@ -11,6 +11,8 @@ import { dispatchRoundAction } from "../actions";
 import { RequestLetters } from "./RequestLetters";
 import { asWholeCakes, fairAllocate, type BatchPick } from "../logic";
 import type { FactoryBatchStock, RequestDoc } from "../queries";
+import { FixedFooter } from "@/components/ui/FixedFooter";
+import { ShortStockNotice } from "./ShortStockNotice";
 
 type Qty = { wholeCakes: number; loosePieces: number };
 // أصناف ممكن المصنع يضيفها على طلب ما طلبها (2 ديسمبر)
@@ -136,7 +138,7 @@ export function RoundForm({
       <p className="text-[13px] leading-relaxed text-muted">
         القديم بيتوزع على كل الفروع حسب طلبها، بدل ما أول فرع ياخذه كله. غيّر الكميات براحتك، والتوزيع بيتحدث.
       </p>
-      <ul className="flex flex-col gap-3 pb-40">
+      <ul className="flex flex-col gap-3">
         {requests.map((r) => (
           <li
             key={r.id}
@@ -230,40 +232,34 @@ export function RoundForm({
         ))}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {short.size > 0 && (
-            <p
-              role="alert"
-              className={`rounded-xl px-3 py-2 text-center text-sm ${allowShort ? "bg-warn-soft text-warn-text" : "bg-danger-soft text-danger-text"}`}
-            >
-              {allowShort ? "الناقص بيطلع على دفعة اليوم:" : "ستوك المصنع ما بيكفي:"}{" "}
-              {[...short.entries()]
-                .map(([productId, missing]) => {
-                  const line = requests.flatMap(linesOf).find((l) => l.productId === productId)!;
-                  return `${line.productName} ناقص ${formatQuantityCompact(missing, line.piecesPerCake)}`;
-                })
-                .join("، ")}
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={isSaving || (short.size > 0 && !allowShort)}
-            onClick={confirm}
-            className="h-14 rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+      <FixedFooter>
+        <ShortStockNotice
+          items={[...short.entries()].map(([productId, missing]) => {
+            const line = requests.flatMap(linesOf).find((l) => l.productId === productId)!;
+            return `${line.productName} ناقص ${formatQuantityCompact(missing, line.piecesPerCake)}`;
+          })}
+          tone={allowShort ? "warn" : "danger"}
+          title={(what) =>
+            allowShort ? `الناقص بيطلع على دفعة اليوم (${what})` : `ستوك المصنع ما بيكفي (${what})`
+          }
+        />
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : `طلّع ${requests.length === 1 ? "الطلب" : `الـ${requests.length} طلبات`}`}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={isSaving || (short.size > 0 && !allowShort)}
+          onClick={confirm}
+          className="h-14 rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving ? "لحظة…" : `طلّع ${requests.length === 1 ? "الطلب" : `الـ${requests.length} طلبات`}`}
+        </button>
+      </FixedFooter>
 
       <Dialog open={addingFor !== null} onClose={() => setAddingFor(null)} title="أضف صنف ما انطلب">
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">

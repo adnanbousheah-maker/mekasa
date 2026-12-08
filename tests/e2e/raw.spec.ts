@@ -233,3 +233,50 @@ test("a branch orders a raw material, and the factory sends it from its raw stoc
     await db.from("raw_materials").update({ branch_orderable: false }).eq("name", "طحين");
   }
 });
+
+test("a material ordered by the pack: the branch and the factory both count packs", async ({ page }) => {
+  const db = serviceClient();
+  const { data: flour } = await db
+    .from("raw_materials")
+    .select("id, raw_material_units(id, unit_name)")
+    .eq("name", "طحين")
+    .single();
+  const bag = flour!.raw_material_units.find((u) => u.unit_name === "كيس")!;
+  await db
+    .from("raw_materials")
+    .update({ branch_orderable: true, branch_order_unit_id: bag.id })
+    .eq("id", flour!.id);
+  try {
+    await signInAndWait(page, BRANCH.phone, BRANCH.pin);
+    await page.goto("/order/raw");
+    const line = page.getByRole("listitem", { name: "طحين" });
+    await expect(line).toContainText("الكيس = 25 كيلو");
+    await line.getByLabel("كمية طحين").fill("2");
+    await page.getByRole("button", { name: "ابعت الطلب للمصنع" }).click();
+    await expect(page.getByText("انبعت طلبك للمصنع")).toBeVisible();
+    await expect(page.getByText("طحين: 2 كيس (50 كيلو)").first()).toBeVisible();
+
+    await page.context().clearCookies();
+    await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    await page.goto("/factory/raw/requests");
+    const request = page.getByRole("listitem", { name: /طلب مواد فرع/ }).last();
+    await expect(request).toContainText("طلبوا 2 كيس (50 كيلو)");
+    await expect(request.getByLabel("طلع طحين")).toHaveValue("2");
+    await request.getByLabel("طلع طحين").fill("1");
+    await request.getByRole("button", { name: /طلّعت الطلب/ }).click();
+    await expect(page.getByText("ما في طلبات جديدة.")).toBeVisible();
+
+    const { data } = await db
+      .from("raw_movements")
+      .select("qty_base")
+      .not("raw_request_line_id", "is", null)
+      .order("id", { ascending: false })
+      .limit(1);
+    expect(Number(data?.[0]?.qty_base)).toBe(-25);
+  } finally {
+    await db
+      .from("raw_materials")
+      .update({ branch_orderable: false, branch_order_unit_id: null })
+      .eq("id", flour!.id);
+  }
+});

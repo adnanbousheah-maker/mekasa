@@ -9,6 +9,7 @@ import { formatClock } from "@/lib/time";
 import { receiptsDuringCountAction, submitRawCountAction, type ReceiptDuringCount } from "../actions";
 import { amount, groupMaterials, shortName } from "../logic";
 import type { RawMaterialRow } from "../queries";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 // المكتوب لكل مادة: خانة لكل وحدة (BASE = الوحدة الأساسية، وإلا رقم التعبئة)
 const BASE = "base";
@@ -127,7 +128,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
           }}
         />
       )}
-      <ul className="flex flex-col gap-2.5 pb-36">
+      <ul className="flex flex-col gap-2.5">
         {groupMaterials(materials).map((group) => {
           if (group.length === 1) {
             const m = group[0]!;
@@ -176,29 +177,27 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
           );
         })}
       </ul>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <span className="text-center text-sm text-muted">
-            انعدّ {filled.length} من {materials.length}
-          </span>
-          <button
-            type="button"
-            disabled={isSaving || materials.length === 0}
-            onClick={() => (missing.length > 0 ? setMissingOpen(true) : confirm())}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : "تأكيد جرد المواد"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <span className="text-center text-sm text-muted">
+          انعدّ {filled.length} من {materials.length}
+        </span>
+        <button
+          type="button"
+          disabled={isSaving || materials.length === 0}
+          onClick={() => (missing.length > 0 ? setMissingOpen(true) : confirm())}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving ? "لحظة…" : "تأكيد جرد المواد"}
+        </button>
+      </FixedFooter>
       <Dialog open={missingOpen} onClose={() => setMissingOpen(false)} title="في مواد ما عدّيتها">
         <p className="text-[15px]">
           {missing.length === 1 ? "هالمادة" : `هدول الـ${missing.length}`} ما انكتبلهم رقم، وإذا أكّدت

@@ -7,6 +7,7 @@ import { Stepper } from "@/components/ui/Stepper";
 import { formatQuantity } from "@/lib/units";
 import { receiveDispatchAction } from "../actions";
 import { receiptDifference } from "../logic";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 export interface ReceiveLine {
   lineId: string;
@@ -110,7 +111,7 @@ export function ReceiveForm({
         </div>
       </div>
 
-      <ul className="flex flex-col gap-2.5 pb-40">
+      <ul className="flex flex-col gap-2.5">
         {lines.map((l) => {
           const r = rows[l.lineId];
           const got = piecesOf(l, r);
@@ -256,42 +257,40 @@ export function ReceiveForm({
         })}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {hasDiff && (
-            <span className="text-center text-sm font-semibold text-danger-text">
-              في فرق بالكمية، رح يوصل للمدير
-            </span>
-          )}
-          <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-3 py-2">
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={(e) => setChecked(e.target.checked)}
-              className="size-6 shrink-0 accent-ink"
-            />
-            <span className="text-[15px] font-semibold">
-              {hasDamage ? "سجّلت التوالف وفحصت الباقي قدام السائق" : "فحصت البضاعة قدام السائق وما في توالف"}
-            </span>
-          </label>
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={done < lines.length || !checked || tooMuchDamage || isSaving}
-            onClick={confirm}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:bg-line disabled:text-muted"
+      <FixedFooter>
+        {hasDiff && (
+          <span className="text-center text-sm font-semibold text-danger-text">
+            في فرق بالكمية، رح يوصل للمدير
+          </span>
+        )}
+        <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-3 py-2">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => setChecked(e.target.checked)}
+            className="size-6 shrink-0 accent-ink"
+          />
+          <span className="text-[15px] font-semibold">
+            {hasDamage ? "سجّلت التوالف وفحصت الباقي قدام السائق" : "فحصت البضاعة قدام السائق وما في توالف"}
+          </span>
+        </label>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : "تأكيد الاستلام"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={done < lines.length || !checked || tooMuchDamage || isSaving}
+          onClick={confirm}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:bg-line disabled:text-muted"
+        >
+          {isSaving ? "لحظة…" : "تأكيد الاستلام"}
+        </button>
+      </FixedFooter>
     </>
   );
 }

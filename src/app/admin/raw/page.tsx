@@ -5,7 +5,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdminLoading } from "@/components/ui/AdminLoading";
 import { ExportButton, PageHeader } from "@/features/admin/components/AdminBits";
-import { AddUnit, NewMaterialButton, UnitEditor } from "@/features/raw/components/AdminRawControls";
+import {
+  AddUnit,
+  BranchOrderUnitSelect,
+  NewMaterialButton,
+  UnitEditor,
+} from "@/features/raw/components/AdminRawControls";
 import { RawImportButton } from "@/features/raw/components/RawImport";
 import { amount, daysLeftLabel, daysTone } from "@/features/raw/logic";
 import { listRawMaterials, recentRawCounts, recentRawMoves } from "@/features/raw/queries";
@@ -217,12 +222,23 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     {editor ? (
-                      <SavedSwitch
-                        size="sm"
-                        label={`${m.name} بتنطلب من الفروع`}
-                        initial={m.branchOrderable}
-                        onSave={setMaterialBranchOrderableAction.bind(null, m.id)}
-                      />
+                      <span className="flex flex-col items-center gap-1.5">
+                        <SavedSwitch
+                          size="sm"
+                          label={`${m.name} بتنطلب من الفروع`}
+                          initial={m.branchOrderable}
+                          onSave={setMaterialBranchOrderableAction.bind(null, m.id)}
+                        />
+                        {m.branchOrderable && m.units.length > 0 && (
+                          <BranchOrderUnitSelect
+                            materialId={m.id}
+                            materialName={m.name}
+                            baseUnit={m.baseUnit}
+                            units={m.units}
+                            initial={m.branchOrderUnitId}
+                          />
+                        )}
+                      </span>
                     ) : m.branchOrderable ? (
                       "✓"
                     ) : (

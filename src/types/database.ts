@@ -1781,6 +1781,7 @@ export type Database = {
       raw_materials: {
         Row: {
           base_unit: string;
+          branch_order_unit_id: string | null;
           branch_orderable: boolean;
           category_id: string | null;
           code: string | null;
@@ -1796,6 +1797,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           base_unit: string;
+          branch_order_unit_id?: string | null;
           branch_orderable?: boolean;
           category_id?: string | null;
           code?: string | null;
@@ -1810,6 +1812,7 @@ export type Database = {
         };
         Update: {
           base_unit?: string;
+          branch_order_unit_id?: string | null;
           branch_orderable?: boolean;
           category_id?: string | null;
           code?: string | null;

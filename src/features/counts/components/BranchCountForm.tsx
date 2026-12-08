@@ -11,6 +11,7 @@ import { useCountDraft } from "../draft";
 import { DraftNotice } from "./DraftNotice";
 import type { CountProduct } from "../queries";
 import { countTotals, MAX_COUNT_PIECES, MAX_COUNT_VALUE, type CountLine } from "../schemas";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 export type PrefilledLine = {
   wholeCakes: number;
@@ -158,7 +159,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
         />
       </label>
 
-      <ul className="flex flex-col gap-2.5 pb-44">
+      <ul className="flex flex-col gap-2.5">
         {visible.map((p) => {
           const row = rows[p.id];
           return (
@@ -213,32 +214,30 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
         })}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <span className="text-center text-sm text-muted">
-            <strong className={notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}>
-              عدّيت {products.length - notCounted.length} من {products.length}
-            </strong>{" "}
-            · {countPhrase(totals.cakes, "cake")} · {countPhrase(totals.pieces, "piece")}
-          </span>
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={confirm}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-50"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : "تأكيد الجرد"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <span className="text-center text-sm text-muted">
+          <strong className={notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}>
+            عدّيت {products.length - notCounted.length} من {products.length}
+          </strong>{" "}
+          · {countPhrase(totals.cakes, "cake")} · {countPhrase(totals.pieces, "piece")}
+        </span>
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={confirm}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-50"
+        >
+          {isSaving ? "لحظة…" : "تأكيد الجرد"}
+        </button>
+      </FixedFooter>
 
       <Dialog open={askMissing} onClose={() => setAskMissing(false)} title="في أصناف ما عدّيتها">
         <p className="mb-2 text-[15px]">

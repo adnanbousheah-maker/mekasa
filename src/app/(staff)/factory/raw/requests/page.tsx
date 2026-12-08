@@ -5,7 +5,7 @@ import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { NotForYou } from "@/features/orders/components/OrderBits";
 import { FactoryRawDispatch } from "@/features/raw/components/RawRequests";
-import { amount } from "@/features/raw/logic";
+import { packAmount } from "@/features/raw/logic";
 import { listRawRequests } from "@/features/raw/queries";
 import { formatDateTime } from "@/lib/time";
 
@@ -57,7 +57,9 @@ async function Requests() {
             {done.map((r) => (
               <li key={r.id} className="rounded-2xl border border-line bg-surface p-3 text-sm">
                 <span className="font-semibold">فرع {r.branchName}</span> ·{" "}
-                {r.lines.map((l) => `${l.materialName} ${amount(l.sent ?? 0, l.baseUnit)}`).join("، ")}
+                {r.lines
+                  .map((l) => `${l.materialName} ${packAmount(l.sent ?? 0, l.baseUnit, l.orderUnit)}`)
+                  .join("، ")}
                 <span className="block text-muted">
                   {formatDateTime(new Date(r.closedAt ?? r.requestedAt))}
                 </span>

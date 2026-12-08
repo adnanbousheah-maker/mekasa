@@ -2,7 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
-import { addUnitAction, createMaterialAction, setUnitActiveAction, updateUnitAction } from "../actions";
+import {
+  addUnitAction,
+  createMaterialAction,
+  setBranchOrderUnitAction,
+  setUnitActiveAction,
+  updateUnitAction,
+} from "../actions";
+import { amount } from "../logic";
 
 const field = "h-11 rounded-xl border border-line-strong bg-surface px-3 outline-none focus:border-ink";
 
@@ -276,6 +283,55 @@ export function UnitEditor({
           {error}
         </span>
       )}
+    </span>
+  );
+}
+
+/** الأدمن: الفروع بتطلب المادة بالوحدة الأساسية أو بتعبئة (مثلاً الحليب السائل بالكرتونة). */
+export function BranchOrderUnitSelect({
+  materialId,
+  materialName,
+  baseUnit,
+  units,
+  initial,
+}: {
+  materialId: string;
+  materialName: string;
+  baseUnit: string;
+  units: { id: string; name: string; factor: number }[];
+  initial: string | null;
+}) {
+  const [value, setValue] = useState(initial ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, startTransition] = useTransition();
+  return (
+    <span className="flex flex-col items-center gap-1">
+      <select
+        aria-label={`${materialName} بتنطلب بـ`}
+        value={value}
+        disabled={isSaving}
+        onChange={(e) => {
+          const next = e.target.value;
+          setValue(next);
+          setError(null);
+          startTransition(async () => {
+            const result = await setBranchOrderUnitAction(materialId, next || null);
+            if (result.status === "error") {
+              setError(result.message);
+              setValue(initial ?? "");
+            }
+          });
+        }}
+        className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-[13px]"
+      >
+        <option value="">بالـ{baseUnit}</option>
+        {units.map((u) => (
+          <option key={u.id} value={u.id}>
+            بالـ{u.name} ({amount(u.factor, baseUnit)})
+          </option>
+        ))}
+      </select>
+      {error && <span className="text-[12px] text-danger-text">{error}</span>}
     </span>
   );
 }

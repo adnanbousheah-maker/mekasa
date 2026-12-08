@@ -11,6 +11,7 @@ import { createRequestAction, editRequestAction } from "../actions";
 import { LETTERS, MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
 import type { OrderProduct } from "../queries";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 type Row = { wholeCakes: number; loosePieces: number; suggestedPieces: number };
 
@@ -135,7 +136,7 @@ export function OrderForm({
         />
       </label>
 
-      <ul className="flex flex-col gap-2.5 pb-40">
+      <ul className="flex flex-col gap-2.5">
         {visible.map((p) => {
           const row = rows[p.id];
           const active = row.wholeCakes + row.loosePieces > 0;
@@ -263,26 +264,24 @@ export function OrderForm({
         )}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <span className="text-center text-sm text-muted">{summary}</span>
-          <button
-            type="button"
-            onClick={() => setReview(true)}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            مراجعة الطلب
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <span className="text-center text-sm text-muted">{summary}</span>
+        <button
+          type="button"
+          onClick={() => setReview(true)}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white"
+        >
+          مراجعة الطلب
+        </button>
+      </FixedFooter>
 
       <Dialog open={review} onClose={() => setReview(false)} title="راجع طلبك قبل الإرسال">
         {picked.length === 0 ? (

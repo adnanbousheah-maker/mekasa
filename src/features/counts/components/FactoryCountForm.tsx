@@ -13,6 +13,7 @@ import { useCountDraft } from "../draft";
 import { DraftNotice } from "./DraftNotice";
 import type { CountProduct, FactoryBatch } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 type Props = {
   products: CountProduct[];
@@ -147,7 +148,7 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
           }}
         />
       )}
-      <ul className="flex flex-col gap-2.5 pb-36">
+      <ul className="flex flex-col gap-2.5">
         {ordered.map((p) => {
           const productRows = rows
             .filter((r) => r.productId === p.id)
@@ -307,33 +308,31 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
         })}
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          {batches.length > 0 && (
-            <span className="text-center text-sm text-muted">
-              <strong className={notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}>
-                عدّيت {batches.length - notCounted.length} من {batches.length} دفعة
-              </strong>
-            </span>
-          )}
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={confirm}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-50"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : "تأكيد جرد المصنع"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        {batches.length > 0 && (
+          <span className="text-center text-sm text-muted">
+            <strong className={notCounted.length > 0 ? "text-warn-text" : "text-ok-text"}>
+              عدّيت {batches.length - notCounted.length} من {batches.length} دفعة
+            </strong>
+          </span>
+        )}
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={confirm}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-50"
+        >
+          {isSaving ? "لحظة…" : "تأكيد جرد المصنع"}
+        </button>
+      </FixedFooter>
 
       <Dialog open={askMissing} onClose={() => setAskMissing(false)} title="في دفعات ما عدّيتها">
         <p className="mb-2 text-[15px]">

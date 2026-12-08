@@ -8,6 +8,7 @@ import { shortDate } from "@/lib/batch-label";
 import { editCountAction } from "../actions";
 import type { EditableCount } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
+import { FixedFooter } from "@/components/ui/FixedFooter";
 
 type Row = { wholeCakes: number; loosePieces: number };
 
@@ -81,30 +82,28 @@ export function CountEditForm({ count }: { count: EditableCount }) {
           );
         })}
       </ul>
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={isSaving || changed.length === 0}
-            onClick={save}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+      <FixedFooter>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving
-              ? "لحظة…"
-              : changed.length === 0
-                ? "ما غيّرت شي"
-                : `احفظ التعديل (${changed.length} ${changed.length === 1 ? "صنف" : "أصناف"})`}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={isSaving || changed.length === 0}
+          onClick={save}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving
+            ? "لحظة…"
+            : changed.length === 0
+              ? "ما غيّرت شي"
+              : `احفظ التعديل (${changed.length} ${changed.length === 1 ? "صنف" : "أصناف"})`}
+        </button>
+      </FixedFooter>
     </>
   );
 }

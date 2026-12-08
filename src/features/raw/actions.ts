@@ -300,6 +300,7 @@ export async function createRawRequestAction(input: z.input<typeof rawRequestSch
   if (error) {
     console.error("createRawRequest", error);
     if (error.hint === "not_orderable") return fail("في مادة ما بتنطلب من الفروع");
+    if (error.hint === "whole_packs") return fail("اطلب عدد كامل من التعبئة (مثلاً كراتين كاملة)");
     if (error.code === "42501") return fail("الطلب لموظفين الفروع");
     return fail("ما انبعت. جرّب كمان مرة.");
   }
@@ -350,6 +351,25 @@ export async function setMaterialBranchOrderableAction(materialId: string, on: b
     .update({ branch_orderable: on })
     .eq("id", materialId);
   if (error) return fail("ما انحفظ");
+  refresh();
+  return { status: "done" };
+}
+
+/** الأدمن: الفروع بتطلب المادة بتعبئة (مثلاً كرتونة)، أو null = بالوحدة الأساسية. */
+export async function setBranchOrderUnitAction(
+  materialId: string,
+  unitId: string | null,
+): Promise<RawResult> {
+  await requireAdmin();
+  if (!idSchema.safeParse(materialId).success || (unitId !== null && !idSchema.safeParse(unitId).success)) {
+    return fail("المادة مش موجودة");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("raw_materials")
+    .update({ branch_order_unit_id: unitId })
+    .eq("id", materialId);
+  if (error) return fail(error.code === "23514" ? "هالتعبئة مش لهالمادة أو مشالة" : "ما انحفظ");
   refresh();
   return { status: "done" };
 }

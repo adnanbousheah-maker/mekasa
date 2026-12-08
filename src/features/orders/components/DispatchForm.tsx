@@ -20,6 +20,8 @@ import {
   suggestQuantity,
 } from "../logic";
 import type { Destination, FactoryBatchStock } from "../queries";
+import { FixedFooter } from "@/components/ui/FixedFooter";
+import { ShortStockNotice } from "./ShortStockNotice";
 
 export interface DispatchProduct {
   id: string;
@@ -267,7 +269,7 @@ export function DispatchForm({
         {isFactory ? "، والنظام بيطلّع من الدفعة الأقدم أول، وفيك تكتب قديش من كل دفعة." : "."}
       </p>
 
-      <ul className="flex flex-col gap-2.5 pb-44">
+      <ul className="flex flex-col gap-2.5">
         {lines.map((l) => {
           const p = byId.get(l.productId);
           if (!p) return null;
@@ -436,60 +438,56 @@ export function DispatchForm({
         </li>
       </ul>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-2 px-5 pt-3 pb-6">
-          {shortLines.length > 0 &&
-            (allowShort ? (
-              <span className="text-center text-sm font-semibold text-warn-text">
-                ستوك {shortLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")} ما بيكفي. الناقص بيطلع
-                على دفعة اليوم
-              </span>
-            ) : (
-              <span className="text-center text-sm font-semibold text-danger-text">
-                ستوك المصنع ما بيكفي لـ {shortLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")}
-              </span>
-            ))}
-          {overLines.length > 0 && (
-            <span className="text-center text-sm font-semibold text-danger-text">
-              كتبت من دفعة أكثر من اللي فيها: {overLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")}
-            </span>
-          )}
-          {requestId && sentLess && (
-            <label className="flex min-h-12 items-center gap-3 rounded-xl bg-quiet px-3 py-2">
-              <input
-                type="checkbox"
-                checked={keepOpen}
-                onChange={(e) => setKeepOpen(e.target.checked)}
-                className="size-6 shrink-0"
-              />
-              <span className="text-[15px]">الباقي من الطلب رح يطلع بدفعة ثانية اليوم</span>
-            </label>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
-            >
-              {error}
-            </p>
-          )}
-          <span className="text-center text-sm text-muted">{summary}</span>
-          <button
-            type="button"
-            disabled={
-              !destination ||
-              isSaving ||
-              blockingShort.length > 0 ||
-              overLines.length > 0 ||
-              lines.every((l) => pieces(l) === 0)
-            }
-            onClick={confirm}
-            className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+      <FixedFooter>
+        <ShortStockNotice
+          items={shortLines.map((l) => byId.get(l.productId)?.nameEn ?? "")}
+          tone={allowShort ? "warn" : "danger"}
+          title={(what) =>
+            allowShort
+              ? `ستوك ${what} ما بيكفي. الناقص بيطلع على دفعة اليوم`
+              : `ستوك المصنع ما بيكفي لـ${what}`
+          }
+        />
+        {overLines.length > 0 && (
+          <span className="text-center text-sm font-semibold text-danger-text">
+            كتبت من دفعة أكثر من اللي فيها: {overLines.map((l) => byId.get(l.productId)?.nameEn).join("، ")}
+          </span>
+        )}
+        {requestId && sentLess && (
+          <label className="flex min-h-12 items-center gap-3 rounded-xl bg-quiet px-3 py-2">
+            <input
+              type="checkbox"
+              checked={keepOpen}
+              onChange={(e) => setKeepOpen(e.target.checked)}
+              className="size-6 shrink-0"
+            />
+            <span className="text-[15px]">الباقي من الطلب رح يطلع بدفعة ثانية اليوم</span>
+          </label>
+        )}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-soft px-3 py-2 text-center text-sm text-danger-text"
           >
-            {isSaving ? "لحظة…" : isFactory || withDriver ? "تأكيد الإخراج" : "تأكيد التحويل"}
-          </button>
-        </div>
-      </div>
+            {error}
+          </p>
+        )}
+        <span className="text-center text-sm text-muted">{summary}</span>
+        <button
+          type="button"
+          disabled={
+            !destination ||
+            isSaving ||
+            blockingShort.length > 0 ||
+            overLines.length > 0 ||
+            lines.every((l) => pieces(l) === 0)
+          }
+          onClick={confirm}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
+        >
+          {isSaving ? "لحظة…" : isFactory || withDriver ? "تأكيد الإخراج" : "تأكيد التحويل"}
+        </button>
+      </FixedFooter>
 
       <Dialog open={adding} onClose={() => setAdding(false)} title="أضف صنف">
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
