@@ -395,3 +395,15 @@ export type RoundInput = z.input<typeof roundSchema>;
 export type CreateRequestInput = z.input<typeof createRequestSchema>;
 export type CreateDispatchInput = z.input<typeof createDispatchSchema>;
 export type ReceiveInput = z.input<typeof receiveSchema>;
+
+/** أسطر الاستلام مجمّعة: كل تصنيف لحاله (بترتيب الأصناف)، والصوصات بالآخر. */
+export function byReceiveGroup<T extends { kind: string; category?: string | null; sortKey?: number }>(
+  lines: T[],
+): (T & { group: string | null })[] {
+  return [...lines]
+    .sort(
+      (a, b) =>
+        Number(a.kind === "sauce") - Number(b.kind === "sauce") || (a.sortKey ?? 0) - (b.sortKey ?? 0),
+    )
+    .map((l) => ({ ...l, group: l.kind === "sauce" ? "الصوصات" : (l.category ?? null) }));
+}

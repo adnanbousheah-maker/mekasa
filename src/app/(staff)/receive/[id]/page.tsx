@@ -5,6 +5,7 @@ import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { NotForYou, dayLabel } from "@/features/orders/components/OrderBits";
 import { ReceiveForm } from "@/features/orders/components/ReceiveForm";
+import { byReceiveGroup } from "@/features/orders/logic";
 import { loadDocuments } from "@/features/orders/queries";
 import { formatClock } from "@/lib/time";
 import { unitOf } from "@/lib/units";
@@ -56,9 +57,10 @@ async function Receive({ params }: { params: Params }) {
         packaging={d.isPackaging}
         dispatchId={d.id}
         doneHref={atFactory ? "/factory/returns" : "/orders?received=1"}
-        lines={d.lines.map((l) => ({
+        lines={byReceiveGroup(d.lines).map((l) => ({
           lineId: l.lineId,
           productName: l.productName,
+          group: l.group,
           sauce: l.kind === "sauce",
           unit: l.kind === "sauce" || l.unit ? unitOf(l) : null,
           piecesPerCake: l.piecesPerCake,

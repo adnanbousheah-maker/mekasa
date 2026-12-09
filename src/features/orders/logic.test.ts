@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   batchKey,
+  byReceiveGroup,
   asWholeCakes,
   createDispatchSchema,
   createRequestSchema,
@@ -318,5 +319,21 @@ describe("normalizeLetters", () => {
     const { normalizeLetters } = await import("./logic");
     expect(normalizeLetters("m k a A ب 1")).toBe("AKM");
     expect(normalizeLetters("")).toBe("");
+  });
+});
+
+describe("byReceiveGroup", () => {
+  it("puts each category together in product order, sauces last", () => {
+    const lines = [
+      { id: "sauce", kind: "sauce", category: "صوصات", sortKey: 1 },
+      { id: "cup", kind: "cake", category: "كبّات", sortKey: 20 },
+      { id: "cake2", kind: "cake", category: "كيك", sortKey: 5 },
+      { id: "cake1", kind: "cake", category: "كيك", sortKey: 2 },
+      { id: "plain", kind: "sauce", category: null, sortKey: 0 },
+      { id: "loose", kind: "cake", category: null, sortKey: 99 },
+    ];
+    const out = byReceiveGroup(lines);
+    expect(out.map((l) => l.id)).toEqual(["cake1", "cake2", "cup", "loose", "plain", "sauce"]);
+    expect(out.map((l) => l.group)).toEqual(["كيك", "كيك", "كبّات", null, "الصوصات", "الصوصات"]);
   });
 });

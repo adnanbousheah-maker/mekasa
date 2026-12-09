@@ -127,6 +127,9 @@ export interface DocLine {
   wholeCakes: number;
   loosePieces: number;
   qtyPieces: number;
+  // التصنيف وترتيب الصنف (حسب التصنيف ثم المنيو)، للعرض مجمّع
+  category?: string | null;
+  sortKey?: number;
 }
 
 export interface RequestDoc {
@@ -249,6 +252,12 @@ export async function loadDocuments(filter: {
   const productSizes = new Map(allProducts.map((p) => [p.id, p.piecesPerCake]));
   const productKinds = new Map(allProducts.map((p) => [p.id, p.kind]));
   const productUnits = new Map(allProducts.map((p) => [p.id, p.unit]));
+  const productCategories = new Map(allProducts.map((p) => [p.id, p.category]));
+  const productOrder = new Map(allProducts.map((p, i) => [p.id, i]));
+  const placeOf = (id: string) => ({
+    category: productCategories.get(id) ?? null,
+    sortKey: productOrder.get(id) ?? Number.MAX_SAFE_INTEGER,
+  });
   const kindOf = (id: string): ProductKind => productKinds.get(id) ?? "cake";
   const names = await namesOf(supabase, [
     ...requests.data.map((r) => r.requested_by),
@@ -274,6 +283,7 @@ export async function loadDocuments(filter: {
         productName: productNames.get(l.product_id) ?? "",
         kind: kindOf(l.product_id),
         unit: productUnits.get(l.product_id) ?? null,
+        ...placeOf(l.product_id),
         piecesPerCake: l.pieces_per_cake_snapshot,
         wholeCakes: l.whole_cakes,
         loosePieces: l.loose_pieces,
@@ -317,6 +327,7 @@ export async function loadDocuments(filter: {
             productName: productNames.get(l.product_id) ?? "",
             kind: kindOf(l.product_id),
             unit: productUnits.get(l.product_id) ?? null,
+            ...placeOf(l.product_id),
             piecesPerCake: l.pieces_per_cake_snapshot,
             wholeCakes: l.whole_cakes,
             loosePieces: l.loose_pieces,
