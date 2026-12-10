@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { summarizeRawPeriod, type RawLedgerMove } from "./period-report";
+import {
+  bucketKeys,
+  bucketOf,
+  consumptionBuckets,
+  defaultBucketBy,
+  summarizeRawPeriod,
+  weekStartOf,
+  type RawLedgerMove,
+} from "./period-report";
 
 const m = (day: string, kind: RawLedgerMove["kind"], qtyBase: number, toBranch = false): RawLedgerMove => ({
   materialId: "a",
@@ -44,5 +52,46 @@ describe("summarizeRawPeriod", () => {
     ).get("a")!;
     expect(r.consumed).toBe(2);
     expect(r.toBranches).toBe(0);
+  });
+});
+
+describe("consumption buckets", () => {
+  it("week starts Saturday", () => {
+    // 2026-12-10 الخميس، السبت قبله 5 ديسمبر
+    expect(weekStartOf("2026-12-10")).toBe("2026-12-05");
+    expect(weekStartOf("2026-12-05")).toBe("2026-12-05");
+    expect(weekStartOf("2026-12-04")).toBe("2026-11-28");
+    expect(bucketOf("2026-12-10", "month")).toBe("2026-12");
+  });
+
+  it("lists buckets across the period", () => {
+    expect(bucketKeys("2026-12-01", "2026-12-03", "day")).toEqual(["2026-12-01", "2026-12-02", "2026-12-03"]);
+    expect(bucketKeys("2026-12-01", "2026-12-10", "week")).toEqual(["2026-11-28", "2026-12-05"]);
+    expect(bucketKeys("2026-11-20", "2026-12-10", "month")).toEqual(["2026-11", "2026-12"]);
+    expect(defaultBucketBy(1)).toBe("day");
+    expect(defaultBucketBy(30)).toBe("week");
+    expect(defaultBucketBy(120)).toBe("month");
+  });
+
+  it("counts count shortfalls, corrections and old issues, not receipts or branch issues", () => {
+    const b = consumptionBuckets(
+      [
+        m("2026-12-01", "opening_balance", 100),
+        m("2026-12-01", "count_adjustment", -10),
+        m("2026-12-02", "receipt", 50),
+        m("2026-12-02", "issue", -4, true),
+        m("2026-12-02", "issue", -3),
+        m("2026-12-02", "admin_correction", -1.5),
+        m("2026-12-03", "count_adjustment", 2),
+        m("2026-11-30", "count_adjustment", -99),
+      ],
+      "2026-12-01",
+      "2026-12-03",
+      "day",
+    ).get("a")!;
+    expect(b.get("2026-12-01")).toBe(10);
+    expect(b.get("2026-12-02")).toBe(4.5);
+    expect(b.get("2026-12-03")).toBe(-2);
+    expect(b.has("2026-11-30")).toBe(false);
   });
 });

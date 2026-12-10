@@ -31,7 +31,17 @@ import { resolvePeriod, wasteShare } from "@/features/reports/period";
 import { listAudit } from "@/features/audit/queries";
 import { loadDocuments, ordersOfDay } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
-import { listRawMaterials, rawPeriodReport, recentRawMoves } from "@/features/raw/queries";
+import { listRawMaterials, rawPeriodReport, rawReceiptsReport, recentRawMoves } from "@/features/raw/queries";
+import { bucketKeys, defaultBucketBy, type RawBucketBy } from "@/features/raw/period-report";
+import { bucketLabel, resolveRawPeriod } from "@/features/raw/raw-period";
+import {
+  applyReceiptFilters,
+  groupDeliveries,
+  parseReceiptFilters,
+  summarizeByMaterial,
+  summarizeByStaff,
+  type Delivery,
+} from "@/features/raw/receipts-report";
 import { listStaff } from "@/features/staff/queries";
 import { getFeatures } from "@/features/settings/features";
 import { allTasksToday, recentTaskRuns } from "@/features/tasks/queries";
@@ -520,15 +530,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       break;
     }
     case "raw-report": {
-      // تقرير المواد لفترة: الاستهلاك من الجرد والاستلامات
-      const period = resolvePeriod(
+      // تقرير المواد لفترة: الاستهلاك (مجموع ومقسّم) والاستلامات
+      const period = resolveRawPeriod(
         countDay(new Date()),
         search.get("p") ?? "month",
         search.get("from") ?? undefined,
         search.get("to") ?? undefined,
       );
-      const { materials, receipts } = await rawPeriodReport(period.from, period.to);
+      const byParam = search.get("by");
+      const by: RawBucketBy =
+        byParam === "day" || byParam === "week" || byParam === "month"
+          ? byParam
+          : defaultBucketBy(period.days);
+      const { materials, receipts, buckets } = await rawPeriodReport(period.from, period.to, by);
       const rows = materials.filter((m) => m.row.received || m.row.consumed || m.row.toBranches);
+      const keys = bucketKeys(period.from, period.to, by);
       sheets = [
         sheet({
           name: "الاستهلاك",
@@ -545,21 +561,57 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           ],
         }),
         sheet({
-          name: "الاستلامات",
-          rows: receipts,
+          name: by === "day" ? "كل يوم" : by === "week" ? "كل أسبوع" : "كل شهر",
+          rows,
           columns: [
-            { header: "اليوم", value: (r: (typeof receipts)[number]) => r.day },
-            { header: "الساعة", value: (r) => formatClock(new Date(r.at)) },
-            { header: "المادة", value: (r) => r.materialName, width: 22 },
-            {
-              header: "انكتب",
-              value: (r) => (r.enteredQty ? `${r.enteredQty} ${r.unitName ?? r.baseUnit}` : ""),
-            },
-            { header: "بالوحدة الأساسية", value: (r) => r.qtyBase },
-            { header: "الوحدة", value: (r) => r.baseUnit },
-            { header: "المورد", value: (r) => r.supplierName ?? "" },
-            { header: "فاتورة", value: (r) => (r.invoicePath ? "في" : "") },
-            { header: "مين", value: (r) => r.by },
+            { header: "المادة", value: (m: (typeof rows)[number]) => m.name, width: 24 },
+            { header: "الوحدة", value: (m) => m.baseUnit },
+            ...keys.map((k) => ({
+              header: bucketLabel(k, by, period.from, period.to),
+              value: (m: (typeof rows)[number]) => buckets.get(m.id)?.get(k) ?? 0,
+            })),
+            { header: "المجموع", value: (m) => m.row.consumed },
+          ],
+        }),
+        receiptsSheet(groupDeliveries(receipts)),
+      ];
+      break;
+    }
+    case "raw-receipts": {
+      const period = resolveRawPeriod(
+        countDay(new Date()),
+        search.get("p") ?? "month",
+        search.get("from") ?? undefined,
+        search.get("to") ?? undefined,
+      );
+      const deliveries = applyReceiptFilters(
+        groupDeliveries(await rawReceiptsReport(period.from, period.to)),
+        parseReceiptFilters(Object.fromEntries(search)),
+      );
+      const staffRows = summarizeByStaff(deliveries);
+      const materialRows = summarizeByMaterial(deliveries);
+      sheets = [
+        receiptsSheet(deliveries),
+        sheet({
+          name: "حسب الموظف",
+          rows: staffRows,
+          columns: [
+            { header: "الموظف", value: (s: (typeof staffRows)[number]) => s.by, width: 20 },
+            { header: "استلامات", value: (s) => s.deliveries },
+            { header: "بفاتورة", value: (s) => s.withInvoice },
+            { header: "بدون فاتورة", value: (s) => s.withoutInvoice },
+            { header: "أسطر", value: (s) => s.lines },
+          ],
+        }),
+        sheet({
+          name: "حسب المادة",
+          rows: materialRows,
+          columns: [
+            { header: "المادة", value: (m: (typeof materialRows)[number]) => m.materialName, width: 24 },
+            { header: "المجموع", value: (m) => m.qtyBase },
+            { header: "الوحدة", value: (m) => m.baseUnit },
+            { header: "بالتعبئة", value: (m) => (m.packs ? `${m.packs.count} ${m.packs.unitName}` : "") },
+            { header: "كم مرة", value: (m) => m.times },
           ],
         }),
       ];
@@ -588,4 +640,28 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   return excelResponse(await buildWorkbook(sheets), `mekasa-${report}-${today}`);
+}
+
+/** ورقة الاستلامات: سطر لكل مادة، مع الاستلام اللي هي منه وإذا إله فاتورة. */
+type ReceiptSheetRow = { d: Delivery; l: Delivery["lines"][number] };
+function receiptsSheet(deliveries: Delivery[]): ExcelSheet<ReceiptSheetRow> {
+  const rows: ReceiptSheetRow[] = deliveries.flatMap((d) => d.lines.map((l) => ({ d, l })));
+  return sheet({
+    name: "الاستلامات",
+    rows,
+    columns: [
+      { header: "يوم الجرد", value: (r: ReceiptSheetRow) => r.d.day },
+      { header: "الساعة", value: (r) => formatClock(new Date(r.d.at)) },
+      { header: "مين استلم", value: (r) => r.d.by, width: 18 },
+      { header: "المورد", value: (r) => r.d.supplierName ?? "" },
+      { header: "فاتورة", value: (r) => (r.d.invoiceMovementId !== null ? "في" : "بدون") },
+      { header: "المادة", value: (r) => r.l.materialName, width: 22 },
+      {
+        header: "انكتب",
+        value: (r) => (r.l.enteredQty ? `${r.l.enteredQty} ${r.l.unitName ?? r.l.baseUnit}` : ""),
+      },
+      { header: "بالوحدة الأساسية", value: (r) => r.l.qtyBase },
+      { header: "الوحدة", value: (r) => r.l.baseUnit },
+    ],
+  });
 }

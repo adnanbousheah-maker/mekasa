@@ -3,7 +3,13 @@ import { requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { countDay } from "@/lib/time";
 import { addDays } from "@/features/reports/format";
-import { summarizeRawPeriod, type RawLedgerMove, type RawPeriodRow } from "./period-report";
+import {
+  consumptionBuckets,
+  summarizeRawPeriod,
+  type RawBucketBy,
+  type RawLedgerMove,
+  type RawPeriodRow,
+} from "./period-report";
 import type { OrderUnit } from "./logic";
 
 export interface RawMaterialRow {
@@ -386,18 +392,23 @@ export interface RawReceiptRow {
   unitName: string | null;
   supplierName: string | null;
   invoicePath: string | null;
+  byId: string | null;
   by: string;
 }
 
 export interface RawPeriodReport {
   materials: { id: string; code: string | null; name: string; baseUnit: string; row: RawPeriodRow }[];
   receipts: RawReceiptRow[];
+  // الاستهلاك مقسّم (مادة ← مجموعة ← كمية)، إذا انطلب
+  buckets: Map<string, Map<string, number>>;
+  // أيام جرد المواد المؤكدة بالفترة
+  countDays: string[];
 }
 
-/** كل حركات المواد (صفحات 1000) مصنّفة بيوم الجرد، والمستلم بالتفصيل جوا الفترة. */
-export async function rawPeriodReport(from: string, to: string): Promise<RawPeriodReport> {
-  await requireStaff();
-  const supabase = await createClient();
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+/** كل حركات المواد (صفحات 1000، أعمدة قليلة) مصنّفة بيوم الجرد. */
+async function rawLedger(supabase: Db): Promise<RawLedgerMove[]> {
   const all: RawLedgerMove[] = [];
   for (let start = 0; ; start += 1000) {
     const { data, error } = await supabase
@@ -416,32 +427,73 @@ export async function rawPeriodReport(from: string, to: string): Promise<RawPeri
       });
     if (data.length < 1000) break;
   }
-  const rows = summarizeRawPeriod(all, from, to);
+  return all;
+}
 
-  const [{ data: mats, error: matError }, { data: rec, error: recError }] = await Promise.all([
-    supabase
-      .from("raw_materials")
-      .select("id, code, name, base_unit, is_active")
-      .order("sort_order")
-      .order("name"),
-    supabase
-      .from("raw_movements")
-      .select(
-        "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name)",
-      )
-      .eq("movement_type", "receipt")
-      // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
-      .gte("occurred_at", `${from}T00:00:00Z`)
-      .lt("occurred_at", `${addDays(to, 1)}T03:00:00Z`)
-      .order("occurred_at", { ascending: false }),
-  ]);
-  if (matError) throw new Error(`Could not load raw materials: ${matError.message}`);
-  if (recError) throw new Error(`Could not load raw receipts: ${recError.message}`);
+/** الاستلامات من الموردين بالفترة (أيام جرد)، الأحدث أول. استعلام واحد محصور بالفترة. */
+async function loadRawReceipts(supabase: Db, from: string, to: string): Promise<RawReceiptRow[]> {
+  const { data: rec, error } = await supabase
+    .from("raw_movements")
+    .select(
+      "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name)",
+    )
+    .eq("movement_type", "receipt")
+    // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
+    .gte("occurred_at", `${from}T00:00:00Z`)
+    .lt("occurred_at", `${addDays(to, 1)}T03:00:00Z`)
+    .order("occurred_at", { ascending: false });
+  if (error) throw new Error(`Could not load raw receipts: ${error.message}`);
   const ids = [...new Set((rec ?? []).map((m) => m.created_by).filter((id): id is string => !!id))];
   const { data: names } = ids.length
     ? await supabase.from("v_staff_names").select("id, full_name").in("id", ids)
     : { data: [] };
   const nameOf = new Map((names ?? []).map((n) => [n.id!, n.full_name!]));
+  return (rec ?? [])
+    .map((m) => ({
+      id: m.id,
+      at: m.occurred_at,
+      day: countDay(new Date(m.occurred_at)),
+      materialId: m.material_id,
+      materialName: m.material.name,
+      baseUnit: m.material.base_unit,
+      qtyBase: Number(m.qty_base),
+      enteredQty: m.entered_qty === null ? null : Number(m.entered_qty),
+      unitName: m.unit?.unit_name ?? null,
+      supplierName: m.supplier_option?.name ?? m.supplier_name,
+      invoicePath: m.invoice_photo_path,
+      byId: m.created_by,
+      by: (m.created_by && nameOf.get(m.created_by)) || "",
+    }))
+    .filter((r) => r.day >= from && r.day <= to);
+}
+
+/** تقرير الاستلامات لحاله (بدون قراءة الدفتر كله). */
+export async function rawReceiptsReport(from: string, to: string): Promise<RawReceiptRow[]> {
+  await requireStaff();
+  return loadRawReceipts(await createClient(), from, to);
+}
+
+/** المستلم والاستهلاك لفترة، والاستهلاك مقسّم إذا انطلب. */
+export async function rawPeriodReport(from: string, to: string, by?: RawBucketBy): Promise<RawPeriodReport> {
+  await requireStaff();
+  const supabase = await createClient();
+  const [all, { data: mats, error: matError }, receipts, { data: counts }] = await Promise.all([
+    rawLedger(supabase),
+    supabase
+      .from("raw_materials")
+      .select("id, code, name, base_unit, is_active")
+      .order("sort_order")
+      .order("name"),
+    loadRawReceipts(supabase, from, to),
+    supabase
+      .from("raw_counts")
+      .select("business_date")
+      .eq("status", "confirmed")
+      .gte("business_date", from)
+      .lte("business_date", to),
+  ]);
+  if (matError) throw new Error(`Could not load raw materials: ${matError.message}`);
+  const rows = summarizeRawPeriod(all, from, to);
 
   const empty = (id: string): RawPeriodRow => ({
     materialId: id,
@@ -467,21 +519,21 @@ export async function rawPeriodReport(from: string, to: string): Promise<RawPeri
           m.active || m.row.opening || m.row.received || m.row.consumed || m.row.toBranches || m.row.closing,
       )
       .map((m) => ({ id: m.id, code: m.code, name: m.name, baseUnit: m.baseUnit, row: m.row })),
-    receipts: (rec ?? [])
-      .map((m) => ({
-        id: m.id,
-        at: m.occurred_at,
-        day: countDay(new Date(m.occurred_at)),
-        materialId: m.material_id,
-        materialName: m.material.name,
-        baseUnit: m.material.base_unit,
-        qtyBase: Number(m.qty_base),
-        enteredQty: m.entered_qty === null ? null : Number(m.entered_qty),
-        unitName: m.unit?.unit_name ?? null,
-        supplierName: m.supplier_option?.name ?? m.supplier_name,
-        invoicePath: m.invoice_photo_path,
-        by: (m.created_by && nameOf.get(m.created_by)) || "",
-      }))
-      .filter((r) => r.day >= from && r.day <= to),
+    receipts,
+    buckets: by ? consumptionBuckets(all, from, to, by) : new Map(),
+    countDays: [...new Set((counts ?? []).map((c) => c.business_date))].sort(),
   };
+}
+
+/** مسار فاتورة استلام (للرابط المؤقت وقت الكبس). */
+export async function receiptInvoicePath(movementId: number): Promise<string | null> {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("raw_movements")
+    .select("invoice_photo_path")
+    .eq("id", movementId)
+    .eq("movement_type", "receipt")
+    .maybeSingle();
+  return data?.invoice_photo_path ?? null;
 }

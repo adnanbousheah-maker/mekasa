@@ -231,7 +231,9 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[17px] font-bold">الاستهلاك اليومي</h2>
-          <span className="text-xs text-muted">نفس المقياس لكل الفروع · مرّر على العمود لتشوف الرقم</span>
+          <span className="text-xs text-muted">
+            بالكيكات · الأحدث فوق · الشريط بنفس المقياس لكل الفروع، والرقم العريض أعلى يوم للفرع
+          </span>
         </div>
         {dailyMax === 0 ? (
           <p className="text-sm text-muted">ما في استهلاك محسوب بهالفترة لسا (بيحتاج جردين ورا بعض).</p>

@@ -26,7 +26,6 @@ import {
   updateMaterialNameAction,
 } from "@/features/raw/actions";
 import { canEdit, requireManager } from "@/features/auth/session";
-import { signedPhotoUrl } from "@/features/photos/queries";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
 import { businessDate, formatClock } from "@/lib/time";
 
@@ -62,14 +61,6 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
     listOptions("raw_categories"),
     recentRawCounts(10),
   ]);
-  // رابط مؤقت لصورة الفاتورة (10 دقايق)
-  const invoiceUrls = new Map(
-    await Promise.all(
-      moves
-        .filter((m) => m.invoicePath)
-        .map(async (m) => [m.id, await signedPhotoUrl("invoices", m.invoicePath!)] as const),
-    ),
-  );
   const parentOf = new Map(rawOptions.map((c) => [c.id, c.parentId]));
   const materials = applyRawFilter(allMaterials, f, (id) => parentOf.get(id) ?? null);
   const query = toQuery({ ...f });
@@ -91,7 +82,13 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
               href="/admin/raw/report"
               className="flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white"
             >
-              تقرير الشهر
+              تقرير الاستهلاك
+            </Link>
+            <Link
+              href="/admin/raw/receipts"
+              className="flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-semibold text-white"
+            >
+              تقرير الاستلامات
             </Link>
             <ExportButton href={`/admin/export/raw${query ? `?${query}` : ""}`} />
             {editor && <RawImportButton />}
@@ -307,9 +304,9 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                 : ""}
               {m.supplierName ? ` · ${m.supplierName}` : ""}
             </span>
-            {m.invoicePath && invoiceUrls.get(m.id) && (
+            {m.invoicePath && m.kind === "receipt" && (
               <a
-                href={invoiceUrls.get(m.id)!}
+                href={`/admin/raw/invoice/${m.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-10 items-center rounded-xl border border-line px-3 text-xs font-semibold"

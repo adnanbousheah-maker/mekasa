@@ -113,6 +113,49 @@ test.describe("admin", () => {
     expect((await page.request.get("/admin/export/raw")).status()).toBe(200);
   });
 
+  test("the admin reads raw consumption and receipts reports", async ({ page }) => {
+    await signInAndWait(page, ADMIN.phone, ADMIN.pin);
+    await page.goto("/admin/raw");
+    await page.getByRole("link", { name: "تقرير الاستلامات" }).click();
+    await expect(page).toHaveURL(/\/admin\/raw\/receipts/);
+    await page.getByRole("navigation", { name: "الفترة" }).getByRole("link", { name: "اليوم" }).click();
+    await expect(page).toHaveURL(/p=today/);
+
+    // استلام الطحين والسكر من المطاحن = استلام واحد بدون فاتورة
+    const delivery = page.getByRole("article").filter({ hasText: "المطاحن" }).first();
+    await expect(delivery).toContainText("بدون فاتورة");
+    await expect(delivery.getByRole("listitem").filter({ hasText: "طحين" })).toContainText(
+      "4 كيس (100 كيلو)",
+    );
+    await page
+      .getByRole("navigation", { name: "الفاتورة" })
+      .getByRole("link", { name: "بفاتورة", exact: true })
+      .click();
+    await expect(page).toHaveURL(/inv=with/);
+    await expect(page.getByRole("article").filter({ hasText: "المطاحن" })).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "الفاتورة" })
+      .getByRole("link", { name: "بدون فاتورة" })
+      .click();
+    await expect(page.getByRole("article").filter({ hasText: "المطاحن" }).first()).toBeVisible();
+    const exportHref = await page.getByRole("link", { name: /Excel/ }).getAttribute("href");
+    expect(exportHref).toContain("inv=without");
+    expect((await page.request.get(exportHref!)).status()).toBe(200);
+
+    // الاستهلاك بنفس الفترة، مقسّم
+    await page.getByRole("navigation", { name: "التقرير" }).getByRole("link", { name: "الاستهلاك" }).click();
+    await expect(page).toHaveURL(/\/admin\/raw\/report\?p=today/);
+    await page.getByRole("navigation", { name: "الفترة" }).getByRole("link", { name: "هالشهر" }).click();
+    await page.getByRole("navigation", { name: "قسّم" }).getByRole("link", { name: "كل أسبوع" }).click();
+    await expect(page).toHaveURL(/by=week/);
+    await page.getByRole("searchbox", { name: "دوّر على مادة" }).fill("طحين");
+    await page.getByRole("button", { name: "دوّر" }).click();
+    await expect(page).toHaveURL(/q=/);
+    await expect(page.locator("summary").filter({ hasText: "طحين" }).first()).toBeVisible();
+    const reportHref = await page.getByRole("link", { name: /Excel/ }).getAttribute("href");
+    expect((await page.request.get(reportHref!)).status()).toBe(200);
+  });
+
   test("the admin corrects a line of a confirmed raw count, with a reason", async ({ page }) => {
     await signInAndWait(page, ADMIN.phone, ADMIN.pin);
     await page.goto("/admin/raw");

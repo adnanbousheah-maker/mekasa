@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
 import { change } from "../period";
 
 /** رقم بمنزلة وحدة بالكثير. */
@@ -59,8 +60,9 @@ export function StatTile({
 }
 
 /**
- * أعمدة يومية صغيرة لكل فرع، بنفس المقياس لكل الفروع (مشان تنقارن).
- * لون واحد، والرقم بيبين بالمرور (title) وبالجدول تحت.
+ * الاستهلاك اليومي (10 ديسمبر، كان أعمدة بدون أرقام وتواريخ): جدول سطر لكل يوم (الأحدث فوق)
+ * وعمود لكل فرع، بكل خانة الرقم وشريط رفيع بنفس المقياس لكل الفروع. أعلى يوم لكل فرع بالخط العريض،
+ * والمجموع تحت. بينقرأ على الجوال بدون مرور.
  */
 export function DailyColumns({
   days,
@@ -72,41 +74,99 @@ export function DailyColumns({
   max: number;
 }) {
   const top = Math.max(max, 1);
+  const multi = rows.length > 1;
+  const peak = rows.map((r) => Math.max(0, ...r.values));
+  const order = days.map((_, i) => i).reverse();
+  const dayTotal = (i: number) => rows.reduce((s, r) => s + (r.values[i] ?? 0), 0);
+  const sum = (r: { values: number[] }) => r.values.reduce((s, v) => s + v, 0);
   return (
-    <div className="flex flex-col gap-4">
-      {rows.map((r) => (
-        <figure key={r.label} className="flex flex-col gap-1.5">
-          <figcaption className="flex items-baseline justify-between text-sm">
-            <span className="font-semibold">{r.label}</span>
-            <span className="text-xs text-muted tabular-nums">
-              المجموع {num(r.values.reduce((s, v) => s + v, 0))} كيكة
-            </span>
-          </figcaption>
-          <div
-            className="flex h-20 items-end gap-0.5 border-b border-line"
-            dir="ltr"
-            role="img"
-            aria-label={`الاستهلاك اليومي ${r.label}`}
-          >
-            {r.values.map((v, i) => (
-              <div
-                key={days[i]}
-                title={`${days[i]}: ${num(v)} كيكة`}
-                className="group flex h-full min-w-1 flex-1 items-end"
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">الاستهلاك اليومي بالكيكات</caption>
+        <thead>
+          <tr className="border-b border-line text-muted">
+            <th scope="col" className="py-2 pe-3 text-start font-medium whitespace-nowrap">
+              اليوم
+            </th>
+            {rows.map((r) => (
+              <th
+                key={r.label}
+                scope="col"
+                className="min-w-[76px] px-2 py-2 text-start font-semibold text-ink"
               >
-                <div
-                  className="w-full rounded-t-[4px] bg-ink group-hover:bg-brand"
-                  style={{ height: v > 0 ? `${Math.max(3, (v / top) * 100)}%` : "0%" }}
-                />
-              </div>
+                {r.label}
+              </th>
             ))}
-          </div>
-        </figure>
-      ))}
-      <div className="flex justify-between text-[11px] text-muted" dir="ltr">
-        <span>{days[0]?.slice(5)}</span>
-        <span>{days[days.length - 1]?.slice(5)}</span>
-      </div>
+            {multi && (
+              <th
+                scope="col"
+                className="hidden py-2 ps-2 text-end font-medium whitespace-nowrap sm:table-cell"
+              >
+                المجموع
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {order.map((i) => {
+            const total = dayTotal(i);
+            return (
+              <tr key={days[i]} className={`border-b border-line-soft ${total === 0 ? "text-muted" : ""}`}>
+                <th scope="row" className="py-2 pe-3 text-start align-top font-normal whitespace-nowrap">
+                  <span className="block font-semibold tabular-nums">{dayMonth(days[i])}</span>
+                  <span className="block text-xs text-muted">{DAY_NAMES[dayNumberOf(days[i])]}</span>
+                </th>
+                {rows.map((r, k) => {
+                  const v = r.values[i] ?? 0;
+                  return (
+                    <td key={r.label} className="px-2 py-2 align-top">
+                      <span className={`block tabular-nums ${v > 0 && v === peak[k] ? "font-bold" : ""}`}>
+                        {v > 0 ? num(v) : "—"}
+                      </span>
+                      <span className="mt-1 block h-1.5 rounded-full bg-quiet" aria-hidden="true">
+                        {v > 0 && (
+                          <span
+                            className="block h-full rounded-full bg-ink"
+                            style={{ width: `${Math.max(4, (v / top) * 100)}%` }}
+                          />
+                        )}
+                      </span>
+                    </td>
+                  );
+                })}
+                {multi && (
+                  <td className="hidden py-2 ps-2 text-end align-top font-semibold tabular-nums sm:table-cell">
+                    {total > 0 ? num(total) : "—"}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="border-t-2 border-line font-bold">
+            <th scope="row" className="py-2.5 pe-3 text-start">
+              المجموع
+            </th>
+            {rows.map((r) => (
+              <td key={r.label} className="px-2 py-2.5 tabular-nums">
+                <span className="block">{num(sum(r))}</span>
+                <span className="block text-xs font-normal text-muted">كيكة</span>
+              </td>
+            ))}
+            {multi && (
+              <td className="hidden py-2.5 ps-2 text-end tabular-nums sm:table-cell">
+                {num(rows.reduce((s, r) => s + sum(r), 0))}
+              </td>
+            )}
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
+}
+
+/** "9/12" */
+function dayMonth(iso: string): string {
+  return `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 }

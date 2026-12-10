@@ -5,7 +5,7 @@ import { DAY_NAMES, dayNumberOf, parseIsoDate } from "./day-number";
 export const BUSINESS_TIME_ZONE = "Asia/Amman";
 
 // أسماء الأشهر متل التصميم ("23 أكتوبر")، مش الأسماء الشامية اللي بيرجعها ar-JO.
-const MONTH_NAMES = [
+export const MONTH_NAMES = [
   "يناير",
   "فبراير",
   "مارس",
