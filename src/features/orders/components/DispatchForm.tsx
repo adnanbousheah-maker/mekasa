@@ -22,6 +22,7 @@ import {
 import type { Destination, FactoryBatchStock } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { ShortStockNotice } from "./ShortStockNotice";
+import { guardNetwork } from "@/lib/network";
 
 export interface DispatchProduct {
   id: string;
@@ -134,70 +135,74 @@ export function DispatchForm({
     setLines((ls) => ls.map((l) => (l.productId === productId ? { ...l, ...patch } : l)));
 
   const pickDestination = (id: string) =>
-    startTransition(async () => {
-      setDestination(id);
-      if (requestId) return;
-      // بدون طلب: الكميات المقترحة حسب استهلاك الفرع (أو الحد المطلوب)
-      const suggestions =
-        destinations.find((d) => d.id === id)?.kind === "branch" ? await branchSuggestionsAction(id) : [];
-      setLines(
-        suggestions
-          .map((s) => {
-            const p = byId.get(s.productId);
-            const q = suggestQuantity(
-              orderTarget(s.avgPieces, s.parPieces, s.minTomorrow, p?.piecesPerCake ?? null),
-              s.stockPieces,
-              p?.piecesPerCake ?? null,
-            );
-            return {
-              ...whole({
-                productId: s.productId,
-                requestLineId: null,
-                requestedPieces: null,
-                wholeCakes: q.wholeCakes,
-                loosePieces: q.loosePieces,
-              }),
-              manual: null,
-            };
-          })
-          .filter((l) => byId.has(l.productId) && l.wholeCakes + l.loosePieces > 0),
-      );
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setDestination(id);
+        if (requestId) return;
+        // بدون طلب: الكميات المقترحة حسب استهلاك الفرع (أو الحد المطلوب)
+        const suggestions =
+          destinations.find((d) => d.id === id)?.kind === "branch" ? await branchSuggestionsAction(id) : [];
+        setLines(
+          suggestions
+            .map((s) => {
+              const p = byId.get(s.productId);
+              const q = suggestQuantity(
+                orderTarget(s.avgPieces, s.parPieces, s.minTomorrow, p?.piecesPerCake ?? null),
+                s.stockPieces,
+                p?.piecesPerCake ?? null,
+              );
+              return {
+                ...whole({
+                  productId: s.productId,
+                  requestLineId: null,
+                  requestedPieces: null,
+                  wholeCakes: q.wholeCakes,
+                  loosePieces: q.loosePieces,
+                }),
+                manual: null,
+              };
+            })
+            .filter((l) => byId.has(l.productId) && l.wholeCakes + l.loosePieces > 0),
+        );
+      }, setError),
+    );
 
   const submit = (confirmOverride: boolean, useOldest = false) =>
-    startTransition(async () => {
-      setError(null);
-      const send = useOldest ? lines.map((l) => ({ ...l, manual: null })) : lines;
-      if (useOldest) setLines(send);
-      const result = await createDispatchAction({
-        toLocationId: destination ?? "",
-        requestId,
-        confirmFefoOverride: confirmOverride,
-        driverName,
-        closeRequest: !!requestId && sentLess && !keepOpen,
-        lines: send.map((l) => ({
-          productId: l.productId,
-          wholeCakes: byId.get(l.productId)?.piecesPerCake === null ? 0 : l.wholeCakes,
-          loosePieces: l.loosePieces,
-          requestLineId: l.requestLineId,
-          batches:
-            hasBatches(l) && l.manual
-              ? allocationOf(l).allocations.map((a) => ({
-                  productionDate: a.productionDate,
-                  frozen: a.frozen ?? false,
-                  qty: a.qty,
-                }))
-              : undefined,
-        })),
-      });
-      if (result.status === "error") {
-        if (result.fefoOverride) setFefoAlert(true);
-        else setError(result.message);
-        return;
-      }
-      setFefoAlert(false);
-      router.replace(doneHref);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setError(null);
+        const send = useOldest ? lines.map((l) => ({ ...l, manual: null })) : lines;
+        if (useOldest) setLines(send);
+        const result = await createDispatchAction({
+          toLocationId: destination ?? "",
+          requestId,
+          confirmFefoOverride: confirmOverride,
+          driverName,
+          closeRequest: !!requestId && sentLess && !keepOpen,
+          lines: send.map((l) => ({
+            productId: l.productId,
+            wholeCakes: byId.get(l.productId)?.piecesPerCake === null ? 0 : l.wholeCakes,
+            loosePieces: l.loosePieces,
+            requestLineId: l.requestLineId,
+            batches:
+              hasBatches(l) && l.manual
+                ? allocationOf(l).allocations.map((a) => ({
+                    productionDate: a.productionDate,
+                    frozen: a.frozen ?? false,
+                    qty: a.qty,
+                  }))
+                : undefined,
+          })),
+        });
+        if (result.status === "error") {
+          if (result.fefoOverride) setFefoAlert(true);
+          else setError(result.message);
+          return;
+        }
+        setFefoAlert(false);
+        router.replace(doneHref);
+      }, setError),
+    );
 
   const confirm = () => {
     if (lines.some((l) => hasBatches(l) && pieces(l) > 0 && allocationOf(l).override)) setFefoAlert(true);

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { addCountLineAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 type Product = { id: string; name: string; piecesPerCake: number | null };
 
@@ -34,31 +35,33 @@ export function AddCountLine({
   const piecesOnly = product ? product.piecesPerCake === null : false;
 
   const save = () =>
-    startTransition(async () => {
-      if (!product) {
-        setError("اختار الصنف");
-        return;
-      }
-      const result = await addCountLineAction({
-        countId,
-        productId,
-        productionDate: isFactory ? date : null,
-        frozen: isFactory && frozen,
-        wholeCakes: piecesOnly ? 0 : toInt(cakes),
-        loosePieces: toInt(pieces),
-        reason,
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        setOpen(false);
-        setProductId("");
-        setCakes("");
-        setPieces("");
-        setReason("");
-        setFrozen(false);
-        setError(null);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        if (!product) {
+          setError("اختار الصنف");
+          return;
+        }
+        const result = await addCountLineAction({
+          countId,
+          productId,
+          productionDate: isFactory ? date : null,
+          frozen: isFactory && frozen,
+          wholeCakes: piecesOnly ? 0 : toInt(cakes),
+          loosePieces: toInt(pieces),
+          reason,
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          setOpen(false);
+          setProductId("");
+          setCakes("");
+          setPieces("");
+          setReason("");
+          setFrozen(false);
+          setError(null);
+        }
+      }, setError),
+    );
 
   return (
     <>

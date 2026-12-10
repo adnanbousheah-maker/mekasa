@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { updateProductSellModeAction } from "../actions";
 import { SELL_MODE_LABELS, SELL_MODES, type SellMode } from "../schemas";
+import { guardNetwork } from "@/lib/network";
 
 /** نوع الصنف (كيكة وقطع، أو قطعة بس). بينحفظ فوراً، وبيرجع للقديم إذا فشل. */
 export function SellModeSelect({
@@ -27,13 +28,15 @@ export function SellModeSelect({
           const before = current;
           const next = e.target.value as SellMode;
           setCurrent(next);
-          startTransition(async () => {
-            const r = await updateProductSellModeAction(productId, next);
-            if (r.status === "error") {
-              setCurrent(before);
-              setError(r.message);
-            } else setError(null);
-          });
+          startTransition(() =>
+            guardNetwork(async () => {
+              const r = await updateProductSellModeAction(productId, next);
+              if (r.status === "error") {
+                setCurrent(before);
+                setError(r.message);
+              } else setError(null);
+            }, setError),
+          );
         }}
         className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm"
       >

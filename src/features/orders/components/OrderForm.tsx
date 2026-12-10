@@ -12,6 +12,7 @@ import { LETTERS, MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
 import type { OrderProduct } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 type Row = { wholeCakes: number; loosePieces: number; suggestedPieces: number };
 
@@ -94,19 +95,23 @@ export function OrderForm({
     setRows((r) => ({ ...r, [id]: { ...r[id], [key]: value } }));
 
   const send = () =>
-    startTransition(async () => {
-      const input = {
-        lines: picked.map((p) => ({ productId: p.id, ...rows[p.id] })),
-        missing: forgotten.map((p) => ({ productId: p.id, suggestedPieces: rows[p.id].suggestedPieces })),
-        letters: packaging ? "" : letters.join(""),
-      };
-      const result = edit ? await editRequestAction(edit.requestId, input) : await createRequestAction(input);
-      if (result.status === "error") {
-        setError(result.message);
-        setReview(false);
-      } else
-        router.replace(edit ? "/orders?edited=1" : packaging ? "/orders?sent=packaging" : "/orders?sent=1");
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const input = {
+          lines: picked.map((p) => ({ productId: p.id, ...rows[p.id] })),
+          missing: forgotten.map((p) => ({ productId: p.id, suggestedPieces: rows[p.id].suggestedPieces })),
+          letters: packaging ? "" : letters.join(""),
+        };
+        const result = edit
+          ? await editRequestAction(edit.requestId, input)
+          : await createRequestAction(input);
+        if (result.status === "error") {
+          setError(result.message);
+          setReview(false);
+        } else
+          router.replace(edit ? "/orders?edited=1" : packaging ? "/orders?sent=packaging" : "/orders?sent=1");
+      }, setError),
+    );
 
   return (
     <>

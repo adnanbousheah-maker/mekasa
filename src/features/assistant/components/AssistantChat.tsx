@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { askAssistantAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 type Message = { role: "user" | "assistant"; text: string; voice?: boolean };
 
@@ -74,15 +75,17 @@ export function AssistantChat() {
     setMessages((m) => [...m, { role: "user", text: q, voice }]);
     setText("");
     setError(null);
-    startTransition(async () => {
-      const result = await askAssistantAction({ conversationId, question: q, voice });
-      if (result.status === "error") {
-        setError(result.message);
-        return;
-      }
-      setConversationId(result.conversationId);
-      setMessages((m) => [...m, { role: "assistant", text: result.answer }]);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await askAssistantAction({ conversationId, question: q, voice });
+        if (result.status === "error") {
+          setError(result.message);
+          return;
+        }
+        setConversationId(result.conversationId);
+        setMessages((m) => [...m, { role: "assistant", text: result.answer }]);
+      }, setError),
+    );
   };
 
   // آخر نسخة من ask، مشان أحداث التسجيل ما تشتغل على حالة قديمة

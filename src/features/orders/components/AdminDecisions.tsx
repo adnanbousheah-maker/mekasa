@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { cancelRequestAction, decideRequestAction, resolveReceiptLineAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 const small = "h-10 rounded-[10px] px-3.5 text-sm font-semibold disabled:opacity-40";
 
@@ -11,10 +12,12 @@ export function ApproveRequest({ requestId }: { requestId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
   const decide = (approve: boolean) =>
-    startTransition(async () => {
-      const result = await decideRequestAction(requestId, approve);
-      setError(result.status === "error" ? result.message : null);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await decideRequestAction(requestId, approve);
+        setError(result.status === "error" ? result.message : null);
+      }, setError),
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
@@ -47,13 +50,15 @@ export function ResolveDifference({ lineIds }: { lineIds: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
   const resolve = (resolution: "waste" | "review" | "resolved") =>
-    startTransition(async () => {
-      for (const lineId of lineIds) {
-        const result = await resolveReceiptLineAction({ lineId, resolution });
-        if (result.status === "error") return setError(result.message);
-      }
-      setError(null);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        for (const lineId of lineIds) {
+          const result = await resolveReceiptLineAction({ lineId, resolution });
+          if (result.status === "error") return setError(result.message);
+        }
+        setError(null);
+      }, setError),
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
@@ -95,14 +100,16 @@ export function CancelRequest({ requestId, branchName }: { requestId: string; br
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
   const cancel = () =>
-    startTransition(async () => {
-      const result = await cancelRequestAction(requestId);
-      if (result.status === "error") setError(result.message);
-      else {
-        setError(null);
-        setOpen(false);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await cancelRequestAction(requestId);
+        if (result.status === "error") setError(result.message);
+        else {
+          setError(null);
+          setOpen(false);
+        }
+      }, setError),
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button

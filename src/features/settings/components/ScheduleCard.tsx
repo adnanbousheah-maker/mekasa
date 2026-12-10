@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { addScheduleTimeAction, removeScheduleTimeAction } from "../actions";
 import { formatScheduleTime } from "../schemas";
+import { guardNetwork } from "@/lib/network";
 
 type Props = {
   locationId: string;
@@ -18,15 +19,17 @@ export function ScheduleCard({ locationId, name, note, times }: Props) {
   const [isSaving, startTransition] = useTransition();
 
   const run = (work: () => Promise<{ status: string; message?: string }>, after?: () => void) =>
-    startTransition(async () => {
-      const result = await work();
-      if (result.status === "error") {
-        setError(result.message ?? null);
-      } else {
-        setError(null);
-        after?.();
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await work();
+        if (result.status === "error") {
+          setError(result.message ?? null);
+        } else {
+          setError(null);
+          after?.();
+        }
+      }, setError),
+    );
 
   const add = () =>
     run(

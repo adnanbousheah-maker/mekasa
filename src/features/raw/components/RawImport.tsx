@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { baseQuantity, type ImportError, type ImportRow } from "../import";
 import { confirmRawImportAction, previewRawImportAction } from "../import-actions";
+import { guardNetwork } from "@/lib/network";
 
 /** جرد المواد الأولية من ملف Excel: قالب، رفع، مراجعة، تأكيد. */
 export function RawImportButton() {
@@ -27,30 +28,34 @@ export function RawImportButton() {
     if (!file) return;
     const form = new FormData();
     form.set("file", file);
-    startTransition(async () => {
-      const result = await previewRawImportAction(form);
-      if (result.status === "error") {
-        setRows(null);
-        setErrors([]);
-        setMessage(result.message);
-      } else {
-        setRows(result.rows);
-        setErrors(result.errors);
-        setMessage(null);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await previewRawImportAction(form);
+        if (result.status === "error") {
+          setRows(null);
+          setErrors([]);
+          setMessage(result.message);
+        } else {
+          setRows(result.rows);
+          setErrors(result.errors);
+          setMessage(null);
+        }
+      }, setMessage),
+    );
   };
 
   const confirm = () =>
-    startTransition(async () => {
-      if (!rows) return;
-      const result = await confirmRawImportAction(rows);
-      if (result.status === "error") setMessage(result.message);
-      else {
-        setDone(result.count);
-        setRows(null);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        if (!rows) return;
+        const result = await confirmRawImportAction(rows);
+        if (result.status === "error") setMessage(result.message);
+        else {
+          setDone(result.count);
+          setRows(null);
+        }
+      }, setMessage),
+    );
 
   const newMaterials = rows?.filter((r) => !r.existing).length ?? 0;
 

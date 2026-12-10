@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ROLE_LABELS, ROLES, type Role } from "@/features/staff/roles";
 import { createOptionAction, deleteOptionAction, moveOptionAction, updateOptionAction } from "../actions";
 import { COLOR_LABELS, OPTION_COLORS, type OptionColor } from "../types";
+import { guardNetwork } from "@/lib/network";
 
 const control = "h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm";
 
@@ -12,11 +13,13 @@ function useSave() {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
   const run = (fn: () => Promise<{ status: string; message?: string }>) =>
-    startTransition(async () => {
-      setError(null);
-      const r = await fn();
-      if (r.status === "error") setError(r.message ?? "ما انحفظ");
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setError(null);
+        const r = await fn();
+        if (r.status === "error") setError(r.message ?? "ما انحفظ");
+      }, setError),
+    );
   return { error, isSaving, run };
 }
 
@@ -37,14 +40,19 @@ export function NewOption({ listKey, label }: { listKey: string; label: string }
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        startTransition(async () => {
-          const r = await createOptionAction(listKey, name);
-          if (r.status === "error") setMessage({ ok: false, text: r.message });
-          else {
-            setMessage({ ok: true, text: `انضاف: ${name.trim()}` });
-            setName("");
-          }
-        });
+        startTransition(() =>
+          guardNetwork(
+            async () => {
+              const r = await createOptionAction(listKey, name);
+              if (r.status === "error") setMessage({ ok: false, text: r.message });
+              else {
+                setMessage({ ok: true, text: `انضاف: ${name.trim()}` });
+                setName("");
+              }
+            },
+            (text) => setMessage({ ok: false, text }),
+          ),
+        );
       }}
     >
       <input

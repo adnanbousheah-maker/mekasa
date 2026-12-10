@@ -5,6 +5,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { correctRawCountLineAction } from "../actions";
 import { amount } from "../logic";
 import type { RawCountLineRow } from "../queries";
+import { guardNetwork } from "@/lib/network";
 
 const field = "h-12 rounded-xl border border-line-strong bg-surface px-3 outline-none focus:border-ink";
 const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
@@ -21,24 +22,26 @@ export function CorrectRawLine({ line }: { line: RawCountLineRow }) {
   const n = toNumber(qty);
 
   const save = () =>
-    startTransition(async () => {
-      if (!Number.isFinite(n)) {
-        setError("اكتب رقم");
-        return;
-      }
-      const result = await correctRawCountLineAction({
-        lineId: line.id,
-        unitId: unitId || null,
-        qty: n,
-        reason,
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        setOpen(false);
-        setReason("");
-        setError(null);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        if (!Number.isFinite(n)) {
+          setError("اكتب رقم");
+          return;
+        }
+        const result = await correctRawCountLineAction({
+          lineId: line.id,
+          unitId: unitId || null,
+          qty: n,
+          reason,
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          setOpen(false);
+          setReason("");
+          setError(null);
+        }
+      }, setError),
+    );
 
   return (
     <>

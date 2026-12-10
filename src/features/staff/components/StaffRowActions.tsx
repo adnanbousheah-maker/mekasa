@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { resetPinAction, setStaffActiveAction } from "../actions";
 import { PinNotice } from "./PinNotice";
+import { guardNetwork } from "@/lib/network";
 
 type Props = {
   staffId: string;
@@ -29,23 +30,27 @@ export function StaffRowActions({ staffId, fullName, isActive, isSelf }: Props) 
   };
 
   const resetPin = () =>
-    startTransition(async () => {
-      const result = await resetPinAction(staffId);
-      if (result.status === "error") {
-        setError(result.message);
-        setDialog(null);
-      } else {
-        setError(null);
-        setDialog({ kind: "pin", pin: result.pin });
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await resetPinAction(staffId);
+        if (result.status === "error") {
+          setError(result.message);
+          setDialog(null);
+        } else {
+          setError(null);
+          setDialog({ kind: "pin", pin: result.pin });
+        }
+      }, setError),
+    );
 
   const toggleActive = () =>
-    startTransition(async () => {
-      const result = await setStaffActiveAction(staffId, !isActive);
-      setError(result.status === "error" ? result.message : null);
-      setDialog(null);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await setStaffActiveAction(staffId, !isActive);
+        setError(result.status === "error" ? result.message : null);
+        setDialog(null);
+      }, setError),
+    );
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">

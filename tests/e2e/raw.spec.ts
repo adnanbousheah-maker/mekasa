@@ -323,3 +323,21 @@ test("a material ordered by the pack: the branch and the factory both count pack
       .eq("id", flour!.id);
   }
 });
+
+test("when the internet drops while saving, the screen stays with its numbers and says so", async ({
+  page,
+  context,
+}) => {
+  await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+  await page.goto("/factory/raw/move");
+  await page.getByRole("button", { name: "+ اختار المادة" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^طحين/ }).click();
+  await page.getByRole("listitem", { name: "طحين" }).getByLabel("كمية طحين").fill("3");
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "سجّل الاستلام" }).click();
+  await expect(page.getByText(/النت فصل وما وصلنا رد/)).toBeVisible();
+  await expect(page.getByText("صار خطأ بهالشاشة")).toHaveCount(0);
+  await expect(page.getByRole("listitem", { name: "طحين" }).getByLabel("كمية طحين")).toHaveValue("3");
+  await context.setOffline(false);
+});

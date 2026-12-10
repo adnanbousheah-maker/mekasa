@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setCategoryAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 export type CategoryChoice = { id: string; name: string; depth: 0 | 1 };
 
@@ -32,13 +33,15 @@ export function CategorySelect({
           const before = current;
           const next = e.target.value;
           setCurrent(next);
-          startTransition(async () => {
-            const r = await setCategoryAction(target, itemId, next || null);
-            if (r.status === "error") {
-              setCurrent(before);
-              setError(r.message);
-            } else setError(null);
-          });
+          startTransition(() =>
+            guardNetwork(async () => {
+              const r = await setCategoryAction(target, itemId, next || null);
+              if (r.status === "error") {
+                setCurrent(before);
+                setError(r.message);
+              } else setError(null);
+            }, setError),
+          );
         }}
         className="h-9 max-w-40 rounded-lg border border-line-strong bg-surface px-2 text-sm"
       >

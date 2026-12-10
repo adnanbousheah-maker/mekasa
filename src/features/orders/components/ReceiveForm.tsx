@@ -8,6 +8,7 @@ import { formatQuantity } from "@/lib/units";
 import { receiveDispatchAction } from "../actions";
 import { receiptDifference } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 export interface ReceiveLine {
   lineId: string;
@@ -82,22 +83,24 @@ export function ReceiveForm({
   const tooMuchDamage = lines.some((l) => damagedOf(l, rows[l.lineId]) > piecesOf(l, rows[l.lineId]));
 
   const confirm = () =>
-    startTransition(async () => {
-      const result = await receiveDispatchAction({
-        dispatchId,
-        lines: lines.map((l) => ({
-          dispatchLineId: l.lineId,
-          wholeCakes: rows[l.lineId].wholeCakes,
-          loosePieces: rows[l.lineId].loosePieces,
-          note: rows[l.lineId].note,
-          damagedWhole: rows[l.lineId].damaged ? rows[l.lineId].damagedWhole : 0,
-          damagedLoose: rows[l.lineId].damaged ? rows[l.lineId].damagedLoose : 0,
-        })),
-        checked: true,
-      });
-      if (result.status === "error") setError(result.message);
-      else router.replace(doneHref);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await receiveDispatchAction({
+          dispatchId,
+          lines: lines.map((l) => ({
+            dispatchLineId: l.lineId,
+            wholeCakes: rows[l.lineId].wholeCakes,
+            loosePieces: rows[l.lineId].loosePieces,
+            note: rows[l.lineId].note,
+            damagedWhole: rows[l.lineId].damaged ? rows[l.lineId].damagedWhole : 0,
+            damagedLoose: rows[l.lineId].damaged ? rows[l.lineId].damagedLoose : 0,
+          })),
+          checked: true,
+        });
+        if (result.status === "error") setError(result.message);
+        else router.replace(doneHref);
+      }, setError),
+    );
 
   // كل تصنيف لحاله (الكيك، الكبّات، الصوصات…)، والعناوين بس إذا في أكثر من مجموعة
   const grouped = new Set(lines.map((l) => l.group ?? null)).size > 1;

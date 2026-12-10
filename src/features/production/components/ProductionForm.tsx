@@ -8,6 +8,7 @@ import { countPhrase } from "@/lib/units";
 import { recordProductionAction } from "../actions";
 import { splitFrozen } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 type Product = { id: string; nameEn: string; piecesPerCake: number | null };
 
@@ -30,23 +31,25 @@ export function ProductionForm({ products, dayNumber }: { products: Product[]; d
   const pieces = used.filter((p) => p.piecesPerCake === null).reduce((s, p) => s + qty[p.id], 0);
 
   const save = () =>
-    startTransition(async () => {
-      const result = await recordProductionAction({
-        lines: used.flatMap((p) => {
-          const parts = splitFrozen(qty[p.id], frozen[p.id] ?? 0);
-          const line = (n: number, isFrozen: boolean) =>
-            p.piecesPerCake === null
-              ? { productId: p.id, wholeCakes: 0, loosePieces: n, frozen: isFrozen }
-              : { productId: p.id, wholeCakes: n, loosePieces: 0, frozen: isFrozen };
-          return [
-            ...(parts.fresh > 0 ? [line(parts.fresh, false)] : []),
-            ...(parts.frozen > 0 ? [line(parts.frozen, true)] : []),
-          ];
-        }),
-      });
-      if (result.status === "error") setError(result.message);
-      else router.replace("/factory/production?saved=1");
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await recordProductionAction({
+          lines: used.flatMap((p) => {
+            const parts = splitFrozen(qty[p.id], frozen[p.id] ?? 0);
+            const line = (n: number, isFrozen: boolean) =>
+              p.piecesPerCake === null
+                ? { productId: p.id, wholeCakes: 0, loosePieces: n, frozen: isFrozen }
+                : { productId: p.id, wholeCakes: n, loosePieces: 0, frozen: isFrozen };
+            return [
+              ...(parts.fresh > 0 ? [line(parts.fresh, false)] : []),
+              ...(parts.frozen > 0 ? [line(parts.frozen, true)] : []),
+            ];
+          }),
+        });
+        if (result.status === "error") setError(result.message);
+        else router.replace("/factory/production?saved=1");
+      }, setError),
+    );
 
   return (
     <>

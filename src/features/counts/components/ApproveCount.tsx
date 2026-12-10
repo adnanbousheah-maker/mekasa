@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { approveCountAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 /** "اعتمد الفرق": الأدمن اتأكد إنه الفرق حقيقي، فالتنبيه بينشال (الستوك ما بيتغير). */
 export function ApproveCount({ countId }: { countId: string }) {
@@ -12,11 +13,13 @@ export function ApproveCount({ countId }: { countId: string }) {
   const [isSaving, startTransition] = useTransition();
 
   const save = () =>
-    startTransition(async () => {
-      const result = await approveCountAction(countId, note);
-      if (result.status === "error") setError(result.message);
-      else setOpen(false);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await approveCountAction(countId, note);
+        if (result.status === "error") setError(result.message);
+        else setOpen(false);
+      }, setError),
+    );
 
   return (
     <>

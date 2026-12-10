@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { receiveRemainderAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 const field =
   "h-12 rounded-xl border border-line-strong bg-surface px-3 text-center text-lg font-bold outline-none focus:border-ink";
@@ -42,18 +43,20 @@ export function ReceiveRemainder({
   const [isSaving, startTransition] = useTransition();
 
   const save = () =>
-    startTransition(async () => {
-      const result = await receiveRemainderAction({
-        lineId,
-        wholeCakes: piecesOnly ? 0 : toInt(value.cakes),
-        loosePieces: toInt(value.pieces),
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        setError(null);
-        setOpen(false);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await receiveRemainderAction({
+          lineId,
+          wholeCakes: piecesOnly ? 0 : toInt(value.cakes),
+          loosePieces: toInt(value.pieces),
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          setError(null);
+          setOpen(false);
+        }
+      }, setError),
+    );
 
   return (
     <>

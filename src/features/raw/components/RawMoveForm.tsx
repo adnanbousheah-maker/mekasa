@@ -7,6 +7,7 @@ import { PhotoPicker } from "@/features/photos/components/PhotoPicker";
 import { recordRawReceiptAction } from "../actions";
 import { amount } from "../logic";
 import type { RawMaterialRow } from "../queries";
+import { guardNetwork } from "@/lib/network";
 
 const chip = (on: boolean) =>
   `h-11 rounded-full px-4 text-sm ${on ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`;
@@ -48,15 +49,17 @@ export function RawMoveForm({
   const valid = lines.length > 0 && lines.every((l) => toNumber(l.qty) > 0);
 
   const submit = () =>
-    startTransition(async () => {
-      const result = await recordRawReceiptAction({
-        lines: lines.map((l) => ({ materialId: l.materialId, unitId: l.unitId, qty: toNumber(l.qty) })),
-        supplierName: supplier,
-        invoicePhotoPath: invoice,
-      });
-      if (result.status === "error") setError(result.message);
-      else router.replace("/factory/raw?saved=1");
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await recordRawReceiptAction({
+          lines: lines.map((l) => ({ materialId: l.materialId, unitId: l.unitId, qty: toNumber(l.qty) })),
+          supplierName: supplier,
+          invoicePhotoPath: invoice,
+        });
+        if (result.status === "error") setError(result.message);
+        else router.replace("/factory/raw?saved=1");
+      }, setError),
+    );
 
   return (
     <div className="flex grow flex-col gap-5">

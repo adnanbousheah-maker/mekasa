@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { formatQuantity } from "@/lib/units";
 import { correctReceiptLineAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 const field = "h-11 rounded-xl border border-line-strong bg-surface px-3 outline-none focus:border-ink";
 const toInt = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))) || 0;
@@ -31,20 +32,22 @@ export function CorrectReceiptLine({
   const [isSaving, startTransition] = useTransition();
 
   const save = () =>
-    startTransition(async () => {
-      const result = await correctReceiptLineAction({
-        lineId,
-        wholeCakes: piecesOnly ? 0 : toInt(cakes),
-        loosePieces: toInt(pieces),
-        reason,
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        setError(null);
-        setReason("");
-        setOpen(false);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await correctReceiptLineAction({
+          lineId,
+          wholeCakes: piecesOnly ? 0 : toInt(cakes),
+          loosePieces: toInt(pieces),
+          reason,
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          setError(null);
+          setReason("");
+          setOpen(false);
+        }
+      }, setError),
+    );
 
   return (
     <>

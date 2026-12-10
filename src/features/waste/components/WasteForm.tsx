@@ -13,6 +13,7 @@ import { shortDate } from "@/lib/batch-label";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
 import { recordWasteAction } from "../actions";
 import { WASTE_PHOTO_LABEL, WASTE_PHOTO_REQUIRED, wasteSubmitLabel } from "../schemas";
+import { guardNetwork } from "@/lib/network";
 
 export type WasteReasonOption = { id: string; name: string; icon: string | null; requiresNote: boolean };
 
@@ -77,21 +78,23 @@ export function WasteForm({ products, reasons, factory }: Props) {
     if (reason.requiresNote && !note.trim()) return setError("اكتب شو صار");
     if (!photoPath) return setError(WASTE_PHOTO_REQUIRED);
     setError(null);
-    startTransition(async () => {
-      const result = await recordWasteAction({
-        productId: product.id,
-        unit: effectiveUnit,
-        qty,
-        reasonId: reason.id,
-        requiresNote: reason.requiresNote,
-        note,
-        productionDate,
-        frozen,
-        photoPath,
-      });
-      if (result.status === "error") setError(result.message);
-      else setDone(`${wasteSubmitLabel(qty, effectiveUnit).replace("سجّل ", "")} ${product.nameEn}`);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await recordWasteAction({
+          productId: product.id,
+          unit: effectiveUnit,
+          qty,
+          reasonId: reason.id,
+          requiresNote: reason.requiresNote,
+          note,
+          productionDate,
+          frozen,
+          photoPath,
+        });
+        if (result.status === "error") setError(result.message);
+        else setDone(`${wasteSubmitLabel(qty, effectiveUnit).replace("سجّل ", "")} ${product.nameEn}`);
+      }, setError),
+    );
   };
 
   if (done) {

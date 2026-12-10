@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Switch } from "@/components/ui/Switch";
 import type { SaveResult } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 type Props = {
   label: string;
@@ -22,13 +23,15 @@ export function SavedSwitch({ label, initial, onSave, size, states }: Props) {
   const change = (next: boolean) => {
     setChecked(next);
     setError(null);
-    startTransition(async () => {
-      const result = await onSave(next);
-      if (result.status === "error") {
-        setChecked(!next);
-        setError(result.message);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await onSave(next);
+        if (result.status === "error") {
+          setChecked(!next);
+          setError(result.message);
+        }
+      }, setError),
+    );
   };
 
   return (

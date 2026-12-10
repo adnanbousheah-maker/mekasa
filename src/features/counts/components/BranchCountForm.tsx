@@ -12,6 +12,7 @@ import { DraftNotice } from "./DraftNotice";
 import type { CountProduct } from "../queries";
 import { countTotals, MAX_COUNT_PIECES, MAX_COUNT_VALUE, type CountLine } from "../schemas";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 export type PrefilledLine = {
   wholeCakes: number;
@@ -98,28 +99,30 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
   };
 
   const save = () =>
-    startTransition(async () => {
-      setAskMissing(false);
-      const result = await submitCountAction({
-        scheduleId,
-        startedAt: draft.startedAt,
-        method: photo ? "photo" : "manual",
-        photoPath: photo?.path ?? null,
-        formVersionId: photo?.formVersionId ?? null,
-        lines: products.map((p) => ({
-          productId: p.id,
-          wholeCakes: p.piecesPerCake === null ? 0 : rows[p.id].wholeCakes,
-          loosePieces: rows[p.id].loosePieces,
-          ocr: initial[p.id]?.ocr,
-        })),
-      });
-      if (result.status === "error") {
-        setError(result.message);
-      } else {
-        draft.clear();
-        router.replace(`/count/done?id=${result.countId}`);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setAskMissing(false);
+        const result = await submitCountAction({
+          scheduleId,
+          startedAt: draft.startedAt,
+          method: photo ? "photo" : "manual",
+          photoPath: photo?.path ?? null,
+          formVersionId: photo?.formVersionId ?? null,
+          lines: products.map((p) => ({
+            productId: p.id,
+            wholeCakes: p.piecesPerCake === null ? 0 : rows[p.id].wholeCakes,
+            loosePieces: rows[p.id].loosePieces,
+            ocr: initial[p.id]?.ocr,
+          })),
+        });
+        if (result.status === "error") {
+          setError(result.message);
+        } else {
+          draft.clear();
+          router.replace(`/count/done?id=${result.countId}`);
+        }
+      }, setError),
+    );
 
   return (
     <>

@@ -10,6 +10,7 @@ import { receiptsDuringCountAction, submitRawCountAction, type ReceiptDuringCoun
 import { amount, groupMaterials, shortName } from "../logic";
 import type { RawMaterialRow } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 // المكتوب لكل مادة: خانة لكل وحدة (BASE = الوحدة الأساسية، وإلا رقم التعبئة)
 const BASE = "base";
@@ -84,18 +85,24 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
 
   // قبل التأكيد: إذا انستلمت مواد بعد ما بلّش الجرد، منسأل إذا انعدّت (وإلا بتنحسب مرتين)
   const confirm = () =>
-    startTransition(async () => {
-      setMissingOpen(false);
-      const during = (await receiptsDuringCountAction(draft.startedAt)).filter((r) => byId.has(r.materialId));
-      if (during.length > 0) setReceived(during);
-      else await send(false);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setMissingOpen(false);
+        const during = (await receiptsDuringCountAction(draft.startedAt)).filter((r) =>
+          byId.has(r.materialId),
+        );
+        if (during.length > 0) setReceived(during);
+        else await send(false);
+      }, setError),
+    );
 
   const submit = (countAtSubmit: boolean) =>
-    startTransition(async () => {
-      setReceived([]);
-      await send(countAtSubmit);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setReceived([]);
+        await send(countAtSubmit);
+      }, setError),
+    );
 
   const send = async (countAtSubmit: boolean) => {
     const result = await submitRawCountAction({

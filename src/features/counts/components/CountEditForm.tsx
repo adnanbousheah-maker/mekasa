@@ -9,6 +9,7 @@ import { editCountAction } from "../actions";
 import type { EditableCount } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 type Row = { wholeCakes: number; loosePieces: number };
 
@@ -29,14 +30,16 @@ export function CountEditForm({ count }: { count: EditableCount }) {
     setRows((r) => ({ ...r, [id]: { ...r[id], [key]: value } }));
 
   const save = () =>
-    startTransition(async () => {
-      const result = await editCountAction({
-        countId: count.id,
-        lines: changed.map((l) => ({ lineId: l.lineId, ...rows[l.lineId] })),
-      });
-      if (result.status === "error") setError(result.message);
-      else router.replace(`/count/done?id=${count.id}&edited=1`);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await editCountAction({
+          countId: count.id,
+          lines: changed.map((l) => ({ lineId: l.lineId, ...rows[l.lineId] })),
+        });
+        if (result.status === "error") setError(result.message);
+        else router.replace(`/count/done?id=${count.id}&edited=1`);
+      }, setError),
+    );
 
   return (
     <>

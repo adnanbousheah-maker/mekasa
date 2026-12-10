@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { setMonthlyCountActiveAction, setMonthlyCountTimeAction } from "../actions";
 import type { MonthlyCountRow } from "../queries";
 import { SavedSwitch } from "./SavedSwitch";
+import { guardNetwork } from "@/lib/network";
 
 function whatOf(row: MonthlyCountRow): string {
   // جرد المواد الأولية بالمصنع صار كل يوم (اجتماع 20 نوفمبر)
@@ -24,16 +25,18 @@ function TimeField({ row }: { row: MonthlyCountRow }) {
     // Enter وبعدها الخروج من الخانة كانوا يحفظوا مرتين مع بعض: مرة وحدة لكل قيمة
     if (!value || value === saved || pending.current === value) return;
     pending.current = value;
-    startTransition(async () => {
-      const result = await setMonthlyCountTimeAction(row.locationId, row.scope, value);
-      pending.current = null;
-      if (result.status === "error") setError(result.message);
-      else {
-        setError(null);
-        setSaved(value);
-        setJustSaved(true);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await setMonthlyCountTimeAction(row.locationId, row.scope, value);
+        pending.current = null;
+        if (result.status === "error") setError(result.message);
+        else {
+          setError(null);
+          setSaved(value);
+          setJustSaved(true);
+        }
+      }, setError),
+    );
   };
 
   return (

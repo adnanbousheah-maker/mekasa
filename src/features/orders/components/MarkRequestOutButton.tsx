@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { markRequestOutAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 /**
  * مسؤول المصنع بيطلّع الطلبية كلها (أو الباقي منها) بكبسة: إخراج حقيقي من الأقدم، والفرع بيستلم فوراً.
@@ -14,11 +15,13 @@ export function MarkRequestOutButton({ requestId, branchName }: { requestId: str
   const [isSaving, startTransition] = useTransition();
 
   const mark = () =>
-    startTransition(async () => {
-      const result = await markRequestOutAction(requestId);
-      if (result.status === "error") setError(result.message);
-      else setOpen(false);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await markRequestOutAction(requestId);
+        if (result.status === "error") setError(result.message);
+        else setOpen(false);
+      }, setError),
+    );
 
   return (
     <>

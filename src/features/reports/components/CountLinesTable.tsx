@@ -8,6 +8,7 @@ import { correctCountLineAction } from "@/features/counts/actions";
 import type { DayNumber } from "@/lib/day-number";
 import { formatQuantityCompact } from "@/lib/units";
 import type { BreakdownLine } from "../queries";
+import { guardNetwork } from "@/lib/network";
 
 type Props = {
   lines: BreakdownLine[];
@@ -46,36 +47,38 @@ export function CountLinesTable({ lines, isOpening, isFactory, canEdit = true }:
   });
 
   const save = () =>
-    startTransition(async () => {
-      setError(null);
-      if (changed.length === 0) {
+    startTransition(() =>
+      guardNetwork(async () => {
+        setError(null);
+        if (changed.length === 0) {
+          setEditing(false);
+          return;
+        }
+        for (const line of changed) {
+          const e = edits[line.lineId];
+          const whole = Number(e.wholeCakes);
+          const pieces = Number(e.loosePieces);
+          if (!Number.isInteger(whole) || !Number.isInteger(pieces) || whole < 0 || pieces < 0) {
+            setError(`الرقم مش صحيح لـ ${line.productName}`);
+            return;
+          }
+          const result = await correctCountLineAction({
+            lineId: line.lineId,
+            wholeCakes: whole,
+            loosePieces: pieces,
+            reason,
+          });
+          if (result.status === "error") {
+            setError(`${line.productName}: ${result.message}`);
+            return;
+          }
+        }
         setEditing(false);
-        return;
-      }
-      for (const line of changed) {
-        const e = edits[line.lineId];
-        const whole = Number(e.wholeCakes);
-        const pieces = Number(e.loosePieces);
-        if (!Number.isInteger(whole) || !Number.isInteger(pieces) || whole < 0 || pieces < 0) {
-          setError(`الرقم مش صحيح لـ ${line.productName}`);
-          return;
-        }
-        const result = await correctCountLineAction({
-          lineId: line.lineId,
-          wholeCakes: whole,
-          loosePieces: pieces,
-          reason,
-        });
-        if (result.status === "error") {
-          setError(`${line.productName}: ${result.message}`);
-          return;
-        }
-      }
-      setEditing(false);
-      setEdits({});
-      setReason("");
-      router.refresh();
-    });
+        setEdits({});
+        setReason("");
+        router.refresh();
+      }, setError),
+    );
 
   return (
     <section aria-label="الأرقام" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { cancelRawRequestAction, createRawRequestAction, dispatchRawRequestAction } from "../actions";
 import { amount, packAmount } from "../logic";
 import type { OrderableMaterial, RawRequestDoc } from "../queries";
+import { guardNetwork } from "@/lib/network";
 
 const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) || 0);
 const field =
@@ -23,19 +24,27 @@ export function BranchRawOrderForm({ materials }: { materials: OrderableMaterial
   const notWhole = materials.filter((m) => m.orderUnit && !Number.isInteger(toNumber(qty[m.id] ?? "")));
 
   const send = () =>
-    startTransition(async () => {
-      if (notWhole.length > 0) {
-        setMessage({ ok: false, text: `اكتب عدد ${notWhole[0].orderUnit!.name} كامل لـ${notWhole[0].name}` });
-        return;
-      }
-      const result = await createRawRequestAction({ lines, note });
-      if (result.status === "error") setMessage({ ok: false, text: result.message });
-      else {
-        setQty({});
-        setNote("");
-        setMessage({ ok: true, text: "انبعت طلبك للمصنع" });
-      }
-    });
+    startTransition(() =>
+      guardNetwork(
+        async () => {
+          if (notWhole.length > 0) {
+            setMessage({
+              ok: false,
+              text: `اكتب عدد ${notWhole[0].orderUnit!.name} كامل لـ${notWhole[0].name}`,
+            });
+            return;
+          }
+          const result = await createRawRequestAction({ lines, note });
+          if (result.status === "error") setMessage({ ok: false, text: result.message });
+          else {
+            setQty({});
+            setNote("");
+            setMessage({ ok: true, text: "انبعت طلبك للمصنع" });
+          }
+        },
+        (text) => setMessage({ ok: false, text }),
+      ),
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,10 +115,12 @@ export function CancelRawRequest({ id }: { id: string }) {
         type="button"
         disabled={isSaving}
         onClick={() =>
-          startTransition(async () => {
-            const result = await cancelRawRequestAction(id);
-            if (result.status === "error") setError(result.message);
-          })
+          startTransition(() =>
+            guardNetwork(async () => {
+              const result = await cancelRawRequestAction(id);
+              if (result.status === "error") setError(result.message);
+            }, setError),
+          )
         }
         className="h-12 rounded-xl border border-line-strong text-[15px] disabled:opacity-40"
       >
@@ -129,16 +140,18 @@ export function FactoryRawDispatch({ request }: { request: RawRequestDoc }) {
   const [isSaving, startTransition] = useTransition();
 
   const dispatch = () =>
-    startTransition(async () => {
-      const result = await dispatchRawRequestAction({
-        requestId: request.id,
-        lines: request.lines.map((l) => ({
-          lineId: l.id,
-          sent: toNumber(sent[l.id] ?? "0") * (l.orderUnit?.factor ?? 1),
-        })),
-      });
-      if (result.status === "error") setError(result.message);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await dispatchRawRequestAction({
+          requestId: request.id,
+          lines: request.lines.map((l) => ({
+            lineId: l.id,
+            sent: toNumber(sent[l.id] ?? "0") * (l.orderUnit?.factor ?? 1),
+          })),
+        });
+        if (result.status === "error") setError(result.message);
+      }, setError),
+    );
 
   return (
     <div className="flex flex-col gap-2">

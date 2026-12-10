@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { PhotoPicker } from "@/features/photos/components/PhotoPicker";
 import type { TodayTask } from "../queries";
 import { completeTaskAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 const STATUS: Record<TodayTask["status"], { label: string; className: string }> = {
   done: { label: "✓ انعملت", className: "bg-ok-soft text-ok-text" },
@@ -41,10 +42,12 @@ function TaskCard({ task }: { task: TodayTask }) {
   const submit = () => {
     if (task.requiresPhoto && !photoPath) return setError("صوّر أول، بعدين اكبس تمّت");
     setError(null);
-    startTransition(async () => {
-      const result = await completeTaskAction({ templateId: task.templateId, note, photoPath });
-      if (result.status === "error") setError(result.message);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await completeTaskAction({ templateId: task.templateId, note, photoPath });
+        if (result.status === "error") setError(result.message);
+      }, setError),
+    );
   };
 
   return (

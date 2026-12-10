@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { savePushSubscriptionAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 type Support = "checking" | "unsupported" | "ios-browser" | "denied" | "off" | "on";
 
@@ -76,26 +77,28 @@ export function EnableNotifications({
   if (support !== "off" && support !== "denied") return null;
 
   const enable = () =>
-    startTransition(async () => {
-      setError(null);
-      try {
-        const permission = await Notification.requestPermission();
-        if (permission !== "granted") {
-          setSupport("denied");
-          return;
+    startTransition(() =>
+      guardNetwork(async () => {
+        setError(null);
+        try {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") {
+            setSupport("denied");
+            return;
+          }
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlToBytes(vapidPublicKey!),
+          });
+          const result = await savePushSubscriptionAction(sub.toJSON());
+          if (result.status === "error") setError(result.message);
+          else setSupport("on");
+        } catch {
+          setError("ما زبط تفعيل التذكيرات على هالجوال");
         }
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: base64UrlToBytes(vapidPublicKey!),
-        });
-        const result = await savePushSubscriptionAction(sub.toJSON());
-        if (result.status === "error") setError(result.message);
-        else setSupport("on");
-      } catch {
-        setError("ما زبط تفعيل التذكيرات على هالجوال");
-      }
-    });
+      }, setError),
+    );
 
   return (
     <div className="flex flex-col gap-1.5 rounded-[14px] border border-line bg-surface p-3">

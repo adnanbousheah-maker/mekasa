@@ -14,6 +14,7 @@ import { DraftNotice } from "./DraftNotice";
 import type { CountProduct, FactoryBatch } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 type Props = {
   products: CountProduct[];
@@ -115,28 +116,30 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
   };
 
   const save = () =>
-    startTransition(async () => {
-      const byProduct = new Map(products.map((p) => [p.id, p]));
-      const result = await submitCountAction({
-        scheduleId,
-        startedAt: draft.startedAt,
-        lines: rows.map((r) => {
-          const piecesOnly = byProduct.get(r.productId)?.piecesPerCake === null;
-          return {
-            productId: r.productId,
-            productionDate: r.productionDate,
-            frozen: r.frozen,
-            wholeCakes: piecesOnly ? 0 : r.qty,
-            loosePieces: piecesOnly ? r.qty : 0,
-          };
-        }),
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        draft.clear();
-        router.replace(`/count/done?id=${result.countId}`);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const byProduct = new Map(products.map((p) => [p.id, p]));
+        const result = await submitCountAction({
+          scheduleId,
+          startedAt: draft.startedAt,
+          lines: rows.map((r) => {
+            const piecesOnly = byProduct.get(r.productId)?.piecesPerCake === null;
+            return {
+              productId: r.productId,
+              productionDate: r.productionDate,
+              frozen: r.frozen,
+              wholeCakes: piecesOnly ? 0 : r.qty,
+              loosePieces: piecesOnly ? r.qty : 0,
+            };
+          }),
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          draft.clear();
+          router.replace(`/count/done?id=${result.countId}`);
+        }
+      }, setError),
+    );
 
   return (
     <>

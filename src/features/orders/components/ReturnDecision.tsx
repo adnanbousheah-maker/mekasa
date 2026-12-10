@@ -7,6 +7,7 @@ import { dayNumberOf } from "@/lib/day-number";
 import { formatQuantity } from "@/lib/units";
 import { decideReturnAction } from "../actions";
 import type { OpenReturn } from "../queries";
+import { guardNetwork } from "@/lib/network";
 
 /** قرار على مرتجع: كم يرجع للستوك (وعلى أي دفعة)، وكم تالف. الكميات بالقطع. */
 export function ReturnDecision({ item, dates }: { item: OpenReturn; dates: string[] }) {
@@ -17,15 +18,17 @@ export function ReturnDecision({ item, dates }: { item: OpenReturn; dates: strin
   const toWaste = item.remaining - toStock;
 
   const save = () =>
-    startTransition(async () => {
-      const result = await decideReturnAction({
-        receiptLineId: item.receiptLineId,
-        toStock,
-        toWaste,
-        productionDate: date,
-      });
-      setError(result.status === "error" ? result.message : null);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await decideReturnAction({
+          receiptLineId: item.receiptLineId,
+          toStock,
+          toWaste,
+          productionDate: date,
+        });
+        setError(result.status === "error" ? result.message : null);
+      }, setError),
+    );
 
   return (
     <li

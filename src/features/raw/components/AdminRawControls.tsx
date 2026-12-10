@@ -10,6 +10,7 @@ import {
   updateUnitAction,
 } from "../actions";
 import { amount } from "../logic";
+import { guardNetwork } from "@/lib/network";
 
 const field = "h-11 rounded-xl border border-line-strong bg-surface px-3 outline-none focus:border-ink";
 
@@ -24,23 +25,25 @@ export function NewMaterialButton() {
   const [isSaving, startTransition] = useTransition();
 
   const save = () =>
-    startTransition(async () => {
-      const result = await createMaterialAction({
-        name,
-        baseUnit,
-        minQty: Number(minQty) || 0,
-        unitName,
-        unitFactor: unitFactor ? Number(unitFactor) : null,
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        setOpen(false);
-        setName("");
-        setUnitName("");
-        setUnitFactor("");
-        setError(null);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await createMaterialAction({
+          name,
+          baseUnit,
+          minQty: Number(minQty) || 0,
+          unitName,
+          unitFactor: unitFactor ? Number(unitFactor) : null,
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          setOpen(false);
+          setName("");
+          setUnitName("");
+          setUnitFactor("");
+          setError(null);
+        }
+      }, setError),
+    );
 
   return (
     <>
@@ -153,11 +156,13 @@ export function AddUnit({ materialId, baseUnit }: { materialId: string; baseUnit
         type="button"
         disabled={isSaving}
         onClick={() =>
-          startTransition(async () => {
-            const result = await addUnitAction(materialId, name, Number(factor));
-            if (result.status === "error") setError(result.message);
-            else setOpen(false);
-          })
+          startTransition(() =>
+            guardNetwork(async () => {
+              const result = await addUnitAction(materialId, name, Number(factor));
+              if (result.status === "error") setError(result.message);
+              else setOpen(false);
+            }, setError),
+          )
         }
         className="h-8 rounded-lg bg-ink px-2 text-xs text-white"
       >
@@ -191,14 +196,16 @@ export function UnitEditor({
   const [isSaving, startTransition] = useTransition();
 
   const run = (action: () => Promise<{ status: string; message?: string }>) =>
-    startTransition(async () => {
-      const result = await action();
-      if (result.status === "error") setError(result.message ?? "ما انحفظ");
-      else {
-        setError(null);
-        setOpen(false);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await action();
+        if (result.status === "error") setError(result.message ?? "ما انحفظ");
+        else {
+          setError(null);
+          setOpen(false);
+        }
+      }, setError),
+    );
 
   if (!open) {
     return (
@@ -314,13 +321,15 @@ export function BranchOrderUnitSelect({
           const next = e.target.value;
           setValue(next);
           setError(null);
-          startTransition(async () => {
-            const result = await setBranchOrderUnitAction(materialId, next || null);
-            if (result.status === "error") {
-              setError(result.message);
-              setValue(initial ?? "");
-            }
-          });
+          startTransition(() =>
+            guardNetwork(async () => {
+              const result = await setBranchOrderUnitAction(materialId, next || null);
+              if (result.status === "error") {
+                setError(result.message);
+                setValue(initial ?? "");
+              }
+            }, setError),
+          );
         }}
         className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-[13px]"
       >

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { closeRequestAction } from "../actions";
+import { guardNetwork } from "@/lib/network";
 
 /** طلب طلع جزء منه: "سكّر الطلب" يعني الباقي ما رح يطلع (بدونها بيتسكّر لحاله آخر اليوم). */
 export function CloseRequestButton({ requestId, branchName }: { requestId: string; branchName: string }) {
@@ -11,11 +12,13 @@ export function CloseRequestButton({ requestId, branchName }: { requestId: strin
   const [isSaving, startTransition] = useTransition();
 
   const close = () =>
-    startTransition(async () => {
-      const result = await closeRequestAction(requestId);
-      if (result.status === "error") setError(result.message);
-      else setOpen(false);
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await closeRequestAction(requestId);
+        if (result.status === "error") setError(result.message);
+        else setOpen(false);
+      }, setError),
+    );
 
   return (
     <>

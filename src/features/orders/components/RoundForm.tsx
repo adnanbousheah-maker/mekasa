@@ -13,6 +13,7 @@ import { asWholeCakes, fairAllocate, type BatchPick } from "../logic";
 import type { FactoryBatchStock, RequestDoc } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { ShortStockNotice } from "./ShortStockNotice";
+import { guardNetwork } from "@/lib/network";
 
 type Qty = { wholeCakes: number; loosePieces: number };
 // أصناف ممكن المصنع يضيفها على طلب ما طلبها (2 ديسمبر)
@@ -115,23 +116,25 @@ export function RoundForm({
   const shelfOf = (productId: string) => batches.find((b) => b.productId === productId)?.shelfLifeDays ?? 7;
 
   const confirm = () =>
-    startTransition(async () => {
-      setError(null);
-      const result = await dispatchRoundAction(
-        requests.map((r) => ({
-          requestId: r.id,
-          driverName: drivers[r.id] ?? "",
-          lines: linesOf(r).map((l) => ({
-            productId: l.productId,
-            requestLineId: l.lineId,
-            wholeCakes: l.piecesPerCake === null ? 0 : (qty[keyOf(r.id, l.productId)]?.wholeCakes ?? 0),
-            loosePieces: qty[keyOf(r.id, l.productId)]?.loosePieces ?? 0,
+    startTransition(() =>
+      guardNetwork(async () => {
+        setError(null);
+        const result = await dispatchRoundAction(
+          requests.map((r) => ({
+            requestId: r.id,
+            driverName: drivers[r.id] ?? "",
+            lines: linesOf(r).map((l) => ({
+              productId: l.productId,
+              requestLineId: l.lineId,
+              wholeCakes: l.piecesPerCake === null ? 0 : (qty[keyOf(r.id, l.productId)]?.wholeCakes ?? 0),
+              loosePieces: qty[keyOf(r.id, l.productId)]?.loosePieces ?? 0,
+            })),
           })),
-        })),
-      );
-      if (result.status === "error") setError(result.message);
-      else router.replace("/factory/requests");
-    });
+        );
+        if (result.status === "error") setError(result.message);
+        else router.replace("/factory/requests");
+      }, setError),
+    );
 
   return (
     <>

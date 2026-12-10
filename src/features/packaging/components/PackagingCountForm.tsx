@@ -9,6 +9,7 @@ import { DraftNotice } from "@/features/counts/components/DraftNotice";
 import { useCountDraft } from "@/features/counts/draft";
 import { submitPackagingCountAction, submitSauceCountAction } from "../actions";
 import { FixedFooter } from "@/components/ui/FixedFooter";
+import { guardNetwork } from "@/lib/network";
 
 type Item = { id: string; nameEn: string };
 
@@ -63,18 +64,20 @@ export function PackagingCountForm({
   const notCounted = items.filter((i) => !counted.has(i.id));
 
   const save = () =>
-    startTransition(async () => {
-      setAskMissing(false);
-      const result = await text.submit({
-        startedAt: draft.startedAt,
-        lines: items.map((i) => ({ productId: i.id, qty: qty[i.id] ?? 0 })),
-      });
-      if (result.status === "error") setError(result.message);
-      else {
-        draft.clear();
-        router.replace(text.doneHref);
-      }
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        setAskMissing(false);
+        const result = await text.submit({
+          startedAt: draft.startedAt,
+          lines: items.map((i) => ({ productId: i.id, qty: qty[i.id] ?? 0 })),
+        });
+        if (result.status === "error") setError(result.message);
+        else {
+          draft.clear();
+          router.replace(text.doneHref);
+        }
+      }, setError),
+    );
 
   return (
     <>

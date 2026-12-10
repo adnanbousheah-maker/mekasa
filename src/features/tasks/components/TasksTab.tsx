@@ -14,6 +14,7 @@ import {
   type TemplateInput,
   TASK_WEEKDAY_NAMES,
 } from "../logic";
+import { guardNetwork } from "@/lib/network";
 
 export type TaskLocation = { id: string; name: string; kind: string };
 
@@ -169,11 +170,13 @@ function TemplateForm({
 
   const save = () => {
     setError(null);
-    startTransition(async () => {
-      const result = await saveTemplateAction(template?.id ?? null, input);
-      if (result.status === "error") setError(result.message);
-      else onClose();
-    });
+    startTransition(() =>
+      guardNetwork(async () => {
+        const result = await saveTemplateAction(template?.id ?? null, input);
+        if (result.status === "error") setError(result.message);
+        else onClose();
+      }, setError),
+    );
   };
 
   return (
