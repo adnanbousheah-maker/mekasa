@@ -8,39 +8,15 @@ import type { Json } from "@/types/database";
 import {
   newMaterialSchema,
   rawCountSchema,
-  rawMoveSchema,
   rawReceiptSchema,
   type NewMaterialInput,
   type RawReceiptInput,
   type RawCountInput,
-  type RawMoveInput,
 } from "./logic";
 
 export type RawResult = { status: "error"; message: string } | { status: "done" };
 
 const fail = (message: string): RawResult => ({ status: "error", message });
-
-export async function recordRawMoveAction(input: RawMoveInput): Promise<RawResult> {
-  await requireStaff();
-  const parsed = rawMoveSchema.safeParse(input);
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
-  const m = parsed.data;
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("record_raw_movement", {
-    p_material_id: m.materialId,
-    p_kind: m.kind,
-    p_qty: m.qty,
-    p_unit_id: m.unitId ?? undefined,
-    p_supplier_name: m.supplierName || undefined,
-    p_invoice_photo_path: m.invoicePhotoPath ?? undefined,
-  });
-  if (error) {
-    console.error("recordRawMove", error);
-    return fail(error.code === "42501" ? "المواد الأولية لأمين المستودع" : "ما انحفظت الحركة. جرب كمان مرة.");
-  }
-  refresh();
-  return { status: "done" };
-}
 
 /** استلام كذا مادة من مورد، كلهم مع بعض أو ولا وحدة (record_raw_receipt). */
 export async function recordRawReceiptAction(input: RawReceiptInput): Promise<RawResult> {

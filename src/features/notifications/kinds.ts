@@ -1,5 +1,5 @@
 // أسماء أنواع الإشعارات للفلتر. النوع من الـ tag (أول كلمة قبل -).
-export const KIND_LABELS: Record<string, string> = {
+const KIND_LABELS: Record<string, string> = {
   count: "الجرد",
   monthly: "جرد آخر الشهر",
   below: "الحد الأدنى",

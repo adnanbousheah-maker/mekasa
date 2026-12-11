@@ -24,7 +24,7 @@ export interface LocationKpis {
   impossibleLines: number;
 }
 
-export interface ProductKpis {
+interface ProductKpis {
   id: string;
   name: string;
   piecesPerCake: number | null;
@@ -34,7 +34,7 @@ export interface ProductKpis {
   received: number;
 }
 
-export interface DailyPoint {
+interface DailyPoint {
   day: string;
   locationId: string;
   consumedCakes: number;

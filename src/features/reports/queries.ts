@@ -300,7 +300,7 @@ export interface BreakdownLine {
   };
 }
 
-export interface AuditEntry {
+interface AuditEntry {
   id: number;
   changedAt: string;
   changedBy: string;
@@ -558,10 +558,6 @@ export async function lastCountByLocation(): Promise<Map<string, CountListRow>> 
     for (const c of map.values()) c.approved = approved.has(c.id);
   }
   return map;
-}
-
-export function yesterdayOf(todayIso: string): string {
-  return addDays(todayIso, -1);
 }
 
 // ─── المصنع والدفعات ─────────────────────────────────────────────────

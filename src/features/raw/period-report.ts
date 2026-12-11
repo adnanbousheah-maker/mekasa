@@ -1,7 +1,7 @@
 // تقرير المواد الأولية لفترة (7 ديسمبر): لكل مادة أول الفترة + المستلم − آخر الفترة = اللي راح.
 // اللي راح = الاستهلاك (فروقات الجرد) + اللي طلع للفروع. الحساب بالوحدة الأساسية، والأيام أيام جرد (5 الصبح).
 
-export type RawMoveKind = "receipt" | "issue" | "opening_balance" | "count_adjustment" | "admin_correction";
+type RawMoveKind = "receipt" | "issue" | "opening_balance" | "count_adjustment" | "admin_correction";
 
 export interface RawLedgerMove {
   materialId: string;

@@ -86,7 +86,6 @@ export const newMaterialSchema = z.object({
   unitFactor: z.number().positive().max(100_000).nullable().default(null),
 });
 
-export type RawMoveInput = z.input<typeof rawMoveSchema>;
 export type RawCountInput = z.input<typeof rawCountSchema>;
 export type NewMaterialInput = z.input<typeof newMaterialSchema>;
 

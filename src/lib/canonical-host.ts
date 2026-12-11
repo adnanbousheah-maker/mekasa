@@ -1,6 +1,6 @@
 // الدومين الرسمي للنظام. الرابط القديم (mekasa.vercel.app) بيحوّل عليه بنفس المسار.
 // روابط النشر الثانية بـ Vercel (للمعاينة) ما بتتحوّل.
-export const CANONICAL_HOST = "inv.mekasajo.com";
+const CANONICAL_HOST = "inv.mekasajo.com";
 // موقوف مؤقتاً (12 نوفمبر): كمبيوترات المكتب لسا ما بتفتح inv.mekasajo.com، فالرابط القديم احتياط.
 // للتشغيل: رجّع "mekasa.vercel.app" للقائمة.
 const OLD_HOSTS = new Set<string>([]);

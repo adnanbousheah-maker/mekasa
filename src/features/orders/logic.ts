@@ -4,7 +4,7 @@ import { countPhrase } from "@/lib/units";
 // ─── الكمية المقترحة: الحد المطلوب − الموجود ─────────────────────────
 
 /** فوق الحد الأدنى لبكرا: 25% (اجتماع 20 نوفمبر، كان +5 كيكات). */
-export const ORDER_EXTRA_RATIO = 0.25;
+const ORDER_EXTRA_RATIO = 0.25;
 
 /**
  * شو لازم يكون عند الفرع بكرا (بالقطع). إذا إله حد أدنى لبكرا: الحد + 25%، مقرّب لفوق لكيكة كاملة
@@ -107,7 +107,7 @@ export function fefoAllocate(batches: BatchStock[], qty: number, firstKey?: stri
 }
 
 /** أخذنا من دفعة أحدث وفي دفعة أقدم (مش منتهية) لسا فيها: نفس فحص create_dispatch. */
-export function isFefoOverride(batches: BatchStock[], picks: BatchPick[]): boolean {
+function isFefoOverride(batches: BatchStock[], picks: BatchPick[]): boolean {
   const usable = batches.filter((b) => !b.expired && b.available > 0);
   const taken = new Map(picks.filter((a) => a.qty > 0).map((a) => [batchKey(a), a.qty]));
   const expiry = (b: { productionDate: string; frozen?: boolean }) =>
@@ -259,7 +259,7 @@ const qty = z.number().int().min(0).max(9999);
 export const MAX_REQUEST_PIECES = 99;
 
 /** الفرع بيعدّل أو بيلغي طلبه خلال ربع ساعة من وقت الطلب الأصلي (نفس private.request_edit_minutes). */
-export const REQUEST_EDIT_MINUTES = 15;
+const REQUEST_EDIT_MINUTES = 15;
 
 /** كم دقيقة ضايل للتعديل (0 = خلص الوقت). */
 export function editMinutesLeft(requestedAt: string, now: Date): number {
@@ -267,7 +267,7 @@ export function editMinutesLeft(requestedAt: string, now: Date): number {
   return left > 0 ? Math.ceil(left / 60_000) : 0;
 }
 
-export const requestLineSchema = z.object({
+const requestLineSchema = z.object({
   productId: z.uuid(),
   wholeCakes: qty,
   loosePieces: qty,
@@ -314,7 +314,7 @@ export function forgottenItems<T extends { id: string }>(
   });
 }
 
-export const dispatchLineSchema = z.object({
+const dispatchLineSchema = z.object({
   productId: z.uuid(),
   wholeCakes: qty,
   loosePieces: qty,

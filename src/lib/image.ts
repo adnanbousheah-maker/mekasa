@@ -3,8 +3,8 @@
 // - صورة فورم الجرد (Claude بيقرأ أرقام مكتوبة بخط اليد): 1800px و78%، تقريباً 300–450KB.
 // - باقي الصور (التالف، الفاتورة، المهام): 1600px و72%، تقريباً 200–350KB، ونص الفاتورة بيضل مقروء.
 
-export const MAX_PHOTO_SIDE = 1600;
-export const PHOTO_QUALITY = 0.72;
+const MAX_PHOTO_SIDE = 1600;
+const PHOTO_QUALITY = 0.72;
 export const FORM_PHOTO_SIDE = 1800;
 export const FORM_PHOTO_QUALITY = 0.78;
 

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 
-export interface ExcelColumn<T> {
+interface ExcelColumn<T> {
   header: string;
   value: (row: T) => string | number | null | undefined;
   width?: number;

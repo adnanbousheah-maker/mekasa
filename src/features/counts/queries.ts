@@ -15,7 +15,7 @@ export interface CountProduct {
   shelfLifeDays: number;
 }
 
-export interface CountSlot {
+interface CountSlot {
   scheduleId: string;
   timeOfDay: string;
   status: "done" | "late" | "due" | "upcoming";
@@ -163,7 +163,7 @@ export async function getCountSummary(countId: string): Promise<CountSummary | n
 }
 
 /** ربع ساعة بعد التأكيد بيقدر الموظف يعدّل جرده (نفس private.count_edit_minutes). */
-export const COUNT_EDIT_MINUTES = 15;
+const COUNT_EDIT_MINUTES = 15;
 
 /** كم دقيقة ضايل لتعديل الجرد (0 = خلص). */
 export function countEditMinutesLeft(confirmedAt: string, now: Date): number {

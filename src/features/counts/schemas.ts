@@ -10,7 +10,7 @@ const countPieces = z.number().int().min(0).max(MAX_COUNT_PIECES, `أكبر رق
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const confidence = z.number().min(0).max(1);
 
-export const countLineSchema = z.object({
+const countLineSchema = z.object({
   productId: z.uuid(),
   // المصنع بس: تاريخ إنتاج الدفعة
   productionDate: isoDate.optional(),

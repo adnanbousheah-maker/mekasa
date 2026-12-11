@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // نفس شرط قاعدة البيانات: خدمات الإشعارات المعروفة بس (مشان ما حدا يستعمل السيرفر ليوصل لعناوين داخلية)
-export const PUSH_ENDPOINT =
+const PUSH_ENDPOINT =
   /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com|web\.push\.apple\.com)\//;
 
 export const subscriptionSchema = z.object({
@@ -11,8 +11,6 @@ export const subscriptionSchema = z.object({
     auth: z.string().min(1).max(100),
   }),
 });
-
-export type PushSubscriptionJson = z.infer<typeof subscriptionSchema>;
 
 export interface PushMessage {
   title: string;

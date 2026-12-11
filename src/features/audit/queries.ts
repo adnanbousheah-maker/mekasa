@@ -22,7 +22,7 @@ export interface AuditRow {
   changes: Change[];
 }
 
-export const AUDIT_PAGE = 50;
+const AUDIT_PAGE = 50;
 
 /** سجل التعديلات بفلاتر، الأحدث أول. الأدمن والمدير العام بس (RLS). */
 export async function listAudit(filter: AuditFilter): Promise<{ rows: AuditRow[]; more: boolean }> {

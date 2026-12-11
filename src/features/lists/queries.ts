@@ -65,10 +65,3 @@ export async function categoryChoices(
     depth: o.depth,
   }));
 }
-
-/** اسم كل تصنيف حسب id (للعرض والتجميع). */
-export async function categoryNames(
-  key: "product_categories" | "raw_categories",
-): Promise<Map<string, string>> {
-  return new Map((await listOptions(key)).map((o) => [o.id, o.name]));
-}

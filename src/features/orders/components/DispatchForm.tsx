@@ -24,7 +24,7 @@ import { FixedFooter } from "@/components/ui/FixedFooter";
 import { ShortStockNotice } from "./ShortStockNotice";
 import { guardNetwork } from "@/lib/network";
 
-export interface DispatchProduct {
+interface DispatchProduct {
   id: string;
   nameEn: string;
   piecesPerCake: number | null;

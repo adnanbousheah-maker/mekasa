@@ -3,7 +3,6 @@
 import { z } from "zod";
 
 /** أيام المهام بقاعدة البيانات (task_templates.weekdays): 1 = السبت … 7 = الجمعة. مش رقم الكيك. */
-export const TASK_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const TASK_WEEKDAY_NAMES: Readonly<Record<number, string>> = {
   1: "السبت",
   2: "الأحد",

@@ -23,7 +23,7 @@ export function sameProducts(a: readonly string[], b: readonly string[]): boolea
 }
 
 // تحت هالثقة الرقم بيتلون برتقالي وبيحتاج تأكيد الموظف
-export const SURE_CONFIDENCE = 0.85;
+const SURE_CONFIDENCE = 0.85;
 
 export interface OcrRow {
   row: number;

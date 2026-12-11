@@ -5,7 +5,7 @@ import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
 import type { DispatchDoc } from "../queries";
 
 /** رقم قصير للإخراج على الورقة (أول 6 حروف). */
-export const sheetNumber = (id: string) => id.slice(0, 6).toUpperCase();
+const sheetNumber = (id: string) => id.slice(0, 6).toUpperCase();
 
 /**
  * ورقة الإخراج للسائق: اللي طلع فعلاً من المصنع لفرع (مش اللي انطلب)، مع خانة ✓ للفرع

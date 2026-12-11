@@ -2,12 +2,12 @@ import { z } from "zod";
 
 // نفس حدود CHECK بقاعدة البيانات (foundation.sql)، مشان الخطأ يطلع رسالة واضحة قبل ما يوصل هناك.
 
-export const PIECES_PER_CAKE_LIMITS = { min: 1, max: 50 } as const;
+const PIECES_PER_CAKE_LIMITS = { min: 1, max: 50 } as const;
 export const PRODUCT_NAME_MAX = 80;
 // مدة حياة الصنف بالمصنع (نفس CHECK بقاعدة البيانات). أكثر من 7 = الدفعة بالتاريخ.
-export const SHELF_LIFE_LIMITS = { min: 1, max: 60 } as const;
+const SHELF_LIFE_LIMITS = { min: 1, max: 60 } as const;
 
-export const NUMBER_SETTINGS = {
+const NUMBER_SETTINGS = {
   default_pieces_per_cake: PIECES_PER_CAKE_LIMITS,
   unreceived_alert_hours: { min: 1, max: 72 },
   // رقم اليوم بيتكرر كل أسبوع، فأكثر من 7 بيخلي دفعتين إلهم نفس الرقم
@@ -17,7 +17,7 @@ export const NUMBER_SETTINGS = {
   count_late_after_minutes: { min: 0, max: 240 },
 } as const;
 
-export const TOGGLE_SETTINGS = [
+const TOGGLE_SETTINGS = [
   "order_approval_required",
   "photo_count_enabled",
   "branch_transfers_enabled",
@@ -96,8 +96,6 @@ export const newProductSchema = z
   })
   // القطعة بس ما إلها كيكة (نفس قيد pieces_only_has_no_cake_size)
   .transform((p) => (p.sellMode === "pieces_only" ? { ...p, piecesPerCake: null } : p));
-
-export type NewProduct = z.output<typeof newProductSchema>;
 
 /** "9:00" أو "09:00" أو "21:30" → "09:00". */
 export const scheduleTimeSchema = z

@@ -1,7 +1,7 @@
 import { dayNumberOf, parseIsoDate, type DayNumber } from "./day-number";
 
 // رقم اليوم بيتكرر كل أسبوع، فالأصناف اللي بتعيش أكثر من 7 أيام بتنكتب عليها التاريخ
-export const MAX_DAY_NUMBER_SHELF_LIFE = 7;
+const MAX_DAY_NUMBER_SHELF_LIFE = 7;
 
 export function usesDate(shelfLifeDays: number): boolean {
   return shelfLifeDays > MAX_DAY_NUMBER_SHELF_LIFE;

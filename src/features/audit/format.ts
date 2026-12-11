@@ -53,7 +53,7 @@ const FIELD_LABELS: Record<string, string> = {
 // حقول تقنية ما بتعني للأدمن إشي
 const HIDDEN = new Set(["updated_at", "created_at", "id", "created_by", "updated_by", "last_login_at"]);
 
-export function fieldLabel(key: string): string {
+function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? key.replaceAll("_", " ");
 }
 
