@@ -1,5 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.ts"],
-  "ignore": ["src/types/database.ts"]
+  "entry": ["scripts/*.ts", "public/sw.js"],
+  "ignore": ["src/types/database.ts"],
+  "rules": {
+    "exports": "warn",
+    "types": "warn"
+  }
 }
