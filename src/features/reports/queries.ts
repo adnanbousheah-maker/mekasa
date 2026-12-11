@@ -300,7 +300,7 @@ export interface BreakdownLine {
   };
 }
 
-export interface AuditEntry {
+interface AuditEntry {
   id: number;
   changedAt: string;
   changedBy: string;

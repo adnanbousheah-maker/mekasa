@@ -4,7 +4,7 @@
 
 import { createHmac, randomInt } from "node:crypto";
 
-export { ADMIN_PIN_LENGTH, pinLengthFor, STAFF_PIN_LENGTH, type PinRole } from "./pin-length.ts";
+export { pinLengthFor, type PinRole } from "./pin-length.ts";
 
 const MIN_PEPPER_LENGTH = 40;
 

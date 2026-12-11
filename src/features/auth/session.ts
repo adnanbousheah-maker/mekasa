@@ -16,8 +16,8 @@ function withImpliedRoles(roles: AppRole[]): AppRole[] {
   return [...all];
 }
 
-export type AppRole = Database["public"]["Enums"]["app_role"];
-export type LocationKind = Database["public"]["Enums"]["location_kind"];
+type AppRole = Database["public"]["Enums"]["app_role"];
+type LocationKind = Database["public"]["Enums"]["location_kind"];
 
 export interface CurrentStaff {
   id: string;

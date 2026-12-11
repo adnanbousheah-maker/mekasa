@@ -118,7 +118,7 @@ export async function productsForBranch(
     }));
 }
 
-export interface DocLine {
+interface DocLine {
   productId: string;
   productName: string;
   kind: ProductKind;

@@ -2,7 +2,7 @@
 
 import { DAY_NAMES, dayNumberOf, parseIsoDate } from "./day-number";
 
-export const BUSINESS_TIME_ZONE = "Asia/Amman";
+const BUSINESS_TIME_ZONE = "Asia/Amman";
 
 // أسماء الأشهر متل التصميم ("23 أكتوبر")، مش الأسماء الشامية اللي بيرجعها ar-JO.
 export const MONTH_NAMES = [
@@ -55,7 +55,7 @@ export function countDay(at: Date): string {
 }
 
 /** يوم الطلب بيخلص 10 الصبح (7 ديسمبر): طلب الليل لحد 10 الصبح من طلبية اليوم اللي قبل. */
-export const REQUEST_DAY_START_HOUR = 10;
+const REQUEST_DAY_START_HOUR = 10;
 
 /** يوم الطلب بعمّان (YYYY-MM-DD): قبل 10 الصبح بيرجع اليوم اللي قبل. نفس private.request_day. */
 export function requestDay(at: Date): string {

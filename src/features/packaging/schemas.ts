@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // المستودع بيعدّ بالآلاف (أكياس، علب)
-export const MAX_PACKAGING_COUNT = 99_999;
+const MAX_PACKAGING_COUNT = 99_999;
 
 export const packagingCountSchema = z.object({
   startedAt: z.iso.datetime({ offset: true }),

@@ -197,7 +197,7 @@ export interface RawCountLineRow {
   units: { id: string; name: string; factor: number }[];
 }
 
-export interface RawCountCorrection {
+interface RawCountCorrection {
   id: number;
   at: string;
   by: string;

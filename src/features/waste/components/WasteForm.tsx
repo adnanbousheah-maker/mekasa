@@ -15,7 +15,7 @@ import { recordWasteAction } from "../actions";
 import { WASTE_PHOTO_LABEL, WASTE_PHOTO_REQUIRED, wasteSubmitLabel } from "../schemas";
 import { guardNetwork } from "@/lib/network";
 
-export type WasteReasonOption = { id: string; name: string; icon: string | null; requiresNote: boolean };
+type WasteReasonOption = { id: string; name: string; icon: string | null; requiresNote: boolean };
 
 type Props = {
   products: CountProduct[];
