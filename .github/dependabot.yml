@@ -1,0 +1,21 @@
+# Dependabot بيقرا هالملف من الفرع الافتراضي (main) بس.
+# التحديثات بتروح للفرع اللي عليه التطبيق الشغّال (feat/auth-nxciay).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: feat/auth-nxciay
+    schedule:
+      interval: weekly
+      day: saturday
+      timezone: Asia/Amman
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: feat/auth-nxciay
+    schedule:
+      interval: monthly

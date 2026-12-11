@@ -1,0 +1,9 @@
+# إعداد Gitleaks: القواعد الافتراضية كلها، مع ملف .env.example (أسماء متغيرات بدون قيم).
+title = "mekasa"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example env file with empty values"
+paths = ['''^\.env\.example$''']

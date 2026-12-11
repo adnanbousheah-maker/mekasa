@@ -1,0 +1,47 @@
+# فحوصات الكود مع كل تعديل: ESLint، TypeScript، Knip، واختبارات Vitest.
+# كل فحص بيشتغل حتى لو اللي قبله فشل، مشان تبين كل النتائج مرة وحدة.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, feat/auth-nxciay]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint (ESLint)
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      - name: Typecheck (tsc --noEmit)
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+
+      - name: Dead code and unused dependencies (Knip)
+        if: ${{ !cancelled() }}
+        run: npm run knip
+
+      - name: Unit tests (Vitest)
+        if: ${{ !cancelled() }}
+        run: npm run test:run

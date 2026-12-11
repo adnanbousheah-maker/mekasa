@@ -1,0 +1,28 @@
+# بيدوّر على كلمات سر ومفاتيح مسرّبة بكل تاريخ git.
+# --redact: الأسرار ما بتنطبع بالسجل (المستودع عام، والسجلات بتنشاف).
+name: Gitleaks
+
+on:
+  pull_request:
+  push:
+    branches: [main, feat/auth-nxciay]
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Scan full git history
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0
+          git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner
