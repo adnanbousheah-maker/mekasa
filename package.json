@@ -66,5 +66,11 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }
