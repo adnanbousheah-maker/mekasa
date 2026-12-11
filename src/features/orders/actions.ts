@@ -43,6 +43,24 @@ function messageFor(error: { code?: string; hint?: string; message: string }): O
   return { status: "error", message: SAVE_FAILED };
 }
 
+/** أسطر الطلب والأصناف الناقصة بالشكل اللي بتستناه create_request و edit_request. */
+function requestRpcArgs(data: z.output<typeof createRequestSchema>) {
+  return {
+    p_lines: data.lines.map((l) => ({
+      product_id: l.productId,
+      whole_cakes: l.wholeCakes,
+      loose_pieces: l.loosePieces,
+      suggested_pieces: l.suggestedPieces,
+    })) as Json,
+    p_note: data.note || undefined,
+    p_missing: data.missing.map((m) => ({
+      product_id: m.productId,
+      suggested_pieces: m.suggestedPieces,
+    })) as Json,
+    p_letters: data.letters || undefined,
+  };
+}
+
 export async function createRequestAction(input: CreateRequestInput): Promise<OrderResult> {
   await requireStaff();
   const parsed = createRequestSchema.safeParse(input);
@@ -50,20 +68,7 @@ export async function createRequestAction(input: CreateRequestInput): Promise<Or
     return { status: "error", message: parsed.error.issues[0]?.message ?? "في معلومة ناقصة" };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_request", {
-    p_lines: parsed.data.lines.map((l) => ({
-      product_id: l.productId,
-      whole_cakes: l.wholeCakes,
-      loose_pieces: l.loosePieces,
-      suggested_pieces: l.suggestedPieces,
-    })) as Json,
-    p_note: parsed.data.note || undefined,
-    p_missing: parsed.data.missing.map((m) => ({
-      product_id: m.productId,
-      suggested_pieces: m.suggestedPieces,
-    })) as Json,
-    p_letters: parsed.data.letters || undefined,
-  });
+  const { data, error } = await supabase.rpc("create_request", requestRpcArgs(parsed.data));
   if (error) {
     console.error("createRequest", error);
     return messageFor(error);
@@ -83,18 +88,7 @@ export async function editRequestAction(requestId: string, input: CreateRequestI
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("edit_request", {
     p_request_id: requestId,
-    p_lines: parsed.data.lines.map((l) => ({
-      product_id: l.productId,
-      whole_cakes: l.wholeCakes,
-      loose_pieces: l.loosePieces,
-      suggested_pieces: l.suggestedPieces,
-    })) as Json,
-    p_note: parsed.data.note || undefined,
-    p_missing: parsed.data.missing.map((m) => ({
-      product_id: m.productId,
-      suggested_pieces: m.suggestedPieces,
-    })) as Json,
-    p_letters: parsed.data.letters || undefined,
+    ...requestRpcArgs(parsed.data),
   });
   if (error) {
     console.error("editRequest", error);

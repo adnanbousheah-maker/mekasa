@@ -306,6 +306,20 @@ export async function removeScheduleTimeAction(scheduleId: string): Promise<Save
   return done;
 }
 
+/** عدد القطع بالكيكة للصنف (1 للأصناف اللي قطع بس). null = الصنف مش موجود أو ما انقرا. */
+async function piecesPerCakeOf(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  productId: string,
+): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("v_products")
+    .select("effective_pieces_per_cake")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data.effective_pieces_per_cake ?? 1;
+}
+
 const parSchema = z.object({ locationId: z.uuid(), productId: z.uuid() });
 
 /** الحد المطلوب لصنف بفرع. بيندخل بالكيكات (أو بالقطع للأصناف اللي قطع بس) وبينحفظ بالقطع. */
@@ -320,18 +334,14 @@ export async function setParLevelAction(
   if (!amount.success) return fail(firstIssue(amount.error));
 
   const supabase = await createClient();
-  const { data: product, error: readError } = await supabase
-    .from("v_products")
-    .select("effective_pieces_per_cake")
-    .eq("id", productId)
-    .maybeSingle();
-  if (readError || !product) return fail("الصنف مش موجود");
+  const perCake = await piecesPerCakeOf(supabase, productId);
+  if (perCake === null) return fail("الصنف مش موجود");
 
   const { error } = await supabase.from("par_levels").upsert(
     {
       location_id: locationId,
       product_id: productId,
-      par_pieces: amount.data * (product.effective_pieces_per_cake ?? 1),
+      par_pieces: amount.data * perCake,
       updated_by: admin.id,
     },
     { onConflict: "location_id,product_id" },
@@ -361,13 +371,9 @@ export async function setMinLevelAction(
   }
 
   const supabase = await createClient();
-  const { data: product, error: readError } = await supabase
-    .from("v_products")
-    .select("effective_pieces_per_cake")
-    .eq("id", productId)
-    .maybeSingle();
-  if (readError || !product) return fail("الصنف مش موجود");
-  const minPieces = units === null ? null : units * (product.effective_pieces_per_cake ?? 1);
+  const perCake = await piecesPerCakeOf(supabase, productId);
+  if (perCake === null) return fail("الصنف مش موجود");
+  const minPieces = units === null ? null : units * perCake;
 
   // الصف ممكن ما يكون موجود (صنف جديد): بينعمل بحد مطلوب صفر
   const { data: updated, error } = await supabase
@@ -424,13 +430,9 @@ export async function setDailyMinAction(
   }
 
   const supabase = await createClient();
-  const { data: product, error: readError } = await supabase
-    .from("v_products")
-    .select("effective_pieces_per_cake")
-    .eq("id", productId)
-    .maybeSingle();
-  if (readError || !product) return fail("الصنف مش موجود");
-  const minPieces = units === null ? null : units * (product.effective_pieces_per_cake ?? 1);
+  const perCake = await piecesPerCakeOf(supabase, productId);
+  if (perCake === null) return fail("الصنف مش موجود");
+  const minPieces = units === null ? null : units * perCake;
 
   const { error: parError } = await supabase
     .from("par_levels")

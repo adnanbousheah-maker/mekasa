@@ -11,6 +11,7 @@ import {
   type RawPeriodRow,
 } from "./period-report";
 import type { OrderUnit } from "./logic";
+import type { ReceiptLineInput } from "./receipts-report";
 
 export interface RawMaterialRow {
   categoryId: string | null;
@@ -380,21 +381,7 @@ export async function listRawRequests(
 
 // ─── تقرير المواد لفترة: المستلم والاستهلاك من فروقات الجرد (7 ديسمبر) ─────────
 
-export interface RawReceiptRow {
-  id: number;
-  at: string;
-  day: string;
-  materialId: string;
-  materialName: string;
-  baseUnit: string;
-  qtyBase: number;
-  enteredQty: number | null;
-  unitName: string | null;
-  supplierName: string | null;
-  invoicePath: string | null;
-  byId: string | null;
-  by: string;
-}
+export type RawReceiptRow = ReceiptLineInput;
 
 export interface RawPeriodReport {
   materials: { id: string; code: string | null; name: string; baseUnit: string; row: RawPeriodRow }[];
