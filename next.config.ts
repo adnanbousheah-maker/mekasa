@@ -14,6 +14,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // exceljs بينحمّل من node_modules وقت التشغيل بدل ما ينجمع: نسخة unzipper الجديدة
+  // فيها require اختياري لـ @aws-sdk/client-s3 (مش مثبّت ومش مستخدم) وTurbopack بيفشل عليه
+  serverExternalPackages: ["exceljs"],
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
