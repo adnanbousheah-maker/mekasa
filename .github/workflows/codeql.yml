@@ -32,5 +32,15 @@ jobs:
           queries: security-extended
 
       - uses: github/codeql-action/analyze@v4
+        id: analyze
         with:
           category: /language:${{ matrix.language }}
+
+      # عدد النتائج حسب القاعدة بس (بدون أماكنها، لأن السجل عام). التفاصيل بـ Security ← Code scanning.
+      - name: Count findings
+        if: ${{ !cancelled() }}
+        env:
+          SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          jq -r '[.runs[].results[] | .ruleId] | group_by(.) | map("\(length)  \(.[0])") | .[]' "$SARIF_DIR"/*.sarif | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "total: $(jq '[.runs[].results[]] | length' "$SARIF_DIR"/*.sarif)" | tee -a "$GITHUB_STEP_SUMMARY"
