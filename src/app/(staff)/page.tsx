@@ -17,6 +17,8 @@ export default function HomePage() {
 async function Home() {
   const staff = await requireStaff();
   if (staff.roles.includes("admin") || staff.roles.includes("general_manager")) redirect("/admin");
+  // المشتريات بدون موقع: رئيسيته هي المشتريات
+  if (staff.roles.includes("purchasing") && !staff.location) redirect("/purchasing");
   // كل الرئيسية برحلة وحدة لقاعدة البيانات (home_summary)
   const h = await homeSummary(staff);
   return (

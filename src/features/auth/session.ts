@@ -102,6 +102,18 @@ export function isItAdmin(staff: CurrentStaff): boolean {
   return staff.roles.includes("it_admin");
 }
 
+/** مسؤول المشتريات (11 ديسمبر): المواد الأولية والطلبات والأوامر. الأدمن كمان بيكتب. */
+export function canPurchase(staff: CurrentStaff): boolean {
+  return staff.roles.includes("purchasing") || staff.roles.includes("admin");
+}
+
+/** صفحات المشتريات: المشتريات للكتابة، والأدمن والمدير العام قراءة كمان. */
+export async function requirePurchasing(): Promise<CurrentStaff> {
+  const staff = await requireStaff();
+  if (!canPurchase(staff) && !canReadAll(staff)) redirect("/");
+  return staff;
+}
+
 /** لصفحات وقراءات لوحة الإدارة. الكتابة لازم requireAdmin. */
 export async function requireManager(): Promise<CurrentStaff> {
   const staff = await requireStaff();

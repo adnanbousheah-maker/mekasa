@@ -29,6 +29,9 @@ export interface FactoryHomeData {
   openReturns: number;
   returnsEnabled: boolean;
   rawBelowMin: string[];
+  // أوامر شراء جاية اليوم (أو فات يومها)، وطلبات الشراء اللي لسا ما انرد عليها
+  purchaseArriving?: number;
+  purchaseRequestsOpen?: number;
   // كيك المصنع تحت الحد الأدنى
   belowMin: { name: string; qty: number; min: number; piecesPerCake: number | null }[];
 }

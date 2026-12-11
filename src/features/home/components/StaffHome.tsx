@@ -118,6 +118,14 @@ export function StaffHome({
         </Link>
       )}
       {packaging && <PackagingTasks data={packaging} showTitle={staff.location?.kind !== "packaging"} />}
+      {staff.roles.includes("purchasing") && (
+        <TaskLink
+          href="/purchasing"
+          title="المشتريات"
+          description="النواقص وطلبات المستودع وأوامر الشراء"
+          icon={<CartIcon />}
+        />
+      )}
 
       <div className="grow" />
       <EnableNotifications vapidPublicKey={vapidPublicKey} />
@@ -310,9 +318,21 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
   // المواد الأولية لأمين المستودع بس (الإخراج ما بيفتح صفحتها)
   const rawBelowMin = isStorekeeper ? (data?.rawBelowMin ?? []) : [];
   const belowMin = data?.belowMin ?? [];
+  const arriving = isStorekeeper ? (data?.purchaseArriving ?? 0) : 0;
 
   return (
     <>
+      {arriving > 0 && (
+        <Link
+          href="/factory/raw/move"
+          className="flex items-center gap-3 rounded-[14px] border border-info bg-info-soft px-3.5 py-2.5 text-info-text"
+        >
+          <TruckIcon size={24} />
+          <strong className="text-[15px]">
+            جاي من الموردين اليوم: {arriving === 1 ? "أمر شراء واحد" : `${arriving} أوامر شراء`}
+          </strong>
+        </Link>
+      )}
       {(lastDay.length > 0 || rawBelowMin.length > 0 || belowMin.length > 0) && (
         <section aria-label="تنبيهات" className="flex flex-col gap-2">
           {lastDay.length > 0 && (
@@ -534,6 +554,13 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
               href="/factory/raw/requests"
               title="مواد خام للفروع"
               icon={<CartIcon size={24} />}
+            />
+            <TaskLink
+              variant="tile"
+              href="/factory/raw/purchase"
+              title="طلبات الشراء"
+              icon={<ClipboardIcon size={24} />}
+              aside={<Badge n={data?.purchaseRequestsOpen ?? 0} />}
             />
           </TileGroup>
         </>

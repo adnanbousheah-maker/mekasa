@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { canReadAll, getCurrentStaff } from "@/features/auth/session";
+import { canPurchase, canReadAll, getCurrentStaff } from "@/features/auth/session";
 import { signedPhotoUrl } from "@/features/photos/queries";
 import { receiptInvoicePath } from "@/features/raw/queries";
 
@@ -7,7 +7,7 @@ import { receiptInvoicePath } from "@/features/raw/queries";
 // مش لكل فاتورة وقت فتح التقرير (10 ديسمبر، مشان السرعة).
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const staff = await getCurrentStaff();
-  if (!staff || !canReadAll(staff)) return new NextResponse("Not found", { status: 404 });
+  if (!staff || !(canReadAll(staff) || canPurchase(staff))) return new NextResponse("Not found", { status: 404 });
   const { id } = await params;
   const movementId = Number(id);
   if (!Number.isSafeInteger(movementId) || movementId <= 0) {

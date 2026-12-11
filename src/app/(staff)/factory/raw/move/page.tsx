@@ -7,6 +7,8 @@ import { RawMoveForm } from "@/features/raw/components/RawMoveForm";
 import { listRawMaterials } from "@/features/raw/queries";
 import { listOptions } from "@/features/lists/queries";
 import { usableOptions } from "@/features/lists/types";
+import { listPurchaseOrders } from "@/features/purchasing/queries";
+import { OPEN_ORDER_STATUSES } from "@/features/purchasing/logic";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -25,7 +27,24 @@ async function RawMove({ searchParams }: { searchParams: SearchParams }) {
   if (staff.location?.kind !== "factory" || !staff.roles.includes("storekeeper")) {
     return <NotForYou title="حركة مواد أولية" text="المواد الأولية لأمين المستودع." />;
   }
-  const [materials, supplierOptions] = await Promise.all([listRawMaterials(), listOptions("suppliers")]);
+  const [materials, supplierOptions, orders] = await Promise.all([
+    listRawMaterials(),
+    listOptions("suppliers"),
+    listPurchaseOrders({ statuses: OPEN_ORDER_STATUSES, limit: 30 }),
+  ]);
+  const openOrders = orders.map((o) => ({
+    id: o.id,
+    number: o.number,
+    supplierName: o.supplierName,
+    expectedOn: o.expectedOn,
+    lines: o.lines.map((l) => ({
+      materialId: l.materialId,
+      qtyBase: l.qtyBase,
+      received: l.received,
+      unitId: l.unitId,
+      factor: l.factor,
+    })),
+  }));
   const suppliers = usableOptions(supplierOptions, staff.roles).map((s) => s.name);
   return (
     <StaffScreen>
@@ -34,7 +53,12 @@ async function RawMove({ searchParams }: { searchParams: SearchParams }) {
         subtitle="ضيف كل المواد اللي وصلت بنفس الفاتورة"
         backHref="/factory/raw"
       />
-      <RawMoveForm key={new Date().toISOString()} materials={materials} suppliers={suppliers} />
+      <RawMoveForm
+        key={new Date().toISOString()}
+        materials={materials}
+        suppliers={suppliers}
+        openOrders={openOrders}
+      />
     </StaffScreen>
   );
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { purchasingAttention } from "@/features/purchasing/queries";
 import { linesSummary } from "@/features/orders/logic";
 import { loadDocuments } from "@/features/orders/queries";
 import { amount } from "@/features/raw/logic";
@@ -79,6 +80,7 @@ export const loadOverviewData = cache(async () => {
     belowMin,
     staff,
     tasks,
+    purchasing,
   ] = await Promise.all([
     listReportLocations(),
     listReportProducts(),
@@ -95,6 +97,7 @@ export const loadOverviewData = cache(async () => {
     belowMinByLocation(),
     listStaff(),
     getFeatures().then((f) => (f.tasks ? allTasksToday() : [])),
+    purchasingAttention(today, now),
   ]);
   return {
     now,
@@ -114,6 +117,7 @@ export const loadOverviewData = cache(async () => {
     belowMin,
     staff,
     tasks,
+    purchasing,
   };
 });
 
@@ -134,6 +138,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
     alertHours,
     raw,
     belowMin,
+    purchasing,
   } = data;
   const alerts: Alert[] = [];
   for (const d of docs.dispatches.filter(
@@ -175,6 +180,26 @@ export function buildAlerts(data: OverviewData): Alert[] {
         .join(" · "),
       action: "شوف",
       href: "/admin/raw?low=1",
+    });
+  }
+  for (const o of purchasing.lateOrders) {
+    alerts.push({
+      area: "raw",
+      tone: "danger",
+      title: `أمر شراء ${o.number} متأخر`,
+      sub: `${o.supplierName} · كان لازم يوصل ${formatLongDate(o.expectedOn)}`,
+      action: "شوف",
+      href: `/purchasing/orders/${o.id}`,
+    });
+  }
+  for (const r of purchasing.urgentUnseen) {
+    alerts.push({
+      area: "raw",
+      tone: "warn",
+      title: "طلب شراء عاجل من المستودع ما انشاف",
+      sub: `من ${formatClock(new Date(r.requestedAt))} · ${r.materials.slice(0, 3).join("، ")}`,
+      action: "شوف",
+      href: `/purchasing/requests/${r.id}`,
     });
   }
   for (const r of docs.requests.filter((r) => r.status === "pending_approval")) {

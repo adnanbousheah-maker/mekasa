@@ -8,6 +8,16 @@ import { recordRawReceiptAction } from "../actions";
 import { amount } from "../logic";
 import type { RawMaterialRow } from "../queries";
 import { guardNetwork } from "@/lib/network";
+import { remainingEntry } from "@/features/purchasing/logic";
+
+/** أمر شراء مفتوح (انبعت للمورد) بأسطره، للاستلام عليه. */
+export interface OpenPurchaseOrder {
+  id: string;
+  number: string;
+  supplierName: string;
+  expectedOn: string | null;
+  lines: { materialId: string; qtyBase: number; received: number; unitId: string | null; factor: number }[];
+}
 
 const chip = (on: boolean) =>
   `h-11 rounded-full px-4 text-sm ${on ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`;
@@ -23,9 +33,11 @@ const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.cha
 export function RawMoveForm({
   materials,
   suppliers = [],
+  openOrders = [],
 }: {
   materials: RawMaterialRow[];
   suppliers?: string[];
+  openOrders?: OpenPurchaseOrder[];
 }) {
   const router = useRouter();
   const [lines, setLines] = useState<Line[]>([]);
@@ -33,6 +45,8 @@ export function RawMoveForm({
   const [supplier, setSupplier] = useState("");
   const [invoice, setInvoice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [order, setOrder] = useState<OpenPurchaseOrder | null>(null);
+  const [over, setOver] = useState(false);
   const [isSaving, startTransition] = useTransition();
   const byId = new Map(materials.map((m) => [m.id, m]));
 
@@ -48,21 +62,69 @@ export function RawMoveForm({
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const valid = lines.length > 0 && lines.every((l) => toNumber(l.qty) > 0);
 
-  const submit = () =>
+  // الاستلام على أمر: الأسطر بتتعبّى بالباقي من كل مادة، والعامل بيعدّلها للي وصل فعلاً
+  const pickOrder = (o: OpenPurchaseOrder | null) => {
+    setOrder(o);
+    setError(null);
+    if (!o) return;
+    setSupplier(o.supplierName);
+    setLines(
+      o.lines
+        .filter((l) => l.qtyBase - l.received > 1e-6 && byId.has(l.materialId))
+        .map((l, i) => {
+          const rest = remainingEntry(l);
+          return { key: Date.now() + i, materialId: l.materialId, unitId: rest.unitId, qty: String(rest.qty) };
+        }),
+    );
+  };
+
+  const submit = (confirmOver = false) =>
     startTransition(() =>
       guardNetwork(async () => {
+        setOver(false);
         const result = await recordRawReceiptAction({
           lines: lines.map((l) => ({ materialId: l.materialId, unitId: l.unitId, qty: toNumber(l.qty) })),
           supplierName: supplier,
           invoicePhotoPath: invoice,
+          purchaseOrderId: order?.id ?? null,
+          confirmOver,
         });
-        if (result.status === "error") setError(result.message);
+        if (result.status === "over") setOver(true);
+        else if (result.status === "error") setError(result.message);
         else router.replace("/factory/raw?saved=1");
       }, setError),
     );
 
   return (
     <div className="flex grow flex-col gap-5">
+      {openOrders.length > 0 && (
+        <section aria-label="أوامر الشراء المفتوحة" className="flex flex-col gap-2">
+          <span className="text-[15px] font-semibold">
+            {order ? `عم تستلم على ${order.number}` : "في أوامر شراء جاية. وصل واحد منهم؟"}
+          </span>
+          <div className="flex flex-col gap-2">
+            {openOrders.map((o) => {
+              const on = order?.id === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickOrder(on ? null : o)}
+                  className={`flex min-h-12 flex-wrap items-center justify-between gap-x-3 rounded-xl px-3.5 py-2 text-start text-[15px] ${on ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`}
+                >
+                  <span>
+                    <b>{o.number}</b> · {o.supplierName}
+                  </span>
+                  <span className="text-sm text-muted">
+                    {on ? "✓ كبسة بتشيله" : o.expectedOn ? `بيوصل ${o.expectedOn}` : "استلم عليه"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <ul className="flex flex-col gap-3" aria-label="المواد المستلمة">
         {lines.map((l) => {
           const m = byId.get(l.materialId)!;
@@ -178,11 +240,34 @@ export function RawMoveForm({
       <button
         type="button"
         disabled={isSaving || !valid}
-        onClick={submit}
+        onClick={() => submit()}
         className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
       >
         {isSaving ? "لحظة…" : lines.length > 1 ? `سجّل استلام ${lines.length} مواد` : "سجّل الاستلام"}
       </button>
+
+      <Dialog open={over} onClose={() => setOver(false)} title="وصل أكثر من المطلوب">
+        <p className="text-[15px]">
+          في مادة وصل منها أكثر من اللي بأمر الشراء {order?.number}. تأكد من الكمية، وإذا صح كمّل.
+        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => submit(true)}
+            className="h-12 rounded-xl bg-ink font-semibold text-white disabled:opacity-40"
+          >
+            أكيد، وصل هيك
+          </button>
+          <button
+            type="button"
+            onClick={() => setOver(false)}
+            className="h-12 rounded-xl border border-line-strong font-semibold"
+          >
+            ارجع وعدّل
+          </button>
+        </div>
+      </Dialog>
 
       <Dialog open={picking} onClose={() => setPicking(false)} title="اختار المادة">
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">

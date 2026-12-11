@@ -15,6 +15,8 @@ export interface ReceiptLineInput {
   invoicePath: string | null;
   byId: string | null;
   by: string;
+  // على أمر شراء (11 ديسمبر)
+  orderNumber?: string | null;
 }
 
 export interface Delivery {
@@ -26,24 +28,29 @@ export interface Delivery {
   supplierName: string | null;
   // رقم حركة فيها الفاتورة (للرابط)، أو null = بدون فاتورة
   invoiceMovementId: number | null;
+  orderNumber: string | null;
   lines: ReceiptLineInput[];
 }
 
 export type InvoiceFilter = "all" | "with" | "without";
+export type OrderFilter = "all" | "with" | "without";
 
 export interface ReceiptFilters {
   by: string;
   invoice: InvoiceFilter;
   supplier: string;
+  order: OrderFilter;
 }
 
 export function parseReceiptFilters(params: Record<string, string | string[] | undefined>): ReceiptFilters {
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
   const inv = one(params.inv);
+  const po = one(params.po);
   return {
     by: one(params.by).slice(0, 64),
     invoice: inv === "with" || inv === "without" ? inv : "all",
     supplier: one(params.sup).slice(0, 80),
+    order: po === "with" || po === "without" ? po : "all",
   };
 }
 
@@ -52,7 +59,7 @@ export function groupDeliveries(lines: ReceiptLineInput[]): Delivery[] {
   const byKey = new Map<string, Delivery>();
   const out: Delivery[] = [];
   for (const l of lines) {
-    const key = `${l.at}|${l.byId ?? ""}|${l.invoicePath ?? ""}|${l.supplierName ?? ""}`;
+    const key = `${l.at}|${l.byId ?? ""}|${l.invoicePath ?? ""}|${l.supplierName ?? ""}|${l.orderNumber ?? ""}`;
     let d = byKey.get(key);
     if (!d) {
       d = {
@@ -63,6 +70,7 @@ export function groupDeliveries(lines: ReceiptLineInput[]): Delivery[] {
         by: l.by,
         supplierName: l.supplierName,
         invoiceMovementId: l.invoicePath ? l.id : null,
+        orderNumber: l.orderNumber ?? null,
         lines: [],
       };
       byKey.set(key, d);
@@ -79,7 +87,8 @@ export function applyReceiptFilters(deliveries: Delivery[], f: ReceiptFilters): 
     (d) =>
       (!f.by || d.byId === f.by) &&
       (f.invoice === "all" || (f.invoice === "with") === (d.invoiceMovementId !== null)) &&
-      (!f.supplier || (f.supplier === "-" ? !d.supplierName : d.supplierName === f.supplier)),
+      (!f.supplier || (f.supplier === "-" ? !d.supplierName : d.supplierName === f.supplier)) &&
+      (f.order === "all" || (f.order === "with") === (d.orderNumber !== null)),
   );
 }
 

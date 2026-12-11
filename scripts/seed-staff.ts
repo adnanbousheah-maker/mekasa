@@ -15,7 +15,8 @@ type Role =
   | "dispatcher"
   | "storekeeper"
   | "packaging_keeper"
-  | "it_admin";
+  | "it_admin"
+  | "purchasing";
 
 interface TestStaff {
   fullName: string;
@@ -54,6 +55,7 @@ const TEST_STAFF: TestStaff[] = [
     roles: ["admin", "it_admin"],
     pin: "9753",
   },
+  { fullName: "رامي", phone: "962790000010", locationCode: null, roles: ["purchasing"], pin: "4826" },
 ];
 
 function requireEnv(name: string): string {

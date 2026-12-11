@@ -655,6 +655,7 @@ function receiptsSheet(deliveries: Delivery[]): ExcelSheet<ReceiptSheetRow> {
       { header: "مين استلم", value: (r) => r.d.by, width: 18 },
       { header: "المورد", value: (r) => r.d.supplierName ?? "" },
       { header: "فاتورة", value: (r) => (r.d.invoiceMovementId !== null ? "في" : "بدون") },
+      { header: "أمر الشراء", value: (r) => r.d.orderNumber ?? "" },
       { header: "المادة", value: (r) => r.l.materialName, width: 22 },
       {
         header: "انكتب",

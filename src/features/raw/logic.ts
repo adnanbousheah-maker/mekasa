@@ -58,6 +58,9 @@ export const rawReceiptSchema = z.object({
     .max(100),
   supplierName: z.string().trim().max(80).default(""),
   invoicePhotoPath: z.string().min(1).max(300).nullable().default(null),
+  // استلام على أمر شراء (11 ديسمبر)، و"وصل أكثر من المطلوب، أكيد؟"
+  purchaseOrderId: z.uuid().nullable().default(null),
+  confirmOver: z.boolean().default(false),
 });
 export type RawReceiptInput = z.input<typeof rawReceiptSchema>;
 

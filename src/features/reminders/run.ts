@@ -1,4 +1,5 @@
 import "server-only";
+import { alertPurchasing } from "@/features/purchasing/alerts";
 import { formatScheduleTime } from "@/features/settings/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { businessDate, countDay, isLastDayOfMonth } from "@/lib/time";
@@ -93,6 +94,14 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
     ["below_min", () => alertBelowMin(db, today, result)],
     ["missing_items", () => alertForgottenItems(db, now, result)],
     ["monthly", () => alertMonthlyCounts(db, now, countToday, reminderSettings, result)],
+    [
+      "purchasing",
+      async () => {
+        for (const s of await alertPurchasing(db, now, today)) {
+          result.sent.push({ kind: s.kind, scheduleId: today, recipients: s.recipients });
+        }
+      },
+    ],
   ] as const) {
     try {
       await run();

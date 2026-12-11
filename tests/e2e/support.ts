@@ -13,6 +13,7 @@ export const PACKAGING = { phone: "0790000006", pin: "4826", name: "مازن" };
 export const MANAGER = { phone: "0790000007", pin: "5172", name: "سليم" };
 export const BRANCH_MANAGER = { phone: "0790000008", pin: "6284", name: "هالة" };
 export const IT_ADMIN = { phone: "0790000009", pin: "9753", name: "Adnan IT" };
+export const PURCHASING = { phone: "0790000010", pin: "4826", name: "رامي" };
 
 /** مفتاح المهام المتكررة (IT). بالسيرفس رول، فمسموح. */
 export async function setTasksFeature(on: boolean) {

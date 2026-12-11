@@ -90,6 +90,12 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
             >
               تقرير الاستلامات
             </Link>
+            <Link
+              href="/purchasing"
+              className="flex h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold"
+            >
+              المشتريات
+            </Link>
             <ExportButton href={`/admin/export/raw${query ? `?${query}` : ""}`} />
             {editor && <RawImportButton />}
             {editor && <NewMaterialButton />}

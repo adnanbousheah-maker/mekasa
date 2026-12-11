@@ -1566,6 +1566,382 @@ export type Database = {
           },
         ];
       };
+      purchase_order_lines: {
+        Row: {
+          entered_qty: number;
+          entered_unit_id: string | null;
+          id: string;
+          material_id: string;
+          order_id: string;
+          qty_base: number;
+          request_line_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          entered_qty: number;
+          entered_unit_id?: string | null;
+          id?: string;
+          material_id: string;
+          order_id: string;
+          qty_base: number;
+          request_line_id?: string | null;
+        };
+        Update: {
+          entered_qty?: number;
+          entered_unit_id?: string | null;
+          id?: string;
+          material_id?: string;
+          order_id?: string;
+          qty_base?: number;
+          request_line_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_lines_entered_unit_id_fkey";
+            columns: ["entered_unit_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_material_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_order_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_order_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "purchase_order_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_raw_stock";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "purchase_order_lines_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_order_lines_request_line_id_fkey";
+            columns: ["request_line_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_request_lines";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      purchase_orders: {
+        Row: {
+          closed_at: string | null;
+          closed_by: string | null;
+          closed_reason: string | null;
+          created_at: string;
+          created_by: string;
+          expected_on: string | null;
+          id: string;
+          location_id: string;
+          note: string | null;
+          number: string;
+          sent_at: string | null;
+          sent_by: string | null;
+          status: string;
+          supplier_name: string;
+          supplier_option_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          closed_reason?: string | null;
+          created_at?: string;
+          created_by: string;
+          expected_on?: string | null;
+          id?: string;
+          location_id: string;
+          note?: string | null;
+          number?: string;
+          sent_at?: string | null;
+          sent_by?: string | null;
+          status?: string;
+          supplier_name: string;
+          supplier_option_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          closed_reason?: string | null;
+          created_at?: string;
+          created_by?: string;
+          expected_on?: string | null;
+          id?: string;
+          location_id?: string;
+          note?: string | null;
+          number?: string;
+          sent_at?: string | null;
+          sent_by?: string | null;
+          status?: string;
+          supplier_name?: string;
+          supplier_option_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_sent_by_fkey";
+            columns: ["sent_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_sent_by_fkey";
+            columns: ["sent_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_supplier_option_id_fkey";
+            columns: ["supplier_option_id"];
+            isOneToOne: false;
+            referencedRelation: "lookup_options";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_supplier_option_id_fkey";
+            columns: ["supplier_option_id"];
+            isOneToOne: false;
+            referencedRelation: "v_lookup_options";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      purchase_request_lines: {
+        Row: {
+          entered_qty: number;
+          entered_unit_id: string | null;
+          id: string;
+          material_id: string;
+          note: string | null;
+          qty_base: number;
+          request_id: string;
+          stock_at_request: number | null;
+          urgent: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          entered_qty: number;
+          entered_unit_id?: string | null;
+          id?: string;
+          material_id: string;
+          note?: string | null;
+          qty_base: number;
+          request_id: string;
+          stock_at_request?: number | null;
+          urgent?: boolean;
+        };
+        Update: {
+          entered_qty?: number;
+          entered_unit_id?: string | null;
+          id?: string;
+          material_id?: string;
+          note?: string | null;
+          qty_base?: number;
+          request_id?: string;
+          stock_at_request?: number | null;
+          urgent?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_request_lines_entered_unit_id_fkey";
+            columns: ["entered_unit_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_material_units";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "purchase_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_raw_stock";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "purchase_request_lines_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      purchase_requests: {
+        Row: {
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          id: string;
+          location_id: string;
+          note: string | null;
+          requested_at: string;
+          requested_by: string;
+          seen_at: string | null;
+          seen_by: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          location_id: string;
+          note?: string | null;
+          requested_at?: string;
+          requested_by: string;
+          seen_at?: string | null;
+          seen_by?: string | null;
+          status?: string;
+        };
+        Update: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          location_id?: string;
+          note?: string | null;
+          requested_at?: string;
+          requested_by?: string;
+          seen_at?: string | null;
+          seen_by?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_requests_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_seen_by_fkey";
+            columns: ["seen_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_seen_by_fkey";
+            columns: ["seen_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       push_subscriptions: {
         Row: {
           auth_key: string;
@@ -1665,6 +2041,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "raw_materials";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_count_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
           },
           {
             foreignKeyName: "raw_count_lines_material_id_fkey";
@@ -1773,6 +2156,13 @@ export type Database = {
             foreignKeyName: "raw_material_units_material_id_fkey";
             columns: ["material_id"];
             isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_material_units_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
             referencedRelation: "v_raw_stock";
             referencedColumns: ["material_id"];
           },
@@ -1854,6 +2244,7 @@ export type Database = {
           material_id: string;
           movement_type: Database["public"]["Enums"]["raw_movement_type"];
           occurred_at: string;
+          purchase_order_line_id: string | null;
           qty_base: number;
           raw_count_line_id: string | null;
           raw_request_line_id: string | null;
@@ -1873,6 +2264,7 @@ export type Database = {
           material_id: string;
           movement_type: Database["public"]["Enums"]["raw_movement_type"];
           occurred_at: string;
+          purchase_order_line_id?: string | null;
           qty_base: number;
           raw_count_line_id?: string | null;
           raw_request_line_id?: string | null;
@@ -1891,6 +2283,7 @@ export type Database = {
           material_id?: string;
           movement_type?: Database["public"]["Enums"]["raw_movement_type"];
           occurred_at?: string;
+          purchase_order_line_id?: string | null;
           qty_base?: number;
           raw_count_line_id?: string | null;
           raw_request_line_id?: string | null;
@@ -1952,8 +2345,22 @@ export type Database = {
             foreignKeyName: "raw_movements_material_id_fkey";
             columns: ["material_id"];
             isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_movements_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
             referencedRelation: "v_raw_stock";
             referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_movements_purchase_order_line_id_fkey";
+            columns: ["purchase_order_line_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_order_lines";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "raw_movements_raw_count_line_id_fkey";
@@ -2015,6 +2422,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "raw_materials";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_request_lines_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
           },
           {
             foreignKeyName: "raw_request_lines_material_id_fkey";
@@ -3916,6 +4330,43 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      v_purchase_materials: {
+        Row: {
+          avg_daily_issue: number | null;
+          base_unit: string | null;
+          below_min: boolean | null;
+          category_id: string | null;
+          code: string | null;
+          days_left: number | null;
+          last_received_at: string | null;
+          last_supplier: string | null;
+          material_id: string | null;
+          min_qty: number | null;
+          name: string | null;
+          on_the_way: number | null;
+          qty_base: number | null;
+          requested: number | null;
+          requested_urgent: boolean | null;
+          sort_order: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "raw_materials_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "lookup_options";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_materials_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "v_lookup_options";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       v_raw_stock: {
         Row: {
           avg_daily_issue: number | null;
@@ -4291,8 +4742,11 @@ export type Database = {
           stock_pieces: number;
         }[];
       };
+      cancel_purchase_order: { Args: { p_id: string; p_reason?: string }; Returns: undefined };
+      cancel_purchase_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_raw_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_request: { Args: { p_request_id: string }; Returns: undefined };
+      close_purchase_order: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       close_request: {
         Args: { p_request_id: string };
         Returns: Database["public"]["Enums"]["request_status"];
@@ -4346,6 +4800,7 @@ export type Database = {
         };
         Returns: string;
       };
+      create_purchase_request: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       create_raw_request: { Args: { p_lines: Json; p_note?: string }; Returns: string };
       create_request: {
         Args: { p_letters?: string; p_lines: Json; p_missing?: Json; p_note?: string };
@@ -4366,6 +4821,7 @@ export type Database = {
         };
         Returns: string;
       };
+      decline_purchase_request: { Args: { p_note: string; p_request_id: string }; Returns: undefined };
       dispatch_raw_request: { Args: { p_lines: Json; p_request_id: string }; Returns: undefined };
       dispatch_round: { Args: { p_round: Json }; Returns: string[] };
       edit_request: {
@@ -4411,11 +4867,13 @@ export type Database = {
         Returns: string;
       };
       mark_notifications_read: { Args: { p_ids?: number[] }; Returns: number };
+      mark_purchase_request_seen: { Args: { p_request_id: string }; Returns: undefined };
       mark_request_out: { Args: { p_request_id: string }; Returns: undefined };
       monthly_count_done: {
         Args: { p_day: string; p_location_id: string; p_scope: string; p_slot_at: string };
         Returns: boolean;
       };
+      purchasing_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       receive_dispatch: { Args: { p_dispatch_id: string; p_lines: Json }; Returns: string };
       receive_remainder: {
         Args: { p_line_id: string; p_loose_pieces: number; p_whole_cakes: number };
@@ -4434,6 +4892,16 @@ export type Database = {
         Returns: number;
       };
       record_raw_receipt: {
+        Args: {
+          p_confirm_over?: boolean;
+          p_invoice_photo_path?: string;
+          p_lines: Json;
+          p_purchase_order_id?: string;
+          p_supplier_name?: string;
+        };
+        Returns: number;
+      };
+      record_raw_receipt_before_po: {
         Args: { p_invoice_photo_path?: string; p_lines: Json; p_supplier_name?: string };
         Returns: number;
       };
@@ -4502,6 +4970,17 @@ export type Database = {
         }[];
       };
       request_day_today: { Args: Record<PropertyKey, never>; Returns: string };
+      save_purchase_order: {
+        Args: {
+          p_expected_on: string;
+          p_id: string;
+          p_lines: Json;
+          p_note?: string;
+          p_supplier_name: string;
+        };
+        Returns: string;
+      };
+      send_purchase_order: { Args: { p_id: string }; Returns: undefined };
       set_factory_dispatch_without_stock: { Args: { p_on: boolean }; Returns: undefined };
       staff_edit_count: { Args: { p_count_id: string; p_lines: Json }; Returns: undefined };
       submit_count: {
@@ -4530,7 +5009,8 @@ export type Database = {
         | "general_manager"
         | "branch_manager"
         | "it_admin"
-        | "factory_manager";
+        | "factory_manager"
+        | "purchasing";
       count_method: "manual" | "photo";
       count_status: "draft" | "confirmed";
       discrepancy_resolution: "waste" | "review" | "resolved";
@@ -4556,7 +5036,9 @@ export type Database = {
         | "monthly_count_reminder"
         | "monthly_count_late"
         | "monthly_raw_reminder"
-        | "monthly_raw_late";
+        | "monthly_raw_late"
+        | "purchase_late"
+        | "purchase_shortages";
       product_kind: "cake" | "packaging" | "sauce";
       raw_movement_type: "opening_balance" | "receipt" | "issue" | "count_adjustment" | "admin_correction";
       request_status: "pending_approval" | "sent" | "dispatched" | "received" | "cancelled" | "partial";
@@ -4683,6 +5165,7 @@ export const Constants = {
         "branch_manager",
         "it_admin",
         "factory_manager",
+        "purchasing",
       ],
       count_method: ["manual", "photo"],
       count_status: ["draft", "confirmed"],
@@ -4711,6 +5194,8 @@ export const Constants = {
         "monthly_count_late",
         "monthly_raw_reminder",
         "monthly_raw_late",
+        "purchase_late",
+        "purchase_shortages",
       ],
       product_kind: ["cake", "packaging", "sauce"],
       raw_movement_type: ["opening_balance", "receipt", "issue", "count_adjustment", "admin_correction"],

@@ -10,6 +10,7 @@ export type Role =
   | "dispatcher"
   | "storekeeper"
   | "packaging_keeper"
+  | "purchasing"
   // سوبر أدمن IT: بينعطى من قاعدة البيانات بس، فمش بقائمة الأدوار اللي بتنختار (ROLES)
   | "it_admin";
 export type LocationKind = "factory" | "branch" | "returns_bin" | "packaging";
@@ -21,6 +22,7 @@ export const ROLES: readonly Role[] = [
   "dispatcher",
   "storekeeper",
   "packaging_keeper",
+  "purchasing",
   "general_manager",
   "admin",
 ];
@@ -34,6 +36,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   dispatcher: "الإخراج",
   storekeeper: "أمين المستودع",
   packaging_keeper: "أمين التغليف",
+  purchasing: "المشتريات",
   it_admin: "سوبر أدمن IT",
 };
 
@@ -45,13 +48,17 @@ export const ROLE_DESCRIPTIONS: Readonly<Record<Role, string>> = {
   dispatcher: "طلبات الفروع، الإخراج والتحويل، اختيار الدفعات.",
   storekeeper: "الإنتاج، المواد الأولية، جرد المصنع.",
   packaging_keeper: "مستودع التغليف: طلبات الفروع، الإخراج، الجرد. بينعطى لموظف بأي موقع.",
+  purchasing: "النواقص وشو استلم المستودع، طلبات الشراء وأوامر الشراء للموردين. بدون موقع.",
   admin: "كل شي، وتعديل الأرقام مع سبب.",
   it_admin: "صاحب النظام التقني: التصفير بفترة المعاينة والمزايا المخفية.",
 };
 
+// المشتريات متل المدير العام: بدون موقع (أو أي موقع إذا إله دور ثاني)
+const NO_LOCATION: readonly Role[] = ["admin", "general_manager", "it_admin", "purchasing"];
+
 // null = أي موقع (أمين التغليف بيشتغل بمستودع التغليف وين ما كان موقعه)
 const REQUIRED_KIND: Readonly<
-  Record<Exclude<Role, "admin" | "general_manager" | "it_admin">, LocationKind | null>
+  Record<Exclude<Role, "admin" | "general_manager" | "it_admin" | "purchasing">, LocationKind | null>
 > = {
   branch_staff: "branch",
   branch_manager: "branch",
@@ -69,9 +76,9 @@ export function roleLocationProblem(
   if (roles.length === 0) return "اختار دور واحد على الأقل";
 
   for (const role of roles) {
-    if (role === "admin" || role === "general_manager" || role === "it_admin") continue;
+    if (NO_LOCATION.includes(role)) continue;
     if (locationKind === null) return "اختار الموقع";
-    const required = REQUIRED_KIND[role];
+    const required = REQUIRED_KIND[role as keyof typeof REQUIRED_KIND];
     if (required !== null && locationKind !== required) {
       return required === "branch"
         ? `${ROLE_LABELS[role]} لازم يكون بفرع`

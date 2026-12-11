@@ -422,7 +422,7 @@ async function loadRawReceipts(supabase: Db, from: string, to: string): Promise<
   const { data: rec, error } = await supabase
     .from("raw_movements")
     .select(
-      "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name)",
+      "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name), order_line:purchase_order_lines(order:purchase_orders(number))",
     )
     .eq("movement_type", "receipt")
     // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
@@ -450,6 +450,7 @@ async function loadRawReceipts(supabase: Db, from: string, to: string): Promise<
       invoicePath: m.invoice_photo_path,
       byId: m.created_by,
       by: (m.created_by && nameOf.get(m.created_by)) || "",
+      orderNumber: m.order_line?.order.number ?? null,
     }))
     .filter((r) => r.day >= from && r.day <= to);
 }

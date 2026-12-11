@@ -15,6 +15,12 @@ describe("roleLocationProblem", () => {
     expect(roleLocationProblem(["admin", "storekeeper"], "factory")).toBeNull();
   });
 
+  it("lets purchasing work without a location, or next to another role", () => {
+    expect(roleLocationProblem(["purchasing"], null)).toBeNull();
+    expect(roleLocationProblem(["purchasing", "storekeeper"], "factory")).toBeNull();
+    expect(roleLocationProblem(["purchasing", "storekeeper"], null)).toBe("اختار الموقع");
+  });
+
   it("rejects branch staff at the factory", () => {
     expect(roleLocationProblem(["branch_staff"], "factory")).toBe("موظف فرع لازم يكون بفرع");
   });

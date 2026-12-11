@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdmin, requireStaff } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
+import { notifyPurchasing } from "@/features/purchasing/notify";
 import {
   newMaterialSchema,
   rawCountSchema,
@@ -15,12 +16,13 @@ import {
 } from "./logic";
 
 export type RawResult = { status: "error"; message: string } | { status: "done" };
+export type ReceiptResult = RawResult | { status: "over"; message: string };
 
 const fail = (message: string): RawResult => ({ status: "error", message });
 
 /** استلام كذا مادة من مورد، كلهم مع بعض أو ولا وحدة (record_raw_receipt). */
-export async function recordRawReceiptAction(input: RawReceiptInput): Promise<RawResult> {
-  await requireStaff();
+export async function recordRawReceiptAction(input: RawReceiptInput): Promise<ReceiptResult> {
+  const staff = await requireStaff();
   const parsed = rawReceiptSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
   const r = parsed.data;
@@ -29,12 +31,36 @@ export async function recordRawReceiptAction(input: RawReceiptInput): Promise<Ra
     p_lines: r.lines.map((l) => ({ material_id: l.materialId, unit_id: l.unitId, qty: l.qty })) as Json,
     p_supplier_name: r.supplierName || undefined,
     p_invoice_photo_path: r.invoicePhotoPath ?? undefined,
+    p_purchase_order_id: r.purchaseOrderId ?? undefined,
+    p_confirm_over: r.confirmOver,
   });
+  if (error?.hint === "more_than_ordered") {
+    return { status: "over", message: "وصل أكثر من المطلوب بأمر الشراء" };
+  }
+  if (error?.hint === "order_not_open") return fail("أمر الشراء مش مفتوح (وصل كله أو انسكّر). حدّث الصفحة.");
   if (error) {
     console.error("recordRawReceipt", error);
     return fail(
       error.code === "42501" ? "المواد الأولية لأمين المستودع" : "ما انحفظ الاستلام. جرب كمان مرة.",
     );
+  }
+  if (r.purchaseOrderId) {
+    const { data: order } = await supabase
+      .from("purchase_orders")
+      .select("number, status")
+      .eq("id", r.purchaseOrderId)
+      .maybeSingle();
+    if (order) {
+      await notifyPurchasing(
+        {
+          title: order.status === "received" ? `وصل ${order.number} كله` : `وصل جزء من ${order.number}`,
+          body: `${staff.fullName} استلم ${r.lines.length === 1 ? "مادة وحدة" : `${r.lines.length} مواد`}`,
+          url: `/purchasing/orders/${r.purchaseOrderId}`,
+          tag: `purchase-received-${r.purchaseOrderId}`,
+        },
+        { audiences: ["purchasing"], except: staff.id },
+      );
+    }
   }
   refresh();
   return { status: "done" };
