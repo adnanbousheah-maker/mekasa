@@ -4,12 +4,6 @@ import { countPhrase } from "@/lib/units";
 export const WASTE_REASONS = ["expired", "broken", "other"] as const;
 export type WasteReason = (typeof WASTE_REASONS)[number];
 
-export const WASTE_REASON_LABELS: Record<WasteReason, string> = {
-  expired: "انتهت",
-  broken: "انكسرت",
-  other: "غيره",
-};
-
 export const WASTE_PHOTO_LABEL = "صوّر التالف (إجباري)";
 export const WASTE_PHOTO_REQUIRED = "صوّر التالف أول";
 

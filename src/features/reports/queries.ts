@@ -560,10 +560,6 @@ export async function lastCountByLocation(): Promise<Map<string, CountListRow>> 
   return map;
 }
 
-export function yesterdayOf(todayIso: string): string {
-  return addDays(todayIso, -1);
-}
-
 // ─── المصنع والدفعات ─────────────────────────────────────────────────
 
 export interface FactoryMatrix {
