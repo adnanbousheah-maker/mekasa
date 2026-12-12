@@ -10,12 +10,13 @@ import type { RawMaterialRow } from "../queries";
 import { guardNetwork } from "@/lib/network";
 import { remainingEntry } from "@/features/purchasing/logic";
 
-/** أمر شراء مفتوح (انبعت للمورد) بأسطره، للاستلام عليه. */
+/** شراء من المشتريات لسا ما وصل كله، بأسطره، للاستلام عليه. */
 export interface OpenPurchaseOrder {
   id: string;
   number: string;
-  supplierName: string;
-  expectedOn: string | null;
+  /** يوم الشراء مكتوب (مثلاً "الخميس 11 ديسمبر") */
+  boughtOn: string;
+  createdBy: string;
   lines: { materialId: string; qtyBase: number; received: number; unitId: string | null; factor: number }[];
 }
 
@@ -67,13 +68,18 @@ export function RawMoveForm({
     setOrder(o);
     setError(null);
     if (!o) return;
-    setSupplier(o.supplierName);
+    setSupplier("");
     setLines(
       o.lines
         .filter((l) => l.qtyBase - l.received > 1e-6 && byId.has(l.materialId))
         .map((l, i) => {
           const rest = remainingEntry(l);
-          return { key: Date.now() + i, materialId: l.materialId, unitId: rest.unitId, qty: String(rest.qty) };
+          return {
+            key: Date.now() + i,
+            materialId: l.materialId,
+            unitId: rest.unitId,
+            qty: String(rest.qty),
+          };
         }),
     );
   };
@@ -98,9 +104,9 @@ export function RawMoveForm({
   return (
     <div className="flex grow flex-col gap-5">
       {openOrders.length > 0 && (
-        <section aria-label="أوامر الشراء المفتوحة" className="flex flex-col gap-2">
+        <section aria-label="مشتريات جاية" className="flex flex-col gap-2">
           <span className="text-[15px] font-semibold">
-            {order ? `عم تستلم على ${order.number}` : "في أوامر شراء جاية. وصل واحد منهم؟"}
+            {order ? `عم تستلم على شراء ${order.boughtOn}` : "في مشتريات جاية. وصل واحد منهم؟"}
           </span>
           <div className="flex flex-col gap-2">
             {openOrders.map((o) => {
@@ -114,11 +120,9 @@ export function RawMoveForm({
                   className={`flex min-h-12 flex-wrap items-center justify-between gap-x-3 rounded-xl px-3.5 py-2 text-start text-[15px] ${on ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`}
                 >
                   <span>
-                    <b>{o.number}</b> · {o.supplierName}
+                    <b>{o.boughtOn}</b> · {o.createdBy}
                   </span>
-                  <span className="text-sm text-muted">
-                    {on ? "✓ كبسة بتشيله" : o.expectedOn ? `بيوصل ${o.expectedOn}` : "استلم عليه"}
-                  </span>
+                  <span className="text-sm text-muted">{on ? "✓ كبسة بتشيله" : "استلم عليه"}</span>
                 </button>
               );
             })}
@@ -197,7 +201,7 @@ export function RawMoveForm({
       </button>
 
       <div className="flex flex-col gap-3">
-        {suppliers.length > 0 && (
+        {!order && suppliers.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] font-semibold">المورد (اختياري)</span>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="المورد">
@@ -216,18 +220,20 @@ export function RawMoveForm({
             </div>
           </div>
         )}
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[15px] font-semibold">
-            {suppliers.length > 0 ? "مورد ثاني (اكتبه)" : "المورد (اختياري)"}
-          </span>
-          <input
-            value={suppliers.includes(supplier) ? "" : supplier}
-            maxLength={80}
-            onChange={(e) => setSupplier(e.target.value)}
-            placeholder="اسم المورد"
-            className="h-12 rounded-xl border border-line-strong bg-surface px-3"
-          />
-        </label>
+        {!order && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[15px] font-semibold">
+              {suppliers.length > 0 ? "مورد ثاني (اكتبه)" : "المورد (اختياري)"}
+            </span>
+            <input
+              value={suppliers.includes(supplier) ? "" : supplier}
+              maxLength={80}
+              onChange={(e) => setSupplier(e.target.value)}
+              placeholder="اسم المورد"
+              className="h-12 rounded-xl border border-line-strong bg-surface px-3"
+            />
+          </label>
+        )}
         <PhotoPicker bucket="invoices" label="صورة الفاتورة (اختياري)" onUploaded={setInvoice} />
       </div>
 
@@ -248,7 +254,8 @@ export function RawMoveForm({
 
       <Dialog open={over} onClose={() => setOver(false)} title="وصل أكثر من المطلوب">
         <p className="text-[15px]">
-          في مادة وصل منها أكثر من اللي بأمر الشراء {order?.number}. تأكد من الكمية، وإذا صح كمّل.
+          في مادة وصل منها أكثر من اللي انشرى {order ? `يوم ${order.boughtOn}` : ""}. تأكد من الكمية، وإذا صح
+          كمّل.
         </p>
         <div className="mt-4 flex flex-col gap-2">
           <button

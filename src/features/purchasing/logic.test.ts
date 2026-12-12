@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   enteredAmount,
-  isLate,
   isShortage,
-  lastReceiptDays,
-  orderShareText,
-  purchaseOrderSchema,
-  purchaseRequestSchema,
+  isWaitingTooLong,
+  lineTotal,
+  money,
+  purchaseSchema,
+  purchaseTotal,
   remainingEntry,
   suggestOrder,
-  supplierPerformance,
 } from "./logic";
 
 const sack = { id: "11111111-1111-4111-8111-111111111111", name: "شوال", factor: 50 };
@@ -39,12 +38,12 @@ describe("suggestOrder", () => {
   });
 });
 
-describe("isLate / isShortage", () => {
-  it("late only when open and past the day", () => {
-    expect(isLate({ status: "sent", expectedOn: "2026-12-10" }, "2026-12-11")).toBe(true);
-    expect(isLate({ status: "partly_received", expectedOn: "2026-12-11" }, "2026-12-11")).toBe(false);
-    expect(isLate({ status: "received", expectedOn: "2026-12-01" }, "2026-12-11")).toBe(false);
-    expect(isLate({ status: "sent", expectedOn: null }, "2026-12-11")).toBe(false);
+describe("isWaitingTooLong / isShortage", () => {
+  it("waiting too long after 2 days when not all received", () => {
+    expect(isWaitingTooLong({ status: "sent", boughtOn: "2026-12-09" }, "2026-12-11")).toBe(true);
+    expect(isWaitingTooLong({ status: "partly_received", boughtOn: "2026-12-10" }, "2026-12-11")).toBe(false);
+    expect(isWaitingTooLong({ status: "received", boughtOn: "2026-12-01" }, "2026-12-11")).toBe(false);
+    expect(isWaitingTooLong({ status: "sent", boughtOn: null }, "2026-12-11")).toBe(false);
   });
   it("shortage when below min or 3 days left", () => {
     expect(isShortage({ belowMin: true, daysLeft: null })).toBe(true);
@@ -78,74 +77,31 @@ describe("text", () => {
     expect(enteredAmount({ qty: 3, unitName: "شوال" }, 150, "كيلو")).toContain("3 شوال");
     expect(enteredAmount({ qty: 3, unitName: null }, 12, "كيلو")).toContain("12");
   });
-  it("orderShareText", () => {
-    const text = orderShareText({
-      number: "PO-0001",
-      supplierName: "الأمل",
-      expectedOn: "2026-12-12",
-      note: "الصبح",
-      lines: [{ name: "سكر", qty: 3, unitName: "شوال", baseUnit: "كيلو" }],
-    });
-    expect(text).toContain("PO-0001");
-    expect(text).toContain("• سكر: 3 شوال");
-    expect(text).toContain("التوصيل: 2026-12-12");
-    expect(text).toContain("ملاحظة: الصبح");
+  it("money and totals", () => {
+    expect(money(12.5)).toBe("12.500 د.أ");
+    expect(lineTotal({ enteredQty: 3, unitPrice: 31.5 })).toBe(94.5);
+    expect(lineTotal({ enteredQty: 3, unitPrice: null })).toBeNull();
+    expect(
+      purchaseTotal([
+        { enteredQty: 2, unitPrice: 0.1 },
+        { enteredQty: 1, unitPrice: 0.2 },
+        { enteredQty: 5, unitPrice: null },
+      ]),
+    ).toBe(0.4);
   });
 });
 
-describe("supplierPerformance", () => {
-  it("counts orders, on time, late and fill rate", () => {
-    const stats = supplierPerformance(
-      [
-        {
-          supplierName: "أ",
-          status: "received",
-          expectedOn: "2026-12-05",
-          lastReceiptDay: "2026-12-05",
-          lines: [{ qtyBase: 10, received: 10 }],
-        },
-        {
-          supplierName: "أ",
-          status: "closed",
-          expectedOn: null,
-          lastReceiptDay: null,
-          lines: [{ qtyBase: 10, received: 5 }],
-        },
-        {
-          supplierName: "ب",
-          status: "sent",
-          expectedOn: "2026-12-01",
-          lastReceiptDay: null,
-          lines: [{ qtyBase: 4, received: 0 }],
-        },
-        { supplierName: "ج", status: "draft", expectedOn: null, lastReceiptDay: null, lines: [] },
-      ],
-      "2026-12-11",
-    );
-    expect(stats.map((s) => s.supplier)).toEqual(["أ", "ب"]);
-    expect(stats[0]).toMatchObject({ orders: 2, complete: 1, short: 1, onTime: 1, timed: 1, late: 0 });
-    expect(stats[0].fillRate).toBeCloseTo(0.75);
-    expect(stats[1]).toMatchObject({ orders: 1, late: 1, fillRate: 0 });
+describe("purchaseSchema", () => {
+  const line = { materialId: "6f1c2f9e-1d2b-4a3c-9e8f-0a1b2c3d4e5f", unitId: null, qty: 2, unitPrice: 3 };
+  it("needs a date, lines and a price", () => {
+    expect(purchaseSchema.safeParse({ boughtOn: "2026-12-11", lines: [line] }).success).toBe(true);
+    expect(purchaseSchema.safeParse({ boughtOn: "", lines: [line] }).success).toBe(false);
+    expect(purchaseSchema.safeParse({ boughtOn: "2026-12-11", lines: [] }).success).toBe(false);
+    expect(
+      purchaseSchema.safeParse({ boughtOn: "2026-12-11", lines: [{ ...line, unitPrice: 0 }] }).success,
+    ).toBe(false);
   });
-  it("lastReceiptDays keeps the latest day", () => {
-    const days = lastReceiptDays(
-      [{ id: "o", receipts: [{ at: "2026-12-02" }, { at: "2026-12-04" }, { at: "2026-12-03" }] }],
-      (at) => at,
-    );
-    expect(days.get("o")).toBe("2026-12-04");
-  });
-});
-
-describe("schemas", () => {
-  it("request needs lines", () => {
-    expect(purchaseRequestSchema.safeParse({ lines: [] }).success).toBe(false);
-  });
-  it("order needs a supplier", () => {
-    const r = purchaseOrderSchema.safeParse({
-      supplierName: "",
-      expectedOn: null,
-      lines: [{ materialId: sack.id, unitId: null, qty: 1 }],
-    });
-    expect(r.success).toBe(false);
+  it("rejects the same material twice", () => {
+    expect(purchaseSchema.safeParse({ boughtOn: "2026-12-11", lines: [line, line] }).success).toBe(false);
   });
 });

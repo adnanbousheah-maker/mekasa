@@ -143,7 +143,41 @@ select throws_ok(
 );
 select lives_ok(format($$ select public.decline_purchase_request(%L, 'في عنا كفاية') $$, (select id from ids where name = 'req2')), 'purchasing declines it');
 
+-- ─── 12 ديسمبر: المشتريات بيسجّل شو اشترى بالسعر ─────────────────────
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000062');
+select throws_ok(
+  format($$ select public.record_purchase('[{"material_id": "%s", "qty": 1, "unit_price": 1}]', public.amman_today()) $$, (select id from ids where name = 'sugar')),
+  '42501', null, 'the storekeeper does not record purchases'
+);
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000061');
+select throws_like(
+  format($$ select public.record_purchase('[{"material_id": "%s", "qty": 1}]', public.amman_today()) $$, (select id from ids where name = 'sugar')),
+  'the price is required', 'every material needs a price'
+);
+select throws_like(
+  format($$ select public.record_purchase('[{"material_id": "%s", "qty": 1, "unit_price": 1}]', public.amman_today() + 1) $$, (select id from ids where name = 'sugar')),
+  'the purchase date is not valid', 'a purchase is not in the future'
+);
+insert into ids values ('buy', public.record_purchase(
+  format('[{"material_id": "%s", "unit_id": "%s", "qty": 2, "unit_price": 31.5}]',
+    (select id from ids where name = 'sugar'), (select id from ids where name = 'sack'))::jsonb,
+  public.amman_today() - 1));
+select is(
+  (select row(o.status, o.bought_on, l.qty_base, l.unit_price)::text from public.purchase_orders o
+   join public.purchase_order_lines l on l.order_id = o.id where o.id = (select id from ids where name = 'buy')),
+  row('sent', public.amman_today() - 1, 100::numeric(12,3), 31.5::numeric(12,3))::text,
+  'the purchase waits for receiving, with its day and price'
+);
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000062');
+select lives_ok(
+  format($$ select public.record_raw_receipt('[{"material_id": "%s", "unit_id": "%s", "qty": 2}]', null, null, %L) $$,
+    (select id from ids where name = 'sugar'), (select id from ids where name = 'sack'), (select id from ids where name = 'buy')),
+  'the storekeeper receives the purchase'
+);
+select is((select status from public.purchase_orders where id = (select id from ids where name = 'buy')), 'received', 'the purchase is received');
+
 select tests.as_postgres();
+select ok(not has_function_privilege('anon', 'public.record_purchase(jsonb, date, text)', 'execute'), 'anon cannot record purchases');
 select ok(not has_function_privilege('authenticated', 'public.record_raw_receipt_before_po(jsonb, text, text)', 'execute'), 'the old receipt function is closed');
 
 select * from finish();

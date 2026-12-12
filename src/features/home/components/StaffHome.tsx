@@ -555,13 +555,6 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
               title="مواد خام للفروع"
               icon={<CartIcon size={24} />}
             />
-            <TaskLink
-              variant="tile"
-              href="/factory/raw/purchase"
-              title="طلبات الشراء"
-              icon={<ClipboardIcon size={24} />}
-              aside={<Badge n={data?.purchaseRequestsOpen ?? 0} />}
-            />
           </TileGroup>
         </>
       )}

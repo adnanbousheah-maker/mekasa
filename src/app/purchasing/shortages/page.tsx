@@ -9,7 +9,7 @@ import { purchaseMaterials } from "@/features/purchasing/queries";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-// النواقص: تحت الحد الأدنى أو بيكفي 3 أيام أو أقل، مع اللي بالطريق والمطلوب من المستودع
+// النواقص: تحت الحد الأدنى أو بيكفي 3 أيام أو أقل، مع اللي بالطريق
 export default function ShortagesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<StaffLoading />}>
@@ -50,7 +50,7 @@ async function Shortages({ searchParams }: { searchParams: SearchParams }) {
       </nav>
       {shown.length === 0 && <p className="text-center text-muted">ما في نواقص هلا ✓</p>}
       {canPurchase(staff) && shown.length > 0 && (
-        <p className="text-[13px] text-muted">علّم على المواد واعمل منهم أمر شراء لمورد واحد.</p>
+        <p className="text-[13px] text-muted">علّم على المواد اللي رح تشتريها وسجّل الشراء.</p>
       )}
       <ShortageList materials={shown} canOrder={canPurchase(staff)} />
     </StaffScreen>

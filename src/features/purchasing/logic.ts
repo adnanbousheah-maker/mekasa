@@ -1,22 +1,12 @@
-// المشتريات (11 ديسمبر، docs/plan-2026-12-11-purchasing.md): الحسابات اللي ما بتحتاج قاعدة البيانات.
+// المشتريات (12 ديسمبر، مبسّطة): المشتريات بيسجّل شو اشترى بالسعر، وأمين المستودع بيستلم عليه.
 import { z } from "zod";
 import { amount } from "@/features/raw/logic";
 
-export type RequestStatus = "sent" | "seen" | "ordered" | "partly_ordered" | "declined" | "cancelled";
 export type OrderStatus = "draft" | "sent" | "partly_received" | "received" | "closed" | "cancelled";
-
-export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
-  sent: "انبعت",
-  seen: "انشاف",
-  ordered: "انعمل أمر شراء",
-  partly_ordered: "انعمل أمر لجزء منه",
-  declined: "انرفض",
-  cancelled: "انلغى",
-};
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   draft: "مسودة",
-  sent: "انبعت للمورد",
+  sent: "بانتظار الاستلام",
   partly_received: "وصل جزء",
   received: "وصل كله",
   closed: "انسكّر",
@@ -24,13 +14,6 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const OPEN_ORDER_STATUSES: readonly OrderStatus[] = ["sent", "partly_received"];
-
-/** الأمر فات يوم وصوله وما وصل كله (today بتاريخ عمّان). */
-export function isLate(o: { status: OrderStatus; expectedOn: string | null }, today: string): boolean {
-  return (
-    (o.status === "sent" || o.status === "partly_received") && o.expectedOn !== null && o.expectedOn < today
-  );
-}
 
 export type Pack = { id: string; name: string; factor: number };
 
@@ -40,8 +23,8 @@ export function isShortage(m: { belowMin: boolean; daysLeft: number | null }): b
 }
 
 /**
- * الكمية المقترحة لأمر الشراء (قرار صاحب المشروع): الحد الأدنى × 2 − الموجود − اللي بالطريق،
- * مقرّبة لفوق لتعبئة كاملة (أكبر تعبئة فعّالة)، أو بالوحدة الأساسية إذا ما في تعبئة.
+ * الكمية المقترحة للشراء: الحد الأدنى × 2 − الموجود − اللي بالطريق، مقرّبة لفوق لتعبئة كاملة
+ * (أكبر تعبئة فعّالة)، أو بالوحدة الأساسية إذا ما في تعبئة.
  */
 export function suggestOrder(
   m: { minQty: number; qty: number; onTheWay: number },
@@ -72,7 +55,22 @@ export function enteredAmount(
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** الباقي من سطر أمر بنفس تعبئته: إذا الباقي عدد كامل من التعبئة، وإلا بالوحدة الأساسية. */
+/** "12.500 د.أ" (الدينار بثلاث خانات). */
+export function money(n: number): string {
+  return `${n.toFixed(3)} د.أ`;
+}
+
+/** سعر السطر = الكمية اللي انكتبت × سعر الوحدة. */
+export function lineTotal(l: { enteredQty: number; unitPrice: number | null }): number | null {
+  return l.unitPrice === null ? null : round3(l.enteredQty * l.unitPrice);
+}
+
+/** مجموع الشراء (الأسطر اللي إلها سعر). */
+export function purchaseTotal(lines: { enteredQty: number; unitPrice: number | null }[]): number {
+  return round3(lines.reduce((sum, l) => sum + (lineTotal(l) ?? 0), 0));
+}
+
+/** الباقي من سطر بنفس تعبئته: إذا الباقي عدد كامل من التعبئة، وإلا بالوحدة الأساسية. */
 export function remainingEntry(line: {
   qtyBase: number;
   received: number;
@@ -87,143 +85,35 @@ export function remainingEntry(line: {
   return { unitId: null, qty: rest };
 }
 
-export interface ShareLine {
-  name: string;
-  qty: number;
-  unitName: string | null;
-  baseUnit: string;
-}
-
-/** نص جاهز للواتساب (المشاركة من الجوال، بدون خدمة خارجية). */
-export function orderShareText(order: {
-  number: string;
-  supplierName: string;
-  expectedOn: string | null;
-  note: string | null;
-  lines: ShareLine[];
-}): string {
-  const rows = order.lines.map((l) => `• ${l.name}: ${fmt(l.qty)} ${l.unitName ?? l.baseUnit}`);
-  return [
-    `مرحبا ${order.supplierName}،`,
-    `طلبية ميكاسا ${order.number}:`,
-    ...rows,
-    ...(order.expectedOn ? [`التوصيل: ${order.expectedOn}`] : []),
-    ...(order.note ? [`ملاحظة: ${order.note}`] : []),
-    "شكراً",
-  ].join("\n");
+/** اشترى من يومين أو أكثر وما وصل كله (today بتاريخ عمّان). */
+export function isWaitingTooLong(
+  o: { status: OrderStatus; boughtOn: string | null },
+  today: string,
+  days = 2,
+): boolean {
+  if (o.status !== "sent" && o.status !== "partly_received") return false;
+  if (!o.boughtOn) return false;
+  const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  return o.boughtOn <= cutoff;
 }
 
 // ─── المدخلات ────────────────────────────────────────────────────────
-const lineSchema = z.object({
-  materialId: z.uuid(),
-  unitId: z.uuid().nullable(),
-  qty: z.number().positive("الكمية لازم تكون أكثر من صفر").max(100000),
-});
-
-export const purchaseRequestSchema = z.object({
+export const purchaseSchema = z.object({
+  boughtOn: z.iso.date("اختار يوم الشراء"),
+  note: z.string().trim().max(300).optional(),
   lines: z
     .array(
-      lineSchema.extend({
-        urgent: z.boolean().default(false),
-        note: z.string().trim().max(200).optional(),
+      z.object({
+        materialId: z.uuid(),
+        unitId: z.uuid().nullable(),
+        qty: z.number().positive("الكمية لازم تكون أكثر من صفر").max(100000),
+        unitPrice: z.number().positive("اكتب سعر كل مادة").max(100000),
       }),
     )
-    .min(1, "اختار مادة وحدة على الأقل")
-    .max(100),
-  note: z.string().trim().max(300).optional(),
-});
-export type PurchaseRequestInput = z.input<typeof purchaseRequestSchema>;
-
-export const purchaseOrderSchema = z.object({
-  id: z.uuid().nullable(),
-  supplierName: z.string().trim().min(1, "اختار المورد").max(80),
-  expectedOn: z.iso.date().nullable(),
-  note: z.string().trim().max(300).optional(),
-  lines: z
-    .array(lineSchema.extend({ requestLineId: z.uuid().nullable().optional() }))
     .min(1, "ضيف مادة وحدة على الأقل")
-    .max(100),
+    .max(100)
+    .refine((ls) => new Set(ls.map((l) => l.materialId)).size === ls.length, "نفس المادة مكررة"),
 });
-export type PurchaseOrderInput = z.input<typeof purchaseOrderSchema>;
+export type PurchaseInput = z.input<typeof purchaseSchema>;
 
 export const reasonSchema = z.string().trim().min(3, "اكتب السبب (3 أحرف على الأقل)").max(300);
-
-export interface SupplierStats {
-  supplier: string;
-  orders: number;
-  // وصل كله
-  complete: number;
-  // انسكّر ناقص
-  short: number;
-  // وصل كله بيوم الوصول أو قبله (من اللي إلهم يوم وصول ووصلوا)
-  onTime: number;
-  timed: number;
-  // لسا مفتوح وفات يومه
-  late: number;
-  // نسبة اللي وصل من المطلوب (0–1)
-  fillRate: number;
-}
-
-/**
- * أداء الموردين من أوامرهم (بدون المسودات والملغية): كم أمر، كم وصل كامل، كم انسكّر ناقص، بوقته،
- * والمتأخر هلا، ونسبة اللي وصل من المطلوب. `lastReceiptDay` = يوم آخر استلام على الأمر (عمّان).
- */
-export function supplierPerformance(
-  orders: {
-    supplierName: string;
-    status: OrderStatus;
-    expectedOn: string | null;
-    lastReceiptDay: string | null;
-    lines: { qtyBase: number; received: number }[];
-  }[],
-  today: string,
-): SupplierStats[] {
-  const by = new Map<string, SupplierStats & { ordered: number; got: number }>();
-  for (const o of orders) {
-    if (o.status === "draft" || o.status === "cancelled") continue;
-    const s = by.get(o.supplierName) ?? {
-      supplier: o.supplierName,
-      orders: 0,
-      complete: 0,
-      short: 0,
-      onTime: 0,
-      timed: 0,
-      late: 0,
-      fillRate: 0,
-      ordered: 0,
-      got: 0,
-    };
-    s.orders += 1;
-    if (o.status === "received") s.complete += 1;
-    if (o.status === "closed") s.short += 1;
-    if (isLate(o, today)) s.late += 1;
-    if (o.status === "received" && o.expectedOn && o.lastReceiptDay) {
-      s.timed += 1;
-      if (o.lastReceiptDay <= o.expectedOn) s.onTime += 1;
-    }
-    for (const l of o.lines) {
-      s.ordered += l.qtyBase;
-      s.got += Math.min(l.received, l.qtyBase);
-    }
-    by.set(o.supplierName, s);
-  }
-  return [...by.values()]
-    .map(({ ordered, got, ...s }) => ({ ...s, fillRate: ordered > 0 ? got / ordered : 0 }))
-    .sort((a, b) => b.orders - a.orders || a.supplier.localeCompare(b.supplier, "ar"));
-}
-
-/** آخر يوم وصل فيه شي على الأمر (يوم عمّان). */
-export function lastReceiptDays(
-  orders: { id: string; receipts: { at: string }[] }[],
-  dayOf: (at: string) => string,
-): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const o of orders) {
-    for (const r of o.receipts) {
-      const day = dayOf(r.at);
-      if (!out.has(o.id) || out.get(o.id)! < day) out.set(o.id, day);
-    }
-  }
-  return out;
-}
-

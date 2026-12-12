@@ -5,7 +5,7 @@ import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { canPurchase, requirePurchasing } from "@/features/auth/session";
 import { OrderActions } from "@/features/purchasing/components/OrderActions";
 import { OrderStatusBadge } from "@/features/purchasing/components/OrderBits";
-import { enteredAmount, isLate, orderShareText } from "@/features/purchasing/logic";
+import { enteredAmount, isWaitingTooLong, lineTotal, money, purchaseTotal } from "@/features/purchasing/logic";
 import { getPurchaseOrder } from "@/features/purchasing/queries";
 import { amount } from "@/features/raw/logic";
 import { businessDate, formatDateTime, formatLongDate } from "@/lib/time";
@@ -13,7 +13,7 @@ import { businessDate, formatDateTime, formatLongDate } from "@/lib/time";
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-// أمر شراء: انطلب، وصل، باقي، والاستلامات عليه
+// شراء: شو انشرى وبقديش، وشو وصل للمستودع وإيمتى
 export default function OrderPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
     <Suspense fallback={<StaffLoading />}>
@@ -28,26 +28,15 @@ async function Order({ params, searchParams }: { params: Params; searchParams: S
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const order = await getPurchaseOrder(id);
   if (!order) notFound();
-  const late = isLate(order, businessDate(new Date()));
-  const shareText = orderShareText({
-    number: order.number,
-    supplierName: order.supplierName,
-    expectedOn: order.expectedOn ? formatLongDate(order.expectedOn) : null,
-    note: order.note,
-    lines: order.lines.map((l) => ({
-      name: l.materialName,
-      qty: l.unitId ? l.enteredQty : l.qtyBase,
-      unitName: l.unitName,
-      baseUnit: l.baseUnit,
-    })),
-  });
+  const late = isWaitingTooLong(order, businessDate(new Date()));
+  const total = purchaseTotal(order.lines);
   const tracked = order.status !== "draft" && order.status !== "cancelled";
 
   return (
     <StaffScreen>
       <ScreenHeader
-        title={`أمر شراء ${order.number}`}
-        subtitle={order.supplierName}
+        title={`شراء ${order.number}`}
+        subtitle={order.boughtOn ? formatLongDate(order.boughtOn) : undefined}
         backHref="/purchasing/orders"
       />
       {query.saved === "1" && (
@@ -55,21 +44,21 @@ async function Order({ params, searchParams }: { params: Params; searchParams: S
           role="status"
           className="rounded-xl border border-ok bg-ok-soft px-4 py-3 text-[15px] font-semibold text-ok-text"
         >
-          انحفظ الأمر{order.status === "draft" ? ". لما تخلص ابعته للمورد." : ""}
+          انسجّل الشراء. أمين المستودع وصله إشعار يستلم لما توصل البضاعة.
         </div>
       )}
       <section className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface p-4 text-sm">
         <span className="flex items-center justify-between gap-2">
-          <b className="text-[17px]">{order.supplierName}</b>
+          <b className="text-[17px]">{total > 0 ? money(total) : order.number}</b>
           <OrderStatusBadge status={order.status} late={late} />
         </span>
-        <span className={late ? "font-semibold text-danger-text" : "text-muted"}>
-          {order.expectedOn ? `بيوصل ${formatLongDate(order.expectedOn)}` : "ما انحدد يوم الوصول"}
-        </span>
-        <span className="text-muted">
-          عمله {order.createdBy} · {formatDateTime(new Date(order.createdAt))}
-          {order.sentAt ? ` · انبعت ${formatDateTime(new Date(order.sentAt))}` : ""}
-        </span>
+        {order.boughtOn && (
+          <span className={late ? "font-semibold text-danger-text" : "text-muted"}>
+            اشترى {order.createdBy} {formatLongDate(order.boughtOn)}
+            {late ? " · لسا ما وصل كله" : ""}
+          </span>
+        )}
+        <span className="text-muted">انسجّل {formatDateTime(new Date(order.createdAt))}</span>
         {order.note && <span>📝 {order.note}</span>}
         {order.closedReason && (
           <span className="rounded-xl bg-quiet px-3 py-2">
@@ -96,6 +85,11 @@ async function Order({ params, searchParams }: { params: Params; searchParams: S
                     {enteredAmount({ qty: l.enteredQty, unitName: l.unitName }, l.qtyBase, l.baseUnit)}
                   </span>
                 </span>
+                {l.unitPrice !== null && (
+                  <span className="text-muted tabular-nums">
+                    {money(l.unitPrice)} لل{l.unitName ?? l.baseUnit} · {money(lineTotal(l)!)}
+                  </span>
+                )}
                 {tracked && (
                   <span className="flex flex-wrap gap-1.5 text-xs">
                     <span className="rounded-full bg-ok-soft px-2.5 py-1 font-semibold text-ok-text">
@@ -126,7 +120,7 @@ async function Order({ params, searchParams }: { params: Params; searchParams: S
           aria-label="الاستلامات"
           className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
         >
-          <h2 className="text-[15px] font-bold">الاستلامات على الأمر</h2>
+          <h2 className="text-[15px] font-bold">شو استلم المستودع</h2>
           <ul className="flex flex-col">
             {order.receipts.map((r) => (
               <li
@@ -146,12 +140,7 @@ async function Order({ params, searchParams }: { params: Params; searchParams: S
       )}
 
       {canPurchase(staff) && (
-        <OrderActions
-          id={order.id}
-          status={order.status}
-          shareText={shareText}
-          hasReceipts={order.receipts.length > 0}
-        />
+        <OrderActions id={order.id} status={order.status} hasReceipts={order.receipts.length > 0} />
       )}
     </StaffScreen>
   );

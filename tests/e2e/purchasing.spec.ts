@@ -1,46 +1,34 @@
 import { expect, test } from "@playwright/test";
 import { FACTORY, PURCHASING, signInAndWait } from "./support";
 
-// أمين المستودع بيطلب ← المشتريات بتعمل أمر وبتبعته ← المستودع بيستلم على الأمر
-test("purchase request → order → receipt on the order", async ({ browser }) => {
-  const supplier = `مورد تجربة ${Date.now() % 100000}`;
-
-  const store = await browser.newPage();
-  await signInAndWait(store, FACTORY.phone, FACTORY.pin);
-  await store.goto("/factory/raw/purchase/new");
-  const showAll = store.getByRole("button", { name: "+ مادة ثانية مش ناقصة" });
-  if (await showAll.isVisible()) await showAll.click();
-  const flour = store.getByRole("listitem", { name: "طحين" }).first();
-  const check = flour.getByRole("checkbox");
-  if ((await check.getAttribute("aria-checked")) !== "true") await check.click();
-  await flour.getByRole("radiogroup", { name: "وحدة طحين" }).getByRole("radio", { name: "كيلو", exact: true }).click();
-  await flour.getByLabel("كمية طحين").fill("50");
-  await flour.getByRole("button", { name: "عاجل؟" }).click();
-  await store.getByRole("button", { name: /^ابعت للمشتريات/ }).click();
-  await store.waitForURL(/\/factory\/raw\/purchase\?sent=1/);
-
+// المشتريات بتسجّل شو اشترت بالسعر ← المستودع بيستلم على الشراء ← الشراء "وصل كله"
+test("purchase with price → storekeeper receives on it", async ({ browser }) => {
   const buyer = await browser.newPage();
   await signInAndWait(buyer, PURCHASING.phone, PURCHASING.pin);
   await expect(buyer).toHaveURL(/\/purchasing/);
-  await buyer.goto("/purchasing/requests");
-  await buyer.getByRole("article").filter({ hasText: "طحين" }).first().getByRole("link", { name: "افتح الطلب" }).click();
-  await buyer.getByRole("link", { name: "اعمل أمر شراء" }).click();
-  await expect(buyer.getByRole("listitem", { name: "طحين" })).toBeVisible();
-  await buyer.getByLabel("اسم المورد").fill(supplier);
-  await buyer.getByRole("button", { name: "احفظ الأمر" }).click();
+  await buyer.getByRole("link", { name: "+ سجّل شراء" }).click();
+  await buyer.getByRole("button", { name: "+ اختار المادة" }).click();
+  await buyer.getByLabel("دوّر على مادة").fill("طحين");
+  await buyer.getByRole("dialog").getByRole("button", { name: /طحين/ }).first().click();
+  const flour = buyer.getByRole("listitem", { name: /طحين/ }).first();
+  await flour.getByRole("radio", { name: "كيلو", exact: true }).click();
+  await flour.getByRole("textbox", { name: /^كمية/ }).fill("50");
+  await expect(buyer.getByRole("button", { name: "اكتب سعر كل مادة" })).toBeDisabled();
+  await flour.getByRole("textbox", { name: /^سعر/ }).fill("0.75");
+  await expect(buyer.getByText("المجموع 37.500 د.أ")).toBeVisible();
+  await buyer.getByRole("button", { name: "سجّل الشراء" }).click();
   await buyer.waitForURL(/\/purchasing\/orders\/[0-9a-f-]+\?saved=1/);
-  await buyer.getByRole("button", { name: "ابعت للمورد" }).click();
-  await expect(buyer.getByText("انبعت للمورد").first()).toBeVisible();
+  await expect(buyer.getByText("بانتظار الاستلام").first()).toBeVisible();
 
+  const store = await browser.newPage();
+  await signInAndWait(store, FACTORY.phone, FACTORY.pin);
   await store.goto("/factory/raw/move");
-  await store.getByRole("button", { name: new RegExp(supplier) }).click();
-  await expect(store.getByText(/عم تستلم على PO-/)).toBeVisible();
-  await expect(store.getByRole("listitem", { name: "طحين" }).getByLabel("كمية طحين")).not.toHaveValue("");
+  await store.getByRole("region", { name: "مشتريات جاية" }).getByRole("button").first().click();
+  await expect(store.getByText(/عم تستلم على شراء/)).toBeVisible();
+  await expect(store.getByRole("listitem", { name: /طحين/ }).getByLabel(/كمية/).first()).not.toHaveValue("");
   await store.getByRole("button", { name: /^سجّل (ال)?استلام/ }).click();
   await expect(store.getByText("انحفظت الحركة")).toBeVisible();
 
   await buyer.reload();
   await expect(buyer.getByText("وصل كله").first()).toBeVisible();
-  await buyer.goto("/purchasing/receipts");
-  await expect(buyer.getByText(supplier).first()).toBeVisible();
 });

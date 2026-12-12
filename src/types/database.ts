@@ -1575,6 +1575,7 @@ export type Database = {
           order_id: string;
           qty_base: number;
           request_line_id: string | null;
+          unit_price: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1585,6 +1586,7 @@ export type Database = {
           order_id: string;
           qty_base: number;
           request_line_id?: string | null;
+          unit_price?: number | null;
         };
         Update: {
           entered_qty?: number;
@@ -1594,6 +1596,7 @@ export type Database = {
           order_id?: string;
           qty_base?: number;
           request_line_id?: string | null;
+          unit_price?: number | null;
         };
         Relationships: [
           {
@@ -1642,6 +1645,7 @@ export type Database = {
       };
       purchase_orders: {
         Row: {
+          bought_on: string | null;
           closed_at: string | null;
           closed_by: string | null;
           closed_reason: string | null;
@@ -1661,6 +1665,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          bought_on?: string | null;
           closed_at?: string | null;
           closed_by?: string | null;
           closed_reason?: string | null;
@@ -1679,6 +1684,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          bought_on?: string | null;
           closed_at?: string | null;
           closed_by?: string | null;
           closed_reason?: string | null;
@@ -4880,6 +4886,7 @@ export type Database = {
         Returns: number;
       };
       record_production: { Args: { p_lines: Json; p_note?: string }; Returns: string };
+      record_purchase: { Args: { p_bought_on: string; p_lines: Json; p_note?: string }; Returns: string };
       record_raw_movement: {
         Args: {
           p_invoice_photo_path?: string;

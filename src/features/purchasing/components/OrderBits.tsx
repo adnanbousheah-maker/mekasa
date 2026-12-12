@@ -13,7 +13,7 @@ export function OrderStatusBadge({ status, late }: { status: OrderStatus; late?:
   if (late) {
     return (
       <span className="rounded-full bg-danger-soft px-2.5 py-1 text-xs font-bold text-danger-text">
-        متأخر
+        ما وصل لهلا
       </span>
     );
   }

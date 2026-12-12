@@ -9,6 +9,7 @@ import { listOptions } from "@/features/lists/queries";
 import { usableOptions } from "@/features/lists/types";
 import { listPurchaseOrders } from "@/features/purchasing/queries";
 import { OPEN_ORDER_STATUSES } from "@/features/purchasing/logic";
+import { formatLongDate } from "@/lib/time";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -35,8 +36,8 @@ async function RawMove({ searchParams }: { searchParams: SearchParams }) {
   const openOrders = orders.map((o) => ({
     id: o.id,
     number: o.number,
-    supplierName: o.supplierName,
-    expectedOn: o.expectedOn,
+    boughtOn: o.boughtOn ? formatLongDate(o.boughtOn) : o.number,
+    createdBy: o.createdBy,
     lines: o.lines.map((l) => ({
       materialId: l.materialId,
       qtyBase: l.qtyBase,

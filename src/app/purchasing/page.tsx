@@ -9,7 +9,7 @@ import { purchasingSummary } from "@/features/purchasing/queries";
 import { EnableNotifications } from "@/features/reminders/components/EnableNotifications";
 import { greetingFor } from "@/lib/time";
 
-// رئيسية المشتريات: أربع كروت بأرقام كبيرة، كلها من purchasing_summary (طلب واحد)
+// رئيسية المشتريات: النواقص واللي بانتظار الاستلام، وسجّل شراء (purchasing_summary، طلب واحد)
 export default function PurchasingHomePage() {
   return (
     <Suspense fallback={<StaffLoading />}>
@@ -34,37 +34,17 @@ async function PurchasingHome() {
       <h1 className="text-xl font-bold">المشتريات</h1>
       <div className="grid grid-cols-2 gap-2.5">
         <Card href="/purchasing/shortages" label="نواقص" n={s.shortages} tone={s.shortages ? "warn" : "ok"} />
-        <Card
-          href="/purchasing/requests"
-          label="طلبات من المستودع"
-          n={s.newRequests}
-          tone={s.urgentRequests ? "danger" : s.newRequests ? "warn" : "ok"}
-          note={s.urgentRequests ? `${s.urgentRequests} عاجل` : undefined}
-        />
-        <Card href="/purchasing/orders" label="أوامر مفتوحة" n={s.openOrders} tone="info" />
-        <Card
-          href="/purchasing/orders?late=1"
-          label="متأخرة"
-          n={s.lateOrders}
-          tone={s.lateOrders ? "danger" : "ok"}
-        />
+        <Card href="/purchasing/orders" label="بانتظار الاستلام" n={s.openOrders} tone="info" />
       </div>
       <Link
         href="/purchasing/orders/new"
         className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white"
       >
-        + أمر شراء جديد
+        + سجّل شراء
       </Link>
-      {s.drafts > 0 && (
-        <Link href="/purchasing/orders?status=draft" className="text-center text-sm underline">
-          {s.drafts === 1 ? "في مسودة وحدة ما انبعتت" : `في ${s.drafts} مسودات ما انبعتت`}
-        </Link>
-      )}
       <nav aria-label="المشتريات" className="flex flex-col gap-2">
+        <Row href="/purchasing/orders?status=done">كل المشتريات</Row>
         <Row href="/purchasing/receipts">شو استلم المستودع</Row>
-        <Row href="/purchasing/orders">كل أوامر الشراء</Row>
-        <Row href="/purchasing/requests?all=1">كل طلبات المستودع</Row>
-        <Row href="/purchasing/suppliers">الموردين</Row>
       </nav>
       <div className="grow" />
       <EnableNotifications vapidPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
@@ -77,7 +57,6 @@ const TONES = {
   ok: "border-line bg-surface",
   info: "border-info bg-info-soft text-info-text",
   warn: "border-warn-line bg-warn-soft text-warn-text",
-  danger: "border-danger-line bg-danger-soft text-danger-text",
 };
 
 function Card({
@@ -85,13 +64,11 @@ function Card({
   label,
   n,
   tone,
-  note,
 }: {
   href: string;
   label: string;
   n: number;
   tone: keyof typeof TONES;
-  note?: string;
 }) {
   return (
     <Link
@@ -99,10 +76,7 @@ function Card({
       className={`flex min-h-28 flex-col justify-between rounded-2xl border p-4 ${TONES[tone]}`}
     >
       <span className="text-[15px] font-semibold">{label}</span>
-      <span className="flex items-baseline gap-2">
-        <b className="text-4xl tabular-nums">{n}</b>
-        {note && <span className="text-sm font-bold">{note}</span>}
-      </span>
+      <b className="text-4xl tabular-nums">{n}</b>
     </Link>
   );
 }

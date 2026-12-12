@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { amount, daysLeftLabel } from "@/features/raw/logic";
-import { formatDateTime } from "@/lib/time";
 import { isShortage } from "../logic";
 import type { PurchaseMaterial } from "../queries";
 
-/** النواقص (أو كل المواد): بتعلّم على كذا مادة وبتعمل منهم أمر شراء. */
+/** النواقص (أو كل المواد): بتعلّم على كذا مادة وبتسجّل شراءهم. */
 export function ShortageList({ materials, canOrder }: { materials: PurchaseMaterial[]; canOrder: boolean }) {
   const [picked, setPicked] = useState<string[]>([]);
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -52,26 +51,9 @@ export function ShortageList({ materials, canOrder }: { materials: PurchaseMater
                   <span className={`text-sm ${m.belowMin ? "text-danger-text" : "text-muted"}`}>
                     الموجود {amount(m.qty, m.baseUnit)} · الأدنى {amount(m.minQty, m.baseUnit)}
                   </span>
-                  {(m.onTheWay > 0 || m.requested > 0) && (
-                    <span className="flex flex-wrap gap-1.5 text-xs">
-                      {m.onTheWay > 0 && (
-                        <span className="rounded-full bg-info-soft px-2.5 py-1 font-semibold text-info-text">
-                          بالطريق {amount(m.onTheWay, m.baseUnit)}
-                        </span>
-                      )}
-                      {m.requested > 0 && (
-                        <span
-                          className={`rounded-full px-2.5 py-1 font-semibold ${m.requestedUrgent ? "bg-danger-soft text-danger-text" : "bg-warn-soft text-warn-text"}`}
-                        >
-                          {m.requestedUrgent ? "⚠️ " : ""}مطلوبة من المستودع {amount(m.requested, m.baseUnit)}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                  {m.lastSupplier && (
-                    <span className="text-xs text-muted">
-                      آخر مورد: {m.lastSupplier}
-                      {m.lastReceivedAt ? ` · ${formatDateTime(new Date(m.lastReceivedAt))}` : ""}
+                  {m.onTheWay > 0 && (
+                    <span className="self-start rounded-full bg-info-soft px-2.5 py-1 text-xs font-semibold text-info-text">
+                      انشرى وبانتظار الاستلام {amount(m.onTheWay, m.baseUnit)}
                     </span>
                   )}
                 </span>
@@ -86,7 +68,7 @@ export function ShortageList({ materials, canOrder }: { materials: PurchaseMater
             href={`/purchasing/orders/new?m=${picked.join(",")}`}
             className="flex h-14 w-full items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white"
           >
-            اعمل أمر شراء ({picked.length === 1 ? "مادة وحدة" : `${picked.length} مواد`})
+            سجّل شراء ({picked.length === 1 ? "مادة وحدة" : `${picked.length} مواد`})
           </Link>
         </FixedFooter>
       )}

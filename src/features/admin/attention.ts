@@ -97,7 +97,7 @@ export const loadOverviewData = cache(async () => {
     belowMinByLocation(),
     listStaff(),
     getFeatures().then((f) => (f.tasks ? allTasksToday() : [])),
-    purchasingAttention(today, now),
+    purchasingAttention(today),
   ]);
   return {
     now,
@@ -182,24 +182,14 @@ export function buildAlerts(data: OverviewData): Alert[] {
       href: "/admin/raw?low=1",
     });
   }
-  for (const o of purchasing.lateOrders) {
-    alerts.push({
-      area: "raw",
-      tone: "danger",
-      title: `أمر شراء ${o.number} متأخر`,
-      sub: `${o.supplierName} · كان لازم يوصل ${formatLongDate(o.expectedOn)}`,
-      action: "شوف",
-      href: `/purchasing/orders/${o.id}`,
-    });
-  }
-  for (const r of purchasing.urgentUnseen) {
+  for (const o of purchasing.waiting) {
     alerts.push({
       area: "raw",
       tone: "warn",
-      title: "طلب شراء عاجل من المستودع ما انشاف",
-      sub: `من ${formatClock(new Date(r.requestedAt))} · ${r.materials.slice(0, 3).join("، ")}`,
+      title: `شراء ${o.number} لسا ما وصل للمستودع`,
+      sub: `اشتراه ${o.by} ${formatLongDate(o.boughtOn)}`,
       action: "شوف",
-      href: `/purchasing/requests/${r.id}`,
+      href: `/purchasing/orders/${o.id}`,
     });
   }
   for (const r of docs.requests.filter((r) => r.status === "pending_approval")) {

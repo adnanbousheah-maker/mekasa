@@ -6,63 +6,42 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { amount } from "@/features/raw/logic";
 import { guardNetwork } from "@/lib/network";
-import { savePurchaseOrderAction } from "../actions";
-import { isShortage } from "../logic";
+import { recordPurchaseAction } from "../actions";
+import { isShortage, money } from "../logic";
 import type { PurchaseMaterial } from "../queries";
 
-export interface OrderDraftLine {
+export interface PurchaseDraftLine {
   materialId: string;
   unitId: string | null;
   qty: number;
-  requestLineId?: string | null;
 }
 
-export interface OrderDraft {
-  id: string | null;
-  supplierName: string;
-  expectedOn: string | null;
-  note: string;
-  lines: OrderDraftLine[];
-}
+type Line = { key: number; materialId: string; unitId: string | null; qty: string; price: string };
 
-type Line = {
-  key: number;
-  materialId: string;
-  unitId: string | null;
-  qty: string;
-  requestLineId: string | null;
-};
-
-const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
+const toNumber = (v: string) =>
+  Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", "."));
 const chip = (on: boolean) =>
   `h-11 rounded-full px-4 text-sm ${on ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`;
 
-/** أمر شراء لمورد واحد: المواد بتعبئتها ويوم الوصول. بينحفظ مسودة، والإرسال من صفحة الأمر. */
-export function OrderForm({
+/** المشتريات بيسجّل شو اشترى: كل مادة بتعبئتها وكميتها وسعر الوحدة، ويوم الشراء. */
+export function PurchaseForm({
   materials,
-  suppliers,
+  today,
   initial,
 }: {
   materials: PurchaseMaterial[];
-  suppliers: string[];
-  initial: OrderDraft;
+  today: string;
+  initial: PurchaseDraftLine[];
 }) {
   const router = useRouter();
   const byId = new Map(materials.map((m) => [m.id, m]));
   const [lines, setLines] = useState<Line[]>(() =>
-    initial.lines
+    initial
       .filter((l) => byId.has(l.materialId))
-      .map((l, i) => ({
-        key: i,
-        materialId: l.materialId,
-        unitId: l.unitId,
-        qty: String(l.qty),
-        requestLineId: l.requestLineId ?? null,
-      })),
+      .map((l, i) => ({ key: i, materialId: l.materialId, unitId: l.unitId, qty: String(l.qty), price: "" })),
   );
-  const [supplier, setSupplier] = useState(initial.supplierName);
-  const [expectedOn, setExpectedOn] = useState(initial.expectedOn ?? "");
-  const [note, setNote] = useState(initial.note);
+  const [boughtOn, setBoughtOn] = useState(today);
+  const [note, setNote] = useState("");
   const [picking, setPicking] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -72,34 +51,31 @@ export function OrderForm({
   const add = (id: string) => {
     const m = byId.get(id);
     const pack = m ? [...m.packs].sort((a, b) => b.factor - a.factor)[0] : undefined;
-    setLines((ls) => [
-      ...ls,
-      { key: Date.now(), materialId: id, unitId: pack?.id ?? null, qty: "1", requestLineId: null },
-    ]);
+    setLines((ls) => [...ls, { key: Date.now(), materialId: id, unitId: pack?.id ?? null, qty: "1", price: "" }]);
     setPicking(false);
     setSearch("");
   };
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const valid = supplier.trim().length > 0 && lines.length > 0 && lines.every((l) => toNumber(l.qty) > 0);
+  const missingPrice = lines.some((l) => !(toNumber(l.price) > 0));
+  const valid = !!boughtOn && lines.length > 0 && lines.every((l) => toNumber(l.qty) > 0) && !missingPrice;
+  const total = lines.reduce((sum, l) => sum + (toNumber(l.qty) || 0) * (toNumber(l.price) || 0), 0);
 
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
-        const result = await savePurchaseOrderAction({
-          id: initial.id,
-          supplierName: supplier,
-          expectedOn: expectedOn || null,
+        const result = await recordPurchaseAction({
+          boughtOn,
           note,
           lines: lines.map((l) => ({
             materialId: l.materialId,
             unitId: l.unitId,
             qty: toNumber(l.qty),
-            requestLineId: l.requestLineId,
+            unitPrice: toNumber(l.price),
           })),
         });
         if (result.status === "error") setError(result.message);
-        else router.replace(`/purchasing/orders/${result.id ?? initial.id}?saved=1`);
+        else router.replace(`/purchasing/orders/${result.id}?saved=1`);
       }, setError),
     );
 
@@ -111,40 +87,13 @@ export function OrderForm({
 
   return (
     <div className="flex grow flex-col gap-5">
-      <section aria-label="المورد" className="flex flex-col gap-2">
-        <span className="text-[15px] font-semibold">المورد</span>
-        {suppliers.length > 0 && (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="اختار المورد">
-            {suppliers.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={supplier === name}
-                onClick={() => setSupplier(name)}
-                className={`min-h-12 rounded-xl px-3.5 text-[15px] ${supplier === name ? "border-2 border-ink bg-quiet font-semibold" : "border border-line-strong bg-surface"}`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
-        <input
-          aria-label="اسم المورد"
-          value={suppliers.includes(supplier) ? "" : supplier}
-          maxLength={80}
-          onChange={(e) => setSupplier(e.target.value)}
-          placeholder={suppliers.length > 0 ? "مورد ثاني (اكتبه)" : "اسم المورد"}
-          className="h-12 rounded-xl border border-line-strong bg-surface px-3"
-        />
-      </section>
-
       <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-semibold">إيمتى بيوصل؟</span>
+        <span className="text-[15px] font-semibold">يوم الشراء</span>
         <input
           type="date"
-          value={expectedOn}
-          onChange={(e) => setExpectedOn(e.target.value)}
+          value={boughtOn}
+          max={today}
+          onChange={(e) => setBoughtOn(e.target.value)}
           className="h-12 rounded-xl border border-line-strong bg-surface px-3"
         />
       </label>
@@ -153,7 +102,8 @@ export function OrderForm({
         {lines.map((l) => {
           const m = byId.get(l.materialId)!;
           const unit = m.packs.find((u) => u.id === l.unitId) ?? null;
-          const base = (toNumber(l.qty) || 0) * (unit?.factor ?? 1);
+          const qty = toNumber(l.qty) || 0;
+          const unitLabel = unit?.name ?? m.baseUnit;
           return (
             <li
               key={l.key}
@@ -165,9 +115,7 @@ export function OrderForm({
                   <span className="text-[17px] font-semibold">{m.name}</span>
                   <span className={`text-[13px] ${m.belowMin ? "text-danger-text" : "text-muted"}`}>
                     الموجود {amount(m.qty, m.baseUnit)} · الأدنى {amount(m.minQty, m.baseUnit)}
-                    {m.onTheWay > 0 ? ` · بالطريق ${amount(m.onTheWay, m.baseUnit)}` : ""}
                   </span>
-                  {l.requestLineId && <span className="text-xs text-info-text">من طلب المستودع</span>}
                 </span>
                 <button
                   type="button"
@@ -201,17 +149,35 @@ export function OrderForm({
                   {m.baseUnit}
                 </button>
               </div>
-              <div className="flex items-center gap-3">
-                <input
-                  inputMode="decimal"
-                  aria-label={`كمية ${m.name}`}
-                  value={l.qty}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => update(l.key, { qty: e.target.value })}
-                  className="h-12 w-28 rounded-xl border border-line-strong text-center text-xl font-bold"
-                />
-                <span className="text-sm text-muted">= {amount(base, m.baseUnit)}</span>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm text-muted">الكمية ({unitLabel})</span>
+                  <input
+                    inputMode="decimal"
+                    aria-label={`كمية ${m.name}`}
+                    value={l.qty}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => update(l.key, { qty: e.target.value })}
+                    className="h-12 rounded-xl border border-line-strong text-center text-xl font-bold"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-sm text-muted">سعر الـ{unitLabel} (دينار)</span>
+                  <input
+                    inputMode="decimal"
+                    aria-label={`سعر ${m.name}`}
+                    value={l.price}
+                    placeholder="0.000"
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => update(l.key, { price: e.target.value })}
+                    className={`h-12 rounded-xl border text-center text-xl font-bold ${toNumber(l.price) > 0 ? "border-line-strong" : "border-warn-line"}`}
+                  />
+                </label>
               </div>
+              <span className="text-sm text-muted">
+                = {amount(qty * (unit?.factor ?? 1), m.baseUnit)}
+                {toNumber(l.price) > 0 ? ` · ${money(qty * toNumber(l.price))}` : ""}
+              </span>
             </li>
           );
         })}
@@ -225,7 +191,7 @@ export function OrderForm({
       </button>
 
       <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-semibold">ملاحظة للمورد (اختياري)</span>
+        <span className="text-[15px] font-semibold">ملاحظة (اختياري)</span>
         <textarea
           value={note}
           maxLength={300}
@@ -244,13 +210,16 @@ export function OrderForm({
             {error}
           </p>
         )}
+        {lines.length > 0 && !missingPrice && (
+          <p className="text-center text-[15px] font-semibold">المجموع {money(total)}</p>
+        )}
         <button
           type="button"
           disabled={isSaving || !valid}
           onClick={save}
           className="flex h-14 w-full items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
         >
-          {isSaving ? "لحظة…" : !supplier.trim() ? "اختار المورد" : "احفظ الأمر"}
+          {isSaving ? "لحظة…" : lines.length > 0 && missingPrice ? "اكتب سعر كل مادة" : "سجّل الشراء"}
         </button>
       </FixedFooter>
 
