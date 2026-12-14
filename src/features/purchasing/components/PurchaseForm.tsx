@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { amount } from "@/features/raw/logic";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 import { recordPurchaseAction } from "../actions";
 import { isShortage, money } from "../logic";
 import type { PurchaseMaterial } from "../queries";
@@ -46,12 +47,16 @@ export function PurchaseForm({
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   const used = new Set(lines.map((l) => l.materialId));
   const add = (id: string) => {
     const m = byId.get(id);
     const pack = m ? [...m.packs].sort((a, b) => b.factor - a.factor)[0] : undefined;
-    setLines((ls) => [...ls, { key: Date.now(), materialId: id, unitId: pack?.id ?? null, qty: "1", price: "" }]);
+    setLines((ls) => [
+      ...ls,
+      { key: Date.now(), materialId: id, unitId: pack?.id ?? null, qty: "1", price: "" },
+    ]);
     setPicking(false);
     setSearch("");
   };
@@ -64,16 +69,19 @@ export function PurchaseForm({
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
-        const result = await recordPurchaseAction({
-          boughtOn,
-          note,
-          lines: lines.map((l) => ({
-            materialId: l.materialId,
-            unitId: l.unitId,
-            qty: toNumber(l.qty),
-            unitPrice: toNumber(l.price),
-          })),
-        });
+        const result = await recordPurchaseAction(
+          {
+            boughtOn,
+            note,
+            lines: lines.map((l) => ({
+              materialId: l.materialId,
+              unitId: l.unitId,
+              qty: toNumber(l.qty),
+              unitPrice: toNumber(l.price),
+            })),
+          },
+          submitKey.key,
+        );
         if (result.status === "error") setError(result.message);
         else router.replace(`/purchasing/orders/${result.id}?saved=1`);
       }, setError),

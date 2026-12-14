@@ -53,16 +53,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "failed" }, { status: 500 });
   }
 
-  await db
-    .from("staff")
-    .update({ failed_pin_attempts: 0, locked_until: null, requires_admin_reset: false })
-    .eq("id", staff.id);
-  await db.from("audit_log").insert({
-    table_name: "staff",
-    row_id: staff.id,
-    action: "update",
-    reason: "رمز طوارئ من السيرفر (emergency-pin)",
-  });
+  // الرمز تغيّر: نفس الأدمن، فبنفك القفل وبنطلّعه من كل الأجهزة (متل admin_record_pin_reset)
+  const [{ error: unlockError }, { error: sessionsError }, { error: auditError }] = await Promise.all([
+    db
+      .from("staff")
+      .update({ failed_pin_attempts: 0, locked_until: null, requires_admin_reset: false })
+      .eq("id", staff.id),
+    db.rpc("service_end_staff_sessions", { p_staff_id: staff.id }),
+    db.from("audit_log").insert({
+      table_name: "staff",
+      row_id: staff.id,
+      action: "update",
+      reason: "رمز طوارئ من السيرفر (emergency-pin)",
+    }),
+  ]);
+  // الرمز الجديد شغّال؛ منرجّعه حتى لو شي من هدول فشل، بس بيبين بالسجلات
+  if (unlockError) console.error("emergency-pin: unlock", unlockError);
+  if (sessionsError) console.error("emergency-pin: sessions", sessionsError);
+  if (auditError) console.error("emergency-pin: audit", auditError);
 
   return NextResponse.json({ name: staff.full_name, pin });
 }

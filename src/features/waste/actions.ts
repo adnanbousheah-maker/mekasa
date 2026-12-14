@@ -1,13 +1,18 @@
 "use server";
 
 import { requireStaff } from "@/features/auth/session";
+import { once } from "@/lib/submission";
 import { createClient } from "@/lib/supabase/server";
 import { WASTE_PHOTO_REQUIRED, wasteSchema, type WasteInput } from "./schemas";
 
 export type WasteResult = { status: "error"; message: string } | { status: "done" };
 
 /** التالف بموقع الموظف: السجل وحركته بدالة record_waste. */
-export async function recordWasteAction(input: WasteInput): Promise<WasteResult> {
+export async function recordWasteAction(input: WasteInput, submitKey?: string): Promise<WasteResult> {
+  return once(submitKey, "recordWasteAction", () => recordWasteActionOnce(input));
+}
+
+async function recordWasteActionOnce(input: WasteInput): Promise<WasteResult> {
   const staff = await requireStaff();
   if (!staff.location) return { status: "error", message: "حسابك مش مربوط بموقع" };
 

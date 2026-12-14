@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { requireStaff } from "@/features/auth/session";
+import { once } from "@/lib/submission";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import { productionSchema, type ProductionInput } from "./logic";
@@ -9,8 +10,17 @@ import { productionSchema, type ProductionInput } from "./logic";
 export type ProductionResult = { status: "error"; message: string } | { status: "done" };
 
 /** إنتاج اليوم بدفعة اليوم (record_production). */
-export async function recordProductionAction(input: ProductionInput): Promise<ProductionResult> {
-  await requireStaff();
+export async function recordProductionAction(
+  input: ProductionInput,
+  submitKey?: string,
+): Promise<ProductionResult> {
+  return once(submitKey, "recordProductionAction", () => recordProductionActionOnce(input));
+}
+
+async function recordProductionActionOnce(input: ProductionInput): Promise<ProductionResult> {
+  const staff = await requireStaff();
+  if (!staff.roles.includes("storekeeper"))
+    return { status: "error", message: "تسجيل الإنتاج لأمين المستودع" };
   const parsed = productionSchema.safeParse(input);
   if (!parsed.success)
     return { status: "error", message: parsed.error.issues[0]?.message ?? "في معلومة ناقصة" };

@@ -14,6 +14,7 @@ import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
 import { recordWasteAction } from "../actions";
 import { WASTE_PHOTO_LABEL, WASTE_PHOTO_REQUIRED, wasteSubmitLabel } from "../schemas";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 type WasteReasonOption = { id: string; name: string; icon: string | null; requiresNote: boolean };
 
@@ -43,6 +44,7 @@ export function WasteForm({ products, reasons, factory }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   const product = products.find((p) => p.id === productId) ?? null;
   const piecesOnly = product?.piecesPerCake === null;
@@ -80,19 +82,25 @@ export function WasteForm({ products, reasons, factory }: Props) {
     setError(null);
     startTransition(() =>
       guardNetwork(async () => {
-        const result = await recordWasteAction({
-          productId: product.id,
-          unit: effectiveUnit,
-          qty,
-          reasonId: reason.id,
-          requiresNote: reason.requiresNote,
-          note,
-          productionDate,
-          frozen,
-          photoPath,
-        });
+        const result = await recordWasteAction(
+          {
+            productId: product.id,
+            unit: effectiveUnit,
+            qty,
+            reasonId: reason.id,
+            requiresNote: reason.requiresNote,
+            note,
+            productionDate,
+            frozen,
+            photoPath,
+          },
+          submitKey.key,
+        );
         if (result.status === "error") setError(result.message);
-        else setDone(`${wasteSubmitLabel(qty, effectiveUnit).replace("سجّل ", "")} ${product.nameEn}`);
+        else {
+          submitKey.renew();
+          setDone(`${wasteSubmitLabel(qty, effectiveUnit).replace("سجّل ", "")} ${product.nameEn}`);
+        }
       }, setError),
     );
   };

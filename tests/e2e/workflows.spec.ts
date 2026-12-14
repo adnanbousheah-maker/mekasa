@@ -254,6 +254,10 @@ test("the daily round shares the old batch between branches", async ({ page }) =
   await expect(page.getByLabel(`دفعات ${PRODUCT} لـالجبيهة`)).toContainText(old);
   await page.getByRole("textbox", { name: "اسم السائق لفرع الصويفية" }).fill("أبو محمد");
   await page.getByRole("button", { name: "طلّع الـ2 طلبات" }).click();
+  await page
+    .getByRole("dialog", { name: "متأكد بدك تطلّع؟" })
+    .getByRole("button", { name: "أكيد، طلّع" })
+    .click();
   await expect(page.getByRole("heading", { name: "طلبات الفروع" })).toBeVisible();
 
   for (const code of ["SWF", "JBH"]) expect((await latestDispatchTo(code)).fefoOverride).toBe(false);

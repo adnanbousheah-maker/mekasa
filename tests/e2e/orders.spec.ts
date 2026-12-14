@@ -28,6 +28,10 @@ test("the storekeeper records today's production", async ({ page }) => {
   const flan = page.getByRole("listitem", { name: "Flan" });
   for (let i = 0; i < 3; i++) await flan.getByRole("button", { name: "زيد Flan" }).click();
   await page.getByRole("button", { name: "حفظ الإنتاج" }).click();
+  await page
+    .getByRole("dialog", { name: "راجع الإنتاج قبل الحفظ" })
+    .getByRole("button", { name: /احفظ/ })
+    .click();
   await expect(page.getByRole("status").filter({ hasText: "انحفظ الإنتاج" })).toBeVisible();
   expect(await factoryTodayStock("Flan")).toBe(before + 30);
 });
@@ -42,6 +46,10 @@ test("part of the production can be frozen, and it shows as its own batch", asyn
   await flan.getByRole("textbox", { name: "مفرّز Flan" }).fill("2");
   await expect(page.getByText(/منها 2 مفرّز ❄/)).toBeVisible();
   await page.getByRole("button", { name: "حفظ الإنتاج" }).click();
+  await page
+    .getByRole("dialog", { name: "راجع الإنتاج قبل الحفظ" })
+    .getByRole("button", { name: /احفظ/ })
+    .click();
   await expect(page.getByRole("status").filter({ hasText: "انحفظ الإنتاج" })).toBeVisible();
   expect(await factoryTodayStock("Flan")).toBe(fresh + 30);
   expect(await factoryTodayStock("Flan", true)).toBe(frozen + 20);

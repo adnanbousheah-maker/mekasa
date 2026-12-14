@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAllDrafts } from "@/features/counts/draft";
 import { removePushSubscriptionAction } from "@/features/reminders/actions";
 import { logout } from "../actions";
 
@@ -7,7 +8,7 @@ type Props = {
   className?: string;
 };
 
-/** قبل الخروج بنشيل إشعارات هالجوال عن الموظف، مشان الجوال المشترك ما يضل يوصله إشعارات غيره. */
+/** قبل الخروج بنمسح مسودات الجرد وبنشيل إشعارات هالجوال عن الموظف، مشان الجوال المشترك ما يضل يوصله إشعارات غيره. */
 async function forgetThisDevice() {
   try {
     if (!("serviceWorker" in navigator)) return;
@@ -25,6 +26,7 @@ export function LogoutButton({ className = "" }: Props) {
   return (
     <form
       action={async () => {
+        clearAllDrafts();
         await forgetThisDevice();
         await logout();
       }}

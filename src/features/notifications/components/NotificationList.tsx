@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { guardNetwork } from "@/lib/network";
 import { useState, useTransition } from "react";
 import { markReadAction } from "../actions";
 import { kindLabel } from "../kinds";
@@ -59,12 +60,18 @@ export function NotificationList({ items }: { items: InboxItem[] }) {
             type="button"
             disabled={isSaving}
             onClick={() =>
-              startTransition(async () => {
-                setReadNow(new Set(items.map((n) => n.id)));
-                await markReadAction(null);
-              })
+              startTransition(() =>
+                guardNetwork(
+                  async () => {
+                    setReadNow(new Set(items.map((n) => n.id)));
+                    await markReadAction(null);
+                  },
+                  // بدون نت بتضل مقروءة بالشاشة، وبتنعلّم بالمرة الجاية
+                  () => {},
+                ),
+              )
             }
-            className="h-10 rounded-xl border border-line-strong bg-surface px-3.5 text-sm font-semibold disabled:opacity-50"
+            className="h-12 rounded-xl border border-line-strong bg-surface px-3.5 text-sm font-semibold disabled:opacity-50"
           >
             ✓ علّم الكل مقروء
           </button>

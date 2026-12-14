@@ -118,6 +118,10 @@ test("the daily round can add an item the branch did not order", async ({ page }
     await branch.getByRole("button", { name: "زيد كيكة Carrot لـدابوق" }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole("button", { name: /^طلّع/ }).click();
+    await page
+      .getByRole("dialog", { name: "متأكد بدك تطلّع؟" })
+      .getByRole("button", { name: "أكيد، طلّع" })
+      .click();
     await expect(page.getByRole("heading", { name: "طلبات الفروع" })).toBeVisible();
 
     const { data } = await db

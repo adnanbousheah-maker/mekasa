@@ -1,6 +1,9 @@
 -- القوائم: الأدمن بيديرها، الموظف بيقرأها، والسجلات مربوطة بالخيار مش بالنص.
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.record_waste(uuid, uuid, public.entry_unit, integer, public.waste_reason, text, date, text) to authenticated;
+grant execute on function public.record_raw_movement(uuid, public.raw_movement_type, numeric, uuid, text, text) to authenticated;
 
 select tests.create_staff('8b8b8b8b-0000-4000-8000-000000000001', 'أدمن', '962791150001', null, '{admin}');
 select tests.create_staff('8b8b8b8b-0000-4000-8000-000000000002', 'أحمد', '962791150002', 'SWF', '{branch_staff}');

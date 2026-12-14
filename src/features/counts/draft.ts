@@ -11,7 +11,18 @@ export const DRAFT_MAX_AGE_MS = 11 * 60 * 60_000;
 
 type Stored<T> = { value: T; startedAt: string; savedAt: number };
 
-const keyOf = (name: string) => `mekasa:count-draft:${name}`;
+const PREFIX = "mekasa:count-draft:";
+const keyOf = (name: string) => `${PREFIX}${name}`;
+
+/** كل المسودات: بالخروج، مشان الجوال المشترك ما يرجّع أرقام موظف لغيره. */
+export function clearAllDrafts(): void {
+  try {
+    const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(PREFIX));
+    for (const k of keys) window.localStorage.removeItem(k);
+  } catch {
+    // المتصفح ممكن يمنع التخزين
+  }
+}
 
 export function readDraft<T>(name: string, now = Date.now()): Stored<T> | null {
   try {

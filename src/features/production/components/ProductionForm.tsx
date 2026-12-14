@@ -2,13 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { NumberField } from "@/components/ui/Stepper";
-import { countPhrase } from "@/lib/units";
+import { countPhrase, formatQuantity } from "@/lib/units";
 import { recordProductionAction } from "../actions";
 import { splitFrozen } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 type Product = { id: string; nameEn: string; piecesPerCake: number | null };
 
@@ -16,12 +18,23 @@ type Product = { id: string; nameEn: string; piecesPerCake: number | null };
  * design/factory/Production: عدد لكل صنف (كيكات، أو قطع للأصناف اللي قطع بس)، كله رقم اليوم.
  * "منها مفرّز": جزء (أو كل) الكمية بيصير دفعة مفرّزة صلاحيتها 30 يوم.
  */
-export function ProductionForm({ products, dayNumber }: { products: Product[]; dayNumber: number }) {
+export function ProductionForm({
+  products,
+  dayNumber,
+  earlier,
+}: {
+  products: Product[];
+  dayNumber: number;
+  // تسجيلات قبل اليوم (10 ديسمبر انسجّل الإنتاج مرتين بفرق 4 دقايق)
+  earlier: { times: number; lastAt: string } | null;
+}) {
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [frozen, setFrozen] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const [reviewing, setReviewing] = useState(false);
+  const submitKey = useSubmitKey();
 
   const set = (id: string, v: number) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(999, v)) }));
   const setFrozenOf = (id: string, v: number) => setFrozen((f) => ({ ...f, [id]: Math.max(0, v) }));
@@ -33,19 +46,23 @@ export function ProductionForm({ products, dayNumber }: { products: Product[]; d
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
-        const result = await recordProductionAction({
-          lines: used.flatMap((p) => {
-            const parts = splitFrozen(qty[p.id], frozen[p.id] ?? 0);
-            const line = (n: number, isFrozen: boolean) =>
-              p.piecesPerCake === null
-                ? { productId: p.id, wholeCakes: 0, loosePieces: n, frozen: isFrozen }
-                : { productId: p.id, wholeCakes: n, loosePieces: 0, frozen: isFrozen };
-            return [
-              ...(parts.fresh > 0 ? [line(parts.fresh, false)] : []),
-              ...(parts.frozen > 0 ? [line(parts.frozen, true)] : []),
-            ];
-          }),
-        });
+        setReviewing(false);
+        const result = await recordProductionAction(
+          {
+            lines: used.flatMap((p) => {
+              const parts = splitFrozen(qty[p.id], frozen[p.id] ?? 0);
+              const line = (n: number, isFrozen: boolean) =>
+                p.piecesPerCake === null
+                  ? { productId: p.id, wholeCakes: 0, loosePieces: n, frozen: isFrozen }
+                  : { productId: p.id, wholeCakes: n, loosePieces: 0, frozen: isFrozen };
+              return [
+                ...(parts.fresh > 0 ? [line(parts.fresh, false)] : []),
+                ...(parts.frozen > 0 ? [line(parts.frozen, true)] : []),
+              ];
+            }),
+          },
+          submitKey.key,
+        );
         if (result.status === "error") setError(result.message);
         else router.replace("/factory/production?saved=1");
       }, setError),
@@ -140,12 +157,62 @@ export function ProductionForm({ products, dayNumber }: { products: Product[]; d
         <button
           type="button"
           disabled={used.length === 0 || isSaving}
-          onClick={save}
+          onClick={() => {
+            setError(null);
+            setReviewing(true);
+          }}
           className="flex h-14 items-center justify-center rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
         >
           {isSaving ? "لحظة…" : "حفظ الإنتاج"}
         </button>
       </FixedFooter>
+      <Dialog open={reviewing} onClose={() => setReviewing(false)} title="راجع الإنتاج قبل الحفظ">
+        {earlier && (
+          <p
+            role="alert"
+            className="mb-3 rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-text"
+          >
+            سجّلت إنتاج اليوم قبل ({earlier.times > 1 ? `${earlier.times} مرات، آخرها` : "الساعة"}{" "}
+            {earlier.lastAt}). هالأرقام رح تنضاف عليه. إذا هو نفس الإنتاج ارجع وما تحفظ.
+          </p>
+        )}
+        <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto text-[15px]">
+          {used.map((p) => {
+            const f = splitFrozen(qty[p.id], frozen[p.id] ?? 0).frozen;
+            return (
+              <li key={p.id} className="flex justify-between gap-3">
+                <span dir="auto" className="font-semibold">
+                  {p.nameEn}
+                </span>
+                <span>
+                  {formatQuantity(
+                    p.piecesPerCake === null ? qty[p.id] : qty[p.id] * (p.piecesPerCake ?? 1),
+                    p.piecesPerCake,
+                  )}
+                  {f > 0 ? ` (❄ ${f})` : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={save}
+            className="h-12 rounded-xl bg-ink font-semibold text-white"
+          >
+            {earlier ? "أكيد، هاد إنتاج جديد، احفظ" : "صح، احفظ"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setReviewing(false)}
+            className="h-12 rounded-xl border border-line-strong font-semibold"
+          >
+            ارجع وعدّل
+          </button>
+        </div>
+      </Dialog>
     </>
   );
 }

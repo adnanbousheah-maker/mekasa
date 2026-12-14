@@ -15,8 +15,7 @@ export function MarkRequestOutButton({ requestId, branchName }: { requestId: str
       confirmLabel="أيوا، طلعت"
       action={() => markRequestOutAction(requestId)}
     >
-      كل الطلبية بتطلع زي ما انطلبت، من الدفعة الأقدم، وبتنقص من ستوك المصنع. الفرع بيشوفها فوراً
-      وبيستلمها.
+      كل الطلبية بتطلع زي ما انطلبت، من الدفعة الأقدم، وبتنقص من ستوك المصنع. الفرع بيشوفها فوراً وبيستلمها.
     </ConfirmButton>
   );
 }

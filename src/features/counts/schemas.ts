@@ -34,6 +34,8 @@ export type CountLine = z.infer<typeof countLineSchema>;
 export const submitCountSchema = z.object({
   scheduleId: z.uuid().nullable(),
   startedAt: z.iso.datetime({ offset: true }),
+  // صار حركات (استلام، تالف، إخراج…) وهو بيجرد وقال إنه عدّها: الجرد على وقت التأكيد
+  countAtSubmit: z.boolean().default(false),
   lines: z.array(countLineSchema).max(400),
   method: z.enum(["manual", "photo"]).default("manual"),
   photoPath: z.string().min(1).max(300).nullable().default(null),

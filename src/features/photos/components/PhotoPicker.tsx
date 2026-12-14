@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { compressImage } from "@/lib/image";
+import { isNetworkError } from "@/lib/network";
 import { uploadPhotoAction } from "../actions";
 import type { PhotoBucket } from "../rules";
 
@@ -16,6 +17,7 @@ type Props = {
 /** زر "أضف صورة": الكاميرا الخلفية، ضغط بالجوال، ورفع لمجلد الموقع. */
 export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const album = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isUploading, startTransition] = useTransition();
@@ -39,8 +41,12 @@ export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
         }
         setPreview(URL.createObjectURL(blob));
         onUploaded(result.path);
-      } catch {
-        setError("ما قدرنا نقرأ الصورة. جرب صورة ثانية.");
+      } catch (e) {
+        setError(
+          isNetworkError(e)
+            ? "النت فصل وما انرفعت الصورة. لما يرجع النت جرّب كمان مرة."
+            : "ما قدرنا نقرأ الصورة. جرب صورة ثانية.",
+        );
         onUploaded(null);
       }
     });
@@ -57,6 +63,15 @@ export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
         aria-label={label}
         onChange={(e) => pick(e.target.files?.[0])}
       />
+      {/* الكاميرا ما اشتغلت أو الصورة متصورة قبل */}
+      <input
+        ref={album}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        aria-label="اختار صورة من الألبوم"
+        onChange={(e) => pick(e.target.files?.[0])}
+      />
       {preview ? (
         <div className="flex items-center gap-3 rounded-[14px] border border-line bg-surface p-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- صورة محلية من الجوال */}
@@ -69,6 +84,7 @@ export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
               setPreview(null);
               onUploaded(null);
               if (input.current) input.current.value = "";
+              if (album.current) album.current.value = "";
             }}
           >
             شيلها
@@ -96,6 +112,15 @@ export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
             <circle cx="12" cy="13" r="4" />
           </svg>
           {isUploading ? "عم نرفع الصورة…" : label}
+        </button>
+      )}
+      {!preview && !isUploading && (
+        <button
+          type="button"
+          onClick={() => album.current?.click()}
+          className="h-12 self-center px-3 text-sm text-muted underline underline-offset-4"
+        >
+          أو اختار صورة من الألبوم
         </button>
       )}
       {error && (

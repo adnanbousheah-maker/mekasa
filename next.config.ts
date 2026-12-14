@@ -4,7 +4,11 @@ import type { NextConfig } from "next";
 const securityHeaders = [
   // ما حدا بيقدر يحط التطبيق جوا iframe ويخدع الأدمن يكبس "إيقاف" أو "رمز جديد"
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  // بدون script-src (Next بيحط سكربتات inline). الباقي: ما حدا بيحطنا بإطار، ولا base ولا object، والفورمات لعنّا بس
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // الكاميرا لتصوير فورم الجرد، والمايك لمساعد الأدمن

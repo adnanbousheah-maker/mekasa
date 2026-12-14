@@ -71,7 +71,12 @@ async function Production({ searchParams }: { searchParams: SearchParams }) {
           {totals.pieces > 0 ? ` و${countPhrase(totals.pieces, "piece")}` : ""}. اللي بتدخله هون بينضاف عليه.
         </p>
       )}
-      <ProductionForm key={new Date().toISOString()} products={products} dayNumber={day} />
+      <ProductionForm
+        key={new Date().toISOString()}
+        products={products}
+        dayNumber={day}
+        earlier={last ? { times: entries.length, lastAt: formatClock(new Date(last.recorded_at)) } : null}
+      />
     </StaffScreen>
   );
 }

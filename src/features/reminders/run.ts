@@ -30,7 +30,8 @@ export interface ReminderRun {
  * و"متأخر" لموظفين الموقع وللأدمن. notification_log فريد، فإذا اشتغل مرتين بنفس الوقت
  * الثاني ما بيبعت شي.
  */
-export async function runReminders(now = new Date()): Promise<ReminderRun> {
+/** `all`: كل الفحوصات هلق مهما كانت الدقيقة (للفحوصات الآلية، من `?all=1`). */
+export async function runReminders(now = new Date(), { all = false } = {}): Promise<ReminderRun> {
   const db = createAdminClient();
   const today = businessDate(now);
   // الجرد ومواعيده على يوم الجرد (بيخلص 5 الصبح)
@@ -88,21 +89,26 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       console.error("reminders: count", error);
     }
   }
-  // كل نوع تنبيه لحاله: إذا واحد فشل، الباقي بيكمل
-  for (const [name, run] of [
-    ["unreceived", () => alertUnreceivedDispatches(db, result)],
-    ["below_min", () => alertBelowMin(db, today, result)],
-    ["missing_items", () => alertForgottenItems(db, now, result)],
+  const checks: [string, () => Promise<unknown>][] = [
     ["monthly", () => alertMonthlyCounts(db, now, countToday, reminderSettings, result)],
-    [
-      "purchasing",
-      async () => {
-        for (const s of await alertPurchasing(db, now, today)) {
-          result.sent.push({ kind: s.kind, scheduleId: today, recipients: s.recipients });
-        }
-      },
-    ],
-  ] as const) {
+  ];
+  if (all || now.getUTCMinutes() % RARE_CHECKS_EVERY_MINUTES === 0) {
+    checks.push(
+      ["unreceived", () => alertUnreceivedDispatches(db, result)],
+      ["below_min", () => alertBelowMin(db, today, result)],
+      ["missing_items", () => alertForgottenItems(db, now, result)],
+      [
+        "purchasing",
+        async () => {
+          for (const s of await alertPurchasing(db, now, today)) {
+            result.sent.push({ kind: s.kind, scheduleId: today, recipients: s.recipients });
+          }
+        },
+      ],
+    );
+  }
+  // كل نوع تنبيه لحاله: إذا واحد فشل، الباقي بيكمل
+  for (const [name, run] of checks) {
     try {
       await run();
     } catch (error) {
@@ -111,6 +117,10 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   }
   return result;
 }
+
+// مواعيد الجرد والجرد الشهري كل دقيقة لأنها بساعة محددة. الباقي كل 10 دقايق (كانوا أثقل شي على
+// قاعدة البيانات: v_below_min كان ينقرأ كل دقيقة).
+const RARE_CHECKS_EVERY_MINUTES = 10;
 
 type Db = ReturnType<typeof createAdminClient>;
 

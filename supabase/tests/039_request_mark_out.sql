@@ -1,6 +1,8 @@
 -- 23 نوفمبر 2026: زر "تم إخراج الطلبية" لمسؤول المصنع (فترة التجربة).
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.mark_request_out(uuid) to authenticated;
 
 select tests.create_staff('c0c0c0c0-0000-4000-8000-000000000001', 'مسؤول المصنع', '962793340001', 'FAC', '{factory_manager}');
 select tests.create_staff('c0c0c0c0-0000-4000-8000-000000000002', 'فرع', '962793340002', 'SWF', '{branch_staff}');

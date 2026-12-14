@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { canReadAll, getCurrentStaff } from "@/features/auth/session";
+import { canEdit, canReadAll, getCurrentStaff } from "@/features/auth/session";
 import { addDays, toCakes } from "@/features/reports/format";
 import {
   consumptionSince,
@@ -618,6 +618,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       break;
     }
     case "staff": {
+      // أرقام جوالات الموظفين للأدمن بس (المدير العام بيشوف لوحة الإدارة بدون الموظفين)
+      if (!canEdit(staff)) return new Response("forbidden", { status: 403 });
       const rows = applyStaffFilter(await listStaff(), staffFilter(search));
       sheets = [
         sheet({

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, requireStaff } from "@/features/auth/session";
+import { once } from "@/lib/submission";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import { notifyPurchasing } from "@/features/purchasing/notify";
@@ -21,7 +22,14 @@ export type ReceiptResult = RawResult | { status: "over"; message: string };
 const fail = (message: string): RawResult => ({ status: "error", message });
 
 /** استلام كذا مادة من مورد، كلهم مع بعض أو ولا وحدة (record_raw_receipt). */
-export async function recordRawReceiptAction(input: RawReceiptInput): Promise<ReceiptResult> {
+export async function recordRawReceiptAction(
+  input: RawReceiptInput,
+  submitKey?: string,
+): Promise<ReceiptResult> {
+  return once(submitKey, "recordRawReceiptAction", () => recordRawReceiptActionOnce(input));
+}
+
+async function recordRawReceiptActionOnce(input: RawReceiptInput): Promise<ReceiptResult> {
   const staff = await requireStaff();
   const parsed = rawReceiptSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
@@ -66,7 +74,24 @@ export async function recordRawReceiptAction(input: RawReceiptInput): Promise<Re
   return { status: "done" };
 }
 
-export async function submitRawCountAction(input: RawCountInput): Promise<RawResult> {
+/** رسالة واضحة لخطأ جرد المواد: شو صار وشو يعمل الموظف. */
+function rawCountErrorMessage(error: { code?: string; hint?: string; message?: string }): string {
+  const { code, hint, message = "" } = error;
+  if (hint === "stale_count") return "في جرد مواد ثاني انعمل بعد ما فتحت الشاشة. ارجع وافتح الجرد من جديد.";
+  if (code === "42501") return "ما إلك صلاحية تجرد المواد الأولية";
+  if (message.includes("start time is out of range"))
+    return "شاشة الجرد مفتوحة من زمان (أكثر من 12 ساعة). ارجع وافتح الجرد من جديد واكتب الأرقام مرة ثانية.";
+  if (message.includes("active material"))
+    return "في مادة انوقفت أو تغيّرت من الإدارة وانت بتجرد. ارجع وافتح الجرد من جديد.";
+  if (message.includes("unit")) return "في وحدة (تعبئة) انشالت وانت بتجرد. ارجع وافتح الجرد من جديد.";
+  return "ما انحفظ الجرد. تأكد من النت وجرب كمان مرة.";
+}
+
+export async function submitRawCountAction(input: RawCountInput, submitKey?: string): Promise<RawResult> {
+  return once(submitKey, "submitRawCountAction", () => submitRawCountActionOnce(input));
+}
+
+async function submitRawCountActionOnce(input: RawCountInput): Promise<RawResult> {
   await requireStaff();
   const parsed = rawCountSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
@@ -82,7 +107,7 @@ export async function submitRawCountAction(input: RawCountInput): Promise<RawRes
   });
   if (error) {
     console.error("submitRawCount", error);
-    return fail("ما انحفظ الجرد. جرب كمان مرة.");
+    return fail(rawCountErrorMessage(error));
   }
   refresh();
   return { status: "done" };
@@ -92,6 +117,8 @@ export interface ReceiptDuringCount {
   materialId: string;
   qtyBase: number;
   at: string;
+  // استلام من مورد، أو صرف (مواد طلعت لفرع)
+  type: "receipt" | "issue";
 }
 
 /**
@@ -105,15 +132,20 @@ export async function receiptsDuringCountAction(startedAt: string): Promise<Rece
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("raw_movements")
-    .select("material_id, qty_base, occurred_at")
-    .eq("movement_type", "receipt")
+    .select("material_id, qty_base, occurred_at, movement_type")
+    .in("movement_type", ["receipt", "issue"])
     .gt("occurred_at", parsed.data)
     .order("occurred_at");
   if (error) {
     console.error("receiptsDuringCount", error);
     return [];
   }
-  return data.map((m) => ({ materialId: m.material_id, qtyBase: Number(m.qty_base), at: m.occurred_at }));
+  return data.map((m) => ({
+    materialId: m.material_id,
+    qtyBase: Number(m.qty_base),
+    at: m.occurred_at,
+    type: m.movement_type === "issue" ? "issue" : "receipt",
+  }));
 }
 
 // ─── الأدمن: المواد والتحويلات (RLS للأدمن، والتغييرات بسجل التعديلات) ───
@@ -290,7 +322,14 @@ const rawRequestSchema = z.object({
     .min(1, "اكتب كمية لمادة وحدة على الأقل"),
 });
 
-export async function createRawRequestAction(input: z.input<typeof rawRequestSchema>): Promise<RawResult> {
+export async function createRawRequestAction(
+  input: z.input<typeof rawRequestSchema>,
+  submitKey?: string,
+): Promise<RawResult> {
+  return once(submitKey, "createRawRequestAction", () => createRawRequestActionOnce(input));
+}
+
+async function createRawRequestActionOnce(input: z.input<typeof rawRequestSchema>): Promise<RawResult> {
   await requireStaff();
   const parsed = rawRequestSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");

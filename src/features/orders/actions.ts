@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdmin, requireManager, requireStaff } from "@/features/auth/session";
 import type { SaveResult } from "@/features/settings/actions";
 import { getFeatures } from "@/features/settings/features";
+import { once } from "@/lib/submission";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import {
@@ -61,7 +62,14 @@ function requestRpcArgs(data: z.output<typeof createRequestSchema>) {
   };
 }
 
-export async function createRequestAction(input: CreateRequestInput): Promise<OrderResult> {
+export async function createRequestAction(
+  input: CreateRequestInput,
+  submitKey?: string,
+): Promise<OrderResult> {
+  return once(submitKey, "createRequestAction", () => createRequestActionOnce(input));
+}
+
+async function createRequestActionOnce(input: CreateRequestInput): Promise<OrderResult> {
   await requireStaff();
   const parsed = createRequestSchema.safeParse(input);
   if (!parsed.success)
@@ -109,7 +117,14 @@ export async function cancelRequestAction(requestId: string): Promise<OrderResul
   return { status: "done", id: requestId };
 }
 
-export async function createDispatchAction(input: CreateDispatchInput): Promise<OrderResult> {
+export async function createDispatchAction(
+  input: CreateDispatchInput,
+  submitKey?: string,
+): Promise<OrderResult> {
+  return once(submitKey, "createDispatchAction", () => createDispatchActionOnce(input));
+}
+
+async function createDispatchActionOnce(input: CreateDispatchInput): Promise<OrderResult> {
   await requireStaff();
   const parsed = createDispatchSchema.safeParse(input);
   if (!parsed.success)
@@ -199,6 +214,13 @@ export async function markRequestOutAction(requestId: string): Promise<OrderResu
 /** توزيع اليوم: كل الطلبات مرة وحدة، والقديم بيتوزع بالعدل (dispatch_round). */
 export async function dispatchRoundAction(
   input: RoundInput,
+  submitKey?: string,
+): Promise<{ status: "error"; message: string } | { status: "done"; count: number }> {
+  return once(submitKey, "dispatchRoundAction", () => dispatchRoundActionOnce(input));
+}
+
+async function dispatchRoundActionOnce(
+  input: RoundInput,
 ): Promise<{ status: "error"; message: string } | { status: "done"; count: number }> {
   await requireStaff();
   const parsed = roundSchema.safeParse(input);
@@ -227,7 +249,11 @@ export async function dispatchRoundAction(
   return { status: "done", count: data.length };
 }
 
-export async function receiveDispatchAction(input: ReceiveInput): Promise<OrderResult> {
+export async function receiveDispatchAction(input: ReceiveInput, submitKey?: string): Promise<OrderResult> {
+  return once(submitKey, "receiveDispatchAction", () => receiveDispatchActionOnce(input));
+}
+
+async function receiveDispatchActionOnce(input: ReceiveInput): Promise<OrderResult> {
   await requireStaff();
   const parsed = receiveSchema.safeParse(input);
   if (!parsed.success) {

@@ -22,7 +22,7 @@ import {
   stockByProduct,
 } from "@/features/reports/queries";
 import { formatQuantityCompact } from "@/lib/units";
-import { businessDate } from "@/lib/time";
+import { businessDate, countDay } from "@/lib/time";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -49,7 +49,7 @@ async function Stock({ searchParams }: { searchParams: SearchParams }) {
     listReportProducts(),
     stockByProduct(),
     parLevels(),
-    consumptionSince(addDays(today, -6)),
+    consumptionSince(addDays(countDay(new Date()), -6)),
   ]);
   const columns = view === "use" ? locations.filter((l) => l.kind === "branch") : locations;
   const source = view === "use" ? use : stock;

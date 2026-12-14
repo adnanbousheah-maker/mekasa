@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clearDraft, DRAFT_MAX_AGE_MS, readDraft, writeDraft } from "./draft";
+import { clearAllDrafts, clearDraft, DRAFT_MAX_AGE_MS, readDraft, writeDraft } from "./draft";
 
 describe("count draft", () => {
   afterEach(() => clearDraft("t"));
@@ -21,5 +21,16 @@ describe("count draft", () => {
     writeDraft("t", { a: 1 }, new Date().toISOString());
     clearDraft("t");
     expect(readDraft("t")).toBeNull();
+  });
+
+  it("logout clears every draft but nothing else", () => {
+    writeDraft("t", { a: 1 }, new Date().toISOString());
+    writeDraft("raw", { b: 2 }, new Date().toISOString());
+    window.localStorage.setItem("other", "x");
+    clearAllDrafts();
+    expect(readDraft("t")).toBeNull();
+    expect(readDraft("raw")).toBeNull();
+    expect(window.localStorage.getItem("other")).toBe("x");
+    window.localStorage.removeItem("other");
   });
 });

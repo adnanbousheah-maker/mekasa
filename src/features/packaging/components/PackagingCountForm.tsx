@@ -7,11 +7,14 @@ import { ProductName } from "@/components/ui/ProductName";
 import { QuantityField } from "@/components/ui/QuantityField";
 import { DraftNotice } from "@/features/counts/components/DraftNotice";
 import { useCountDraft } from "@/features/counts/draft";
+import { useMovementsDuringCount } from "@/features/counts/components/MovementsDuringCount";
 import { submitPackagingCountAction, submitSauceCountAction } from "../actions";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
+import { SAUCE_UNIT } from "@/lib/units";
 
-type Item = { id: string; nameEn: string };
+type Item = { id: string; nameEn: string; unit?: string | null };
 
 const VARIANTS = {
   packaging: {
@@ -19,12 +22,14 @@ const VARIANTS = {
     doneHref: "/packaging?counted=1",
     missingTitle: "في مواد ما عدّيتها",
     missingText: "(يعني ما في منها بالمستودع)",
+    unit: "حبة",
   },
   sauce: {
     submit: submitSauceCountAction,
     doneHref: "/count/sauces?saved=1",
     missingTitle: "في صوصات ما عدّيتها",
     missingText: "(يعني ما في منها عندك)",
+    unit: SAUCE_UNIT,
   },
 } as const;
 
@@ -45,6 +50,7 @@ export function PackagingCountForm({
   const [askMissing, setAskMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
   const snapshot = useMemo(() => ({ qty, counted: [...counted] }), [qty, counted]);
   const draft = useCountDraft(
     variant,
@@ -63,21 +69,37 @@ export function PackagingCountForm({
   };
   const notCounted = items.filter((i) => !counted.has(i.id));
 
+  const during = useMovementsDuringCount(
+    items.map((i) => ({ ...i, piecesPerCake: null, unit: i.unit ?? text.unit })),
+    variant === "packaging" ? "packaging" : "staff",
+  );
+
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
         setAskMissing(false);
-        const result = await text.submit({
-          startedAt: draft.startedAt,
-          lines: items.map((i) => ({ productId: i.id, qty: qty[i.id] ?? 0 })),
-        });
-        if (result.status === "error") setError(result.message);
-        else {
-          draft.clear();
-          router.replace(text.doneHref);
-        }
+        if (!(await during.check(draft.startedAt))) await send(false);
       }, setError),
     );
+
+  const answer = (countAtSubmit: boolean) =>
+    startTransition(() => guardNetwork(() => send(countAtSubmit), setError));
+
+  const send = async (countAtSubmit: boolean) => {
+    const result = await text.submit(
+      {
+        startedAt: draft.startedAt,
+        countAtSubmit,
+        lines: items.map((i) => ({ productId: i.id, qty: qty[i.id] ?? 0 })),
+      },
+      submitKey.key,
+    );
+    if (result.status === "error") setError(result.message);
+    else {
+      draft.clear();
+      router.replace(text.doneHref);
+    }
+  };
 
   return (
     <>
@@ -115,7 +137,7 @@ export function PackagingCountForm({
                   type="button"
                   onClick={() => set(i.id, 0)}
                   aria-label={`ما في ${i.nameEn}`}
-                  className="h-10 self-start rounded-xl border border-line-strong px-3 text-sm"
+                  className="h-12 self-start rounded-xl border border-line-strong px-3 text-sm"
                 >
                   ما في منه
                 </button>
@@ -173,6 +195,7 @@ export function PackagingCountForm({
           </button>
         </div>
       </Dialog>
+      {during.dialog(isSaving, answer)}
     </>
   );
 }

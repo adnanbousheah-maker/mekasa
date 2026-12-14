@@ -1,5 +1,6 @@
 import "server-only";
 import { requireStaff } from "@/features/auth/session";
+import { fetchAll } from "@/lib/supabase/paging";
 import { createClient } from "@/lib/supabase/server";
 import { countDay } from "@/lib/time";
 import { addDays } from "@/features/reports/format";
@@ -419,17 +420,22 @@ async function rawLedger(supabase: Db): Promise<RawLedgerMove[]> {
 
 /** الاستلامات من الموردين بالفترة (أيام جرد)، الأحدث أول. استعلام واحد محصور بالفترة. */
 async function loadRawReceipts(supabase: Db, from: string, to: string): Promise<RawReceiptRow[]> {
-  const { data: rec, error } = await supabase
-    .from("raw_movements")
-    .select(
-      "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name), order_line:purchase_order_lines(order:purchase_orders(number))",
-    )
-    .eq("movement_type", "receipt")
-    // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
-    .gte("occurred_at", `${from}T00:00:00Z`)
-    .lt("occurred_at", `${addDays(to, 1)}T03:00:00Z`)
-    .order("occurred_at", { ascending: false });
-  if (error) throw new Error(`Could not load raw receipts: ${error.message}`);
+  const rec = await fetchAll(
+    (start, end) =>
+      supabase
+        .from("raw_movements")
+        .select(
+          "id, occurred_at, material_id, qty_base, entered_qty, supplier_name, invoice_photo_path, created_by, material:raw_materials(name, base_unit), unit:raw_material_units(unit_name), supplier_option:lookup_options(name), order_line:purchase_order_lines(order:purchase_orders(number))",
+        )
+        .eq("movement_type", "receipt")
+        // هامش يوم من الجهتين، والفلترة الدقيقة بيوم الجرد تحت
+        .gte("occurred_at", `${from}T00:00:00Z`)
+        .lt("occurred_at", `${addDays(to, 1)}T03:00:00Z`)
+        .order("occurred_at", { ascending: false })
+        .order("id")
+        .range(start, end),
+    "raw receipts",
+  );
   const ids = [...new Set((rec ?? []).map((m) => m.created_by).filter((id): id is string => !!id))];
   const { data: names } = ids.length
     ? await supabase.from("v_staff_names").select("id, full_name").in("id", ids)

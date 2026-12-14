@@ -14,6 +14,7 @@ import type { FactoryBatchStock, RequestDoc } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { ShortStockNotice } from "./ShortStockNotice";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 type Qty = { wholeCakes: number; loosePieces: number };
 // أصناف ممكن المصنع يضيفها على طلب ما طلبها (2 ديسمبر)
@@ -92,6 +93,8 @@ export function RoundForm({
   ];
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
+  const [reviewing, setReviewing] = useState(false);
 
   const piecesOf = (key: string, ppc: number | null) =>
     (qty[key]?.wholeCakes ?? 0) * (ppc ?? 0) + (qty[key]?.loosePieces ?? 0);
@@ -119,6 +122,7 @@ export function RoundForm({
     startTransition(() =>
       guardNetwork(async () => {
         setError(null);
+        setReviewing(false);
         const result = await dispatchRoundAction(
           requests.map((r) => ({
             requestId: r.id,
@@ -130,6 +134,7 @@ export function RoundForm({
               loosePieces: qty[keyOf(r.id, l.productId)]?.loosePieces ?? 0,
             })),
           })),
+          submitKey.key,
         );
         if (result.status === "error") setError(result.message);
         else router.replace("/factory/requests");
@@ -257,12 +262,47 @@ export function RoundForm({
         <button
           type="button"
           disabled={isSaving || (short.size > 0 && !allowShort)}
-          onClick={confirm}
+          onClick={() => setReviewing(true)}
           className="h-14 rounded-[14px] bg-ink text-lg font-semibold text-white disabled:opacity-40"
         >
           {isSaving ? "لحظة…" : `طلّع ${requests.length === 1 ? "الطلب" : `الـ${requests.length} طلبات`}`}
         </button>
       </FixedFooter>
+
+      <Dialog open={reviewing} onClose={() => setReviewing(false)} title="متأكد بدك تطلّع؟">
+        <p className="text-[15px]">رح يطلع من ستوك المصنع لكل فرع:</p>
+        <ul className="mt-2 flex flex-col gap-1 text-[15px]">
+          {requests.map((r) => {
+            const lines = linesOf(r).filter((l) => piecesOf(keyOf(r.id, l.productId), l.piecesPerCake) > 0);
+            return (
+              <li key={r.id} className="flex justify-between gap-3">
+                <span className="font-semibold">فرع {r.fromName}</span>
+                <span>
+                  {lines.length} {lines.length >= 3 && lines.length <= 10 ? "أصناف" : "صنف"}
+                  {drivers[r.id]?.trim() ? ` · ${drivers[r.id].trim()}` : ""}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={confirm}
+            className="h-12 rounded-xl bg-ink font-semibold text-white"
+          >
+            أكيد، طلّع
+          </button>
+          <button
+            type="button"
+            onClick={() => setReviewing(false)}
+            className="h-12 rounded-xl border border-line-strong font-semibold"
+          >
+            ارجع
+          </button>
+        </div>
+      </Dialog>
 
       <Dialog open={addingFor !== null} onClose={() => setAddingFor(null)} title="أضف صنف ما انطلب">
         <ul className="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">

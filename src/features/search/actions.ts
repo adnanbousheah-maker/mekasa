@@ -1,6 +1,6 @@
 "use server";
 
-import { canEdit, canReadAll, getCurrentStaff } from "@/features/auth/session";
+import { canEdit, canReadAll, getCurrentStaff, isItAdmin } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 export interface SearchHit {
@@ -9,6 +9,15 @@ export interface SearchHit {
   hint: string;
   href: string;
 }
+
+type StaffHit = {
+  id: string;
+  full_name: string;
+  username: string | null;
+  phone: string;
+  is_active: boolean;
+  staff_roles: { role: string }[];
+};
 
 const KIND_HINT = { cake: "صنف كيك", sauce: "صوص", packaging: "مادة تغليف" } as const;
 
@@ -33,19 +42,22 @@ export async function globalSearchAction(query: string): Promise<SearchHit[]> {
       .select("id, name_en, name_ar, kind, is_active")
       .or(`name_en.ilike.${like},name_ar.ilike.${like}`)
       .limit(8),
-    supabase
-      .from("staff")
-      .select("id, full_name, username, phone, is_active")
-      .or(
-        [
-          `full_name.ilike.${like}`,
-          `username.ilike.${like}`,
-          digits.length >= 3 ? `phone.ilike.*${digits}*` : "",
-        ]
-          .filter(Boolean)
-          .join(","),
-      )
-      .limit(6),
+    // الموظفين (والبحث بالجوال) للأدمن بس، وحساب IT مخفي عن غيره
+    !admin
+      ? Promise.resolve({ data: [] as StaffHit[] })
+      : supabase
+          .from("staff")
+          .select("id, full_name, username, phone, is_active, staff_roles!staff_roles_staff_id_fkey(role)")
+          .or(
+            [
+              `full_name.ilike.${like}`,
+              `username.ilike.${like}`,
+              digits.length >= 3 ? `phone.ilike.*${digits}*` : "",
+            ]
+              .filter(Boolean)
+              .join(","),
+          )
+          .limit(6),
     supabase.from("locations").select("id, name, kind").ilike("name", like).limit(6),
     supabase
       .from("raw_materials")
@@ -72,12 +84,15 @@ export async function globalSearchAction(query: string): Promise<SearchHit[]> {
             : "/admin/stock",
     });
   }
-  for (const s of people.data ?? []) {
+  const showIt = isItAdmin(staff);
+  for (const s of (people.data ?? []).filter(
+    (p) => showIt || !p.staff_roles.some((r) => r.role === "it_admin"),
+  )) {
     hits.push({
       kind: "staff",
       label: s.full_name,
       hint: `موظف${s.username ? ` · ${s.username}` : ""}${s.is_active ? "" : " (موقوف)"}`,
-      href: admin ? `/admin/staff/${s.id}` : "/admin/attention",
+      href: `/admin/staff/${s.id}`,
     });
   }
   for (const l of places.data ?? []) {

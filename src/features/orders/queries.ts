@@ -11,6 +11,8 @@ export type ProductKind = "cake" | "packaging" | "sauce";
 export interface OrderProduct {
   id: string;
   nameEn: string;
+  // للبحث بالعربي
+  nameAr?: string | null;
   kind: ProductKind;
   // التصنيف من القائمة (null = بدون)
   category: string | null;
@@ -31,7 +33,7 @@ async function products(supabase: Db) {
   const [{ data, error }, { data: cats }, { data: categories }] = await Promise.all([
     supabase
       .from("v_products")
-      .select("id, name_en, effective_pieces_per_cake, is_active, kind, effective_shelf_life_days")
+      .select("id, name_en, name_ar, effective_pieces_per_cake, is_active, kind, effective_shelf_life_days")
       .order("sort_order"),
     supabase.from("products").select("id, category_id, unit_label"),
     supabase
@@ -57,6 +59,7 @@ async function products(supabase: Db) {
     return {
       id: p.id!,
       nameEn: p.name_en!,
+      nameAr: p.name_ar ?? null,
       piecesPerCake: p.effective_pieces_per_cake,
       isActive: p.is_active!,
       kind: p.kind!,
@@ -107,6 +110,7 @@ export async function productsForBranch(
     .map((p) => ({
       id: p.id,
       nameEn: p.nameEn,
+      nameAr: p.nameAr,
       kind: p.kind,
       category: p.category,
       piecesPerCake: p.piecesPerCake,

@@ -452,6 +452,8 @@ export function moreAssistantTools(db: Db, now: Date) {
         return json({
           staff: (data ?? [])
             .map((s) => ({ s, loc: locs.find((l) => l.id === s.location_id) }))
+            // حساب IT (صاحب المشروع) مش موظف عادي
+            .filter(({ s }) => !s.staff_roles.some((r) => r.role === "it_admin"))
             .filter(({ s, loc }) => matches(s.full_name, name) && (!location || matches(loc?.name, location)))
             .map(({ s, loc }) => ({
               name: s.full_name,

@@ -1,6 +1,8 @@
 -- المواد الأولية: الصلاحيات، تحويل الوحدات، الجرد، والأيام المتبقية.
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.record_raw_movement(uuid, public.raw_movement_type, numeric, uuid, text, text) to authenticated;
 
 select tests.create_staff('eeeeeeee-0000-4000-8000-000000000001', 'أحمد', '962796660001', 'SWF', '{branch_staff}');
 select tests.create_staff('eeeeeeee-0000-4000-8000-000000000003', 'سامر', '962796660003', 'FAC', '{storekeeper}');

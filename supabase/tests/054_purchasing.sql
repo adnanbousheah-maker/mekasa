@@ -1,6 +1,13 @@
 -- 11 ديسمبر: حساب المشتريات. أمين المستودع بيطلب شراء، المشتريات بيعمل أمر شراء، والاستلام على الأمر.
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.create_purchase_request(jsonb, text) to authenticated;
+grant execute on function public.cancel_purchase_request(uuid) to authenticated;
+grant execute on function public.mark_purchase_request_seen(uuid) to authenticated;
+grant execute on function public.decline_purchase_request(uuid, text) to authenticated;
+grant execute on function public.save_purchase_order(uuid, text, date, jsonb, text) to authenticated;
+grant execute on function public.send_purchase_order(uuid) to authenticated;
 
 select tests.create_staff('b0b0b0b0-0000-4000-8000-000000000061', 'مشتريات', '962793330061', null, '{purchasing}');
 select tests.create_staff('b0b0b0b0-0000-4000-8000-000000000062', 'أمين', '962793330062', 'FAC', '{storekeeper}');

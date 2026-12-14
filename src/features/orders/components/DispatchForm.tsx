@@ -23,6 +23,7 @@ import type { Destination, FactoryBatchStock } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { ShortStockNotice } from "./ShortStockNotice";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 interface DispatchProduct {
   id: string;
@@ -91,6 +92,7 @@ export function DispatchForm({
   const [keepOpen, setKeepOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
   const isFactory = batches !== null;
   const isSauce = (productId: string) => byId.get(productId)?.kind === "sauce";
   // الكيك بالمصنع بس إله دفعات
@@ -173,27 +175,30 @@ export function DispatchForm({
         setError(null);
         const send = useOldest ? lines.map((l) => ({ ...l, manual: null })) : lines;
         if (useOldest) setLines(send);
-        const result = await createDispatchAction({
-          toLocationId: destination ?? "",
-          requestId,
-          confirmFefoOverride: confirmOverride,
-          driverName,
-          closeRequest: !!requestId && sentLess && !keepOpen,
-          lines: send.map((l) => ({
-            productId: l.productId,
-            wholeCakes: byId.get(l.productId)?.piecesPerCake === null ? 0 : l.wholeCakes,
-            loosePieces: l.loosePieces,
-            requestLineId: l.requestLineId,
-            batches:
-              hasBatches(l) && l.manual
-                ? allocationOf(l).allocations.map((a) => ({
-                    productionDate: a.productionDate,
-                    frozen: a.frozen ?? false,
-                    qty: a.qty,
-                  }))
-                : undefined,
-          })),
-        });
+        const result = await createDispatchAction(
+          {
+            toLocationId: destination ?? "",
+            requestId,
+            confirmFefoOverride: confirmOverride,
+            driverName,
+            closeRequest: !!requestId && sentLess && !keepOpen,
+            lines: send.map((l) => ({
+              productId: l.productId,
+              wholeCakes: byId.get(l.productId)?.piecesPerCake === null ? 0 : l.wholeCakes,
+              loosePieces: l.loosePieces,
+              requestLineId: l.requestLineId,
+              batches:
+                hasBatches(l) && l.manual
+                  ? allocationOf(l).allocations.map((a) => ({
+                      productionDate: a.productionDate,
+                      frozen: a.frozen ?? false,
+                      qty: a.qty,
+                    }))
+                  : undefined,
+            })),
+          },
+          submitKey.key,
+        );
         if (result.status === "error") {
           if (result.fefoOverride) setFefoAlert(true);
           else setError(result.message);

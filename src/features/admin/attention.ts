@@ -24,7 +24,7 @@ import { getFeatures } from "@/features/settings/features";
 import { allTasksToday } from "@/features/tasks/queries";
 import { requireManager } from "@/features/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { businessDate, formatClock, formatLongDate } from "@/lib/time";
+import { businessDate, countDay, formatClock, formatLongDate } from "@/lib/time";
 import { formatQuantityCompact } from "@/lib/units";
 
 // "لازم تتصرف": كل الشي العالق بالنظام بقائمة وحدة، مرتبة حسب الخطورة.
@@ -64,6 +64,8 @@ export const loadOverviewData = cache(async () => {
   await requireManager();
   const now = new Date();
   const today = businessDate(now);
+  // الجرد (والاستهلاك منه) على يوم الجرد اللي بيخلص 5 الصبح: جرد 12:40 بالليل تبع امبارح
+  const countToday = countDay(now);
   const [
     locations,
     products,
@@ -89,8 +91,8 @@ export const loadOverviewData = cache(async () => {
     slotsToday(),
     factoryBatchAlerts(),
     lastCountByLocation(),
-    consumptionSince(addDays(today, -1), addDays(today, -1)),
-    consumptionSince(addDays(today, -6)),
+    consumptionSince(addDays(countToday, -1), addDays(countToday, -1)),
+    consumptionSince(addDays(countToday, -6)),
     loadDocuments({ requests: { statuses: ["pending_approval", "sent"] }, dispatches: {}, sinceDays: 14 }),
     unreceivedAlertHours(),
     listRawMaterials(),
@@ -102,6 +104,7 @@ export const loadOverviewData = cache(async () => {
   return {
     now,
     today,
+    countToday,
     locations,
     products,
     stock,
@@ -127,6 +130,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
   const {
     now,
     today,
+    countToday,
     locations,
     products,
     stock,
@@ -229,7 +233,7 @@ export function buildAlerts(data: OverviewData): Alert[] {
     });
   }
   for (const c of lastCounts.values()) {
-    if (c.businessDate === today && c.impossibleLines > 0 && !c.approved) {
+    if (c.businessDate === countToday && c.impossibleLines > 0 && !c.approved) {
       alerts.push({
         area: "counts",
         tone: "danger",

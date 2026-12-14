@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { guardNetwork } from "@/lib/network";
 import type { SaveResult } from "../actions";
 
 type Props = {
@@ -21,15 +22,20 @@ export function InlineField({ label, initial, onSave, numeric = false, placehold
 
   const save = () => {
     if (value.trim() === saved.trim()) return;
-    startTransition(async () => {
-      const result = await onSave(value);
-      if (result.status === "error") {
-        setMessage({ tone: "error", text: result.message });
-      } else {
-        setSaved(value);
-        setMessage({ tone: "ok", text: "انحفظ" });
-      }
-    });
+    startTransition(() =>
+      guardNetwork(
+        async () => {
+          const result = await onSave(value);
+          if (result.status === "error") {
+            setMessage({ tone: "error", text: result.message });
+          } else {
+            setSaved(value);
+            setMessage({ tone: "ok", text: "انحفظ" });
+          }
+        },
+        (text) => setMessage({ tone: "error", text }),
+      ),
+    );
   };
 
   const invalid = message?.tone === "error";

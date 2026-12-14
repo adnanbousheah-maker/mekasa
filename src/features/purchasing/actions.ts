@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { requireStaff } from "@/features/auth/session";
+import { canPurchase, requireStaff } from "@/features/auth/session";
+import { once } from "@/lib/submission";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import { purchaseSchema, reasonSchema, type PurchaseInput } from "./logic";
@@ -35,9 +36,19 @@ function errorMessage(error: DbError, fallback: string): string {
   }
 }
 
+const NOT_PURCHASING = "هالشي لحساب المشتريات بس";
+
 /** المشتريات بيسجّل شو اشترى، وأمين المستودع بيوصله إشعار يستلم. */
-export async function recordPurchaseAction(input: PurchaseInput): Promise<PurchaseResult> {
+export async function recordPurchaseAction(
+  input: PurchaseInput,
+  submitKey?: string,
+): Promise<PurchaseResult> {
+  return once(submitKey, "recordPurchaseAction", () => recordPurchaseActionOnce(input));
+}
+
+async function recordPurchaseActionOnce(input: PurchaseInput): Promise<PurchaseResult> {
   const staff = await requireStaff();
+  if (!canPurchase(staff)) return fail(NOT_PURCHASING);
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "في معلومة ناقصة");
   const p = parsed.data;
@@ -70,7 +81,7 @@ export async function recordPurchaseAction(input: PurchaseInput): Promise<Purcha
 }
 
 export async function cancelPurchaseOrderAction(orderId: string, reason: string): Promise<PurchaseResult> {
-  await requireStaff();
+  if (!canPurchase(await requireStaff())) return fail(NOT_PURCHASING);
   if (!id.safeParse(orderId).success) return fail("الشراء مش موجود");
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_purchase_order", { p_id: orderId, p_reason: reason.trim() });
@@ -80,7 +91,7 @@ export async function cancelPurchaseOrderAction(orderId: string, reason: string)
 }
 
 export async function closePurchaseOrderAction(orderId: string, reason: string): Promise<PurchaseResult> {
-  await requireStaff();
+  if (!canPurchase(await requireStaff())) return fail(NOT_PURCHASING);
   if (!id.safeParse(orderId).success) return fail("الشراء مش موجود");
   const parsed = reasonSchema.safeParse(reason);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "اكتب السبب");

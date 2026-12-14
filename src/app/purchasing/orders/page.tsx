@@ -5,7 +5,13 @@ import { ExportButton } from "@/features/admin/components/AdminBits";
 import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requirePurchasing } from "@/features/auth/session";
 import { OrderStatusBadge } from "@/features/purchasing/components/OrderBits";
-import { isWaitingTooLong, money, OPEN_ORDER_STATUSES, purchaseTotal, type OrderStatus } from "@/features/purchasing/logic";
+import {
+  isWaitingTooLong,
+  money,
+  OPEN_ORDER_STATUSES,
+  purchaseTotal,
+  type OrderStatus,
+} from "@/features/purchasing/logic";
 import { listPurchaseOrders } from "@/features/purchasing/queries";
 import { businessDate, formatLongDate } from "@/lib/time";
 
@@ -37,11 +43,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
   );
   return (
     <StaffScreen>
-      <ScreenHeader
-        title="المشتريات"
-        subtitle={VIEWS[view].label}
-        backHref="/purchasing"
-      />
+      <ScreenHeader title="المشتريات" subtitle={VIEWS[view].label} backHref="/purchasing" />
       <nav aria-label="الحالة" className="grid grid-cols-2 gap-2">
         {(Object.keys(VIEWS) as View[]).map((v) => (
           <Link

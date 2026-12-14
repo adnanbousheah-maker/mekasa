@@ -3584,6 +3584,49 @@ export type Database = {
           },
         ];
       };
+      submission_keys: {
+        Row: {
+          action: string;
+          created_at: string;
+          key: string;
+          result: Json | null;
+          staff_id: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          key: string;
+          result?: Json | null;
+          staff_id: string;
+          status?: string;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          key?: string;
+          result?: Json | null;
+          staff_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "submission_keys_staff_id_fkey";
+            columns: ["staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "submission_keys_staff_id_fkey";
+            columns: ["staff_id"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       task_runs: {
         Row: {
           done_at: string;
@@ -4752,6 +4795,7 @@ export type Database = {
       cancel_purchase_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_raw_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_request: { Args: { p_request_id: string }; Returns: undefined };
+      claim_submission: { Args: { p_action: string; p_key: string }; Returns: Json };
       close_purchase_order: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       close_request: {
         Args: { p_request_id: string };
@@ -4838,6 +4882,7 @@ export type Database = {
         Args: { p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };
         Returns: string;
       };
+      finish_submission: { Args: { p_key: string; p_result: Json }; Returns: undefined };
       home_summary: { Args: { p_location: string; p_roles: string[] }; Returns: Json };
       it_reset_location_counts: {
         Args: { p_confirm: string; p_location_id: string; p_scope: string };
@@ -4925,6 +4970,7 @@ export type Database = {
         };
         Returns: string;
       };
+      release_submission: { Args: { p_key: string }; Returns: undefined };
       report_daily: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -4988,6 +5034,7 @@ export type Database = {
         Returns: string;
       };
       send_purchase_order: { Args: { p_id: string }; Returns: undefined };
+      service_end_staff_sessions: { Args: { p_staff_id: string }; Returns: number };
       set_factory_dispatch_without_stock: { Args: { p_on: boolean }; Returns: undefined };
       staff_edit_count: { Args: { p_count_id: string; p_lines: Json }; Returns: undefined };
       submit_count: {

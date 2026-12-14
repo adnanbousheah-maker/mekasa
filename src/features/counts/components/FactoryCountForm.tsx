@@ -11,10 +11,12 @@ import { DAY_NAMES, dayNumberOf, recentDates } from "@/lib/day-number";
 import { submitCountAction } from "../actions";
 import { useCountDraft } from "../draft";
 import { DraftNotice } from "./DraftNotice";
+import { useMovementsDuringCount } from "./MovementsDuringCount";
 import type { CountProduct, FactoryBatch } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 type Props = {
   products: CountProduct[];
@@ -78,6 +80,7 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
   const [error, setError] = useState<string | null>(null);
   const [askMissing, setAskMissing] = useState(false);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   // الدفعات اللي إلها ستوك وانتركت صفر: الجرد كامل، فرح تنحسب صفر (23 نوفمبر: جرد انعدّ فيه صنف واحد صفّر المصنع)
   const known = new Set(batches.map((b) => `${b.productId}:${keyOf(b)}`));
@@ -115,31 +118,45 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
     save();
   };
 
+  const during = useMovementsDuringCount(products);
+
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
-        const byProduct = new Map(products.map((p) => [p.id, p]));
-        const result = await submitCountAction({
-          scheduleId,
-          startedAt: draft.startedAt,
-          lines: rows.map((r) => {
-            const piecesOnly = byProduct.get(r.productId)?.piecesPerCake === null;
-            return {
-              productId: r.productId,
-              productionDate: r.productionDate,
-              frozen: r.frozen,
-              wholeCakes: piecesOnly ? 0 : r.qty,
-              loosePieces: piecesOnly ? r.qty : 0,
-            };
-          }),
-        });
-        if (result.status === "error") setError(result.message);
-        else {
-          draft.clear();
-          router.replace(`/count/done?id=${result.countId}`);
-        }
+        setAskMissing(false);
+        if (!(await during.check(draft.startedAt))) await send(false);
       }, setError),
     );
+
+  const answer = (countAtSubmit: boolean) =>
+    startTransition(() => guardNetwork(() => send(countAtSubmit), setError));
+
+  const send = async (countAtSubmit: boolean) => {
+    const byProduct = new Map(products.map((p) => [p.id, p]));
+    const result = await submitCountAction(
+      {
+        scheduleId,
+        startedAt: draft.startedAt,
+        countAtSubmit,
+        lines: rows.map((r) => {
+          const piecesOnly = byProduct.get(r.productId)?.piecesPerCake === null;
+          return {
+            productId: r.productId,
+            productionDate: r.productionDate,
+            frozen: r.frozen,
+            wholeCakes: piecesOnly ? 0 : r.qty,
+            loosePieces: piecesOnly ? r.qty : 0,
+          };
+        }),
+      },
+      submitKey.key,
+    );
+    if (result.status === "error") setError(result.message);
+    else {
+      draft.clear();
+      router.replace(`/count/done?id=${result.countId}`);
+    }
+  };
 
   return (
     <>
@@ -370,6 +387,7 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
           </button>
         </div>
       </Dialog>
+      {during.dialog(isSaving, answer)}
     </>
   );
 }

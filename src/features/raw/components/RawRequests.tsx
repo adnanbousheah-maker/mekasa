@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { cancelRawRequestAction, createRawRequestAction, dispatchRawRequestAction } from "../actions";
 import { amount, packAmount } from "../logic";
 import type { OrderableMaterial, RawRequestDoc } from "../queries";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 const toNumber = (v: string) => Number(v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) || 0);
 const field =
@@ -15,8 +17,10 @@ const field =
 export function BranchRawOrderForm({ materials }: { materials: OrderableMaterial[] }) {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
+  const router = useRouter();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
   const lines = materials
     .map((m) => ({ materialId: m.id, qty: toNumber(qty[m.id] ?? "") * (m.orderUnit?.factor ?? 1) }))
     .filter((l) => Number.isFinite(l.qty) && l.qty > 0);
@@ -34,13 +38,10 @@ export function BranchRawOrderForm({ materials }: { materials: OrderableMaterial
             });
             return;
           }
-          const result = await createRawRequestAction({ lines, note });
+          const result = await createRawRequestAction({ lines, note }, submitKey.key);
           if (result.status === "error") setMessage({ ok: false, text: result.message });
-          else {
-            setQty({});
-            setNote("");
-            setMessage({ ok: true, text: "انبعت طلبك للمصنع" });
-          }
+          // الصفحة بتنرسم من جديد (والفورم معها)، فالرسالة من الرابط مش من الفورم
+          else router.replace("/order/raw?sent=1");
         },
         (text) => setMessage({ ok: false, text }),
       ),

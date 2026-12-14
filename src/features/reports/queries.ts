@@ -1,6 +1,7 @@
 import "server-only";
 import { requireManager } from "@/features/auth/session";
 import { signedPhotoUrl } from "@/features/photos/queries";
+import { fetchAll } from "@/lib/supabase/paging";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate } from "@/lib/time";
 import { addDays, rangeStart, type Range } from "./format";
@@ -176,13 +177,14 @@ export async function consumptionSince(
   untilIso?: string,
 ): Promise<Map<string, Map<string, number>>> {
   const supabase = await db();
-  let query = supabase
-    .from("v_count_consumption")
-    .select("location_id, product_id, consumed_pieces")
-    .gte("business_date", fromIso);
-  if (untilIso) query = query.lte("business_date", untilIso);
-  const { data, error } = await query;
-  if (error) fail("consumption", error);
+  const data = await fetchAll((from, to) => {
+    let query = supabase
+      .from("v_count_consumption")
+      .select("location_id, product_id, consumed_pieces")
+      .gte("business_date", fromIso);
+    if (untilIso) query = query.lte("business_date", untilIso);
+    return query.order("count_id").order("product_id").range(from, to);
+  }, "consumption");
   const map = new Map<string, Map<string, number>>();
   for (const row of data) {
     const byLocation = map.get(row.product_id!) ?? new Map<string, number>();
@@ -236,6 +238,7 @@ export async function listCounts(
     from?: string;
     to?: string;
     method?: "manual" | "photo";
+    id?: string;
   } = {},
 ): Promise<CountListRow[]> {
   const supabase = await db();
@@ -245,6 +248,7 @@ export async function listCounts(
     .order("started_at", { ascending: false })
     .limit(filter.limit ?? 100);
   if (filter.locationId) query = query.eq("location_id", filter.locationId);
+  if (filter.id) query = query.eq("id", filter.id);
   if (filter.from) query = query.gte("business_date", filter.from);
   if (filter.to) query = query.lte("business_date", filter.to);
   if (filter.method) query = query.eq("method", filter.method);
@@ -328,13 +332,18 @@ export async function getCountDetail(countId: string): Promise<CountDetail | nul
   if (error) fail("count", error);
   if (!row) return null;
 
-  const [{ data: breakdown, error: bError }, products, locations, { data: batches }] = await Promise.all([
+  const [{ data: breakdown, error: bError }, products, locations, [summary]] = await Promise.all([
     supabase.rpc("count_breakdown", { p_count_id: countId }),
     listReportProducts(),
     listReportLocations(),
-    supabase.from("batches").select("id, day_number"),
+    listCounts({ id: countId, limit: 1 }),
   ]);
   if (bError) fail("count breakdown", bError);
+  // دفعات هالجرد بس (كانت كل الدفعات من أول يوم)
+  const batchIds = [...new Set(breakdown.map((b) => b.batch_id).filter((id): id is string => !!id))];
+  const { data: batches } = batchIds.length
+    ? await supabase.from("batches").select("id, day_number").in("id", batchIds)
+    : { data: [] };
   const productNames = new Map(products.map((p) => [p.id, p.nameEn]));
   const dayOf = new Map((batches ?? []).map((b) => [b.id, b.day_number]));
 
@@ -353,9 +362,6 @@ export async function getCountDetail(countId: string): Promise<CountDetail | nul
   ]);
   const productOfLine = new Map(breakdown.map((b) => [b.line_id, b.product_id]));
   const location = locations.find((l) => l.id === row.location_id);
-  const summary = (await listCounts({ locationId: row.location_id!, limit: 500 })).find(
-    (c) => c.id === countId,
-  )!;
 
   const values = (v: unknown) => {
     const o = (v ?? {}) as { whole_cakes?: number; loose_pieces?: number };
@@ -431,24 +437,35 @@ export async function listWaste(
   const from = rangeStart(range, today);
   const fromInstant = new Date(`${from}T00:00:00+03:00`).toISOString();
 
-  const [{ data, error }, locations, products, { data: dispatched }] = await Promise.all([
-    supabase
-      .from("waste_records")
-      .select(
-        "id, occurred_at, location_id, product_id, entered_unit, entered_qty, qty_pieces, pieces_per_cake_snapshot, reason, reason_note, photo_path, recorded_by, batch:batches(day_number), reason_option:lookup_options(name, color)",
-      )
-      .gte("occurred_at", fromInstant)
-      .order("occurred_at", { ascending: false }),
+  const [data, locations, products, dispatched] = await Promise.all([
+    fetchAll(
+      (from, to) =>
+        supabase
+          .from("waste_records")
+          .select(
+            "id, occurred_at, location_id, product_id, entered_unit, entered_qty, qty_pieces, pieces_per_cake_snapshot, reason, reason_note, photo_path, recorded_by, batch:batches(day_number), reason_option:lookup_options(name, color)",
+          )
+          .gte("occurred_at", fromInstant)
+          .order("occurred_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      "waste",
+    ),
     listReportLocations(),
     listReportProducts(),
-    // اللي طلع من المصنع للفروع بنفس الفترة (أساس نسبة التالف)
-    supabase
-      .from("stock_movements")
-      .select("qty_pieces")
-      .eq("movement_type", "receipt_in")
-      .gte("occurred_at", fromInstant),
+    // اللي طلع من المصنع للفروع بنفس الفترة (أساس نسبة التالف). كان بيوقف عند أول 1000 حركة.
+    fetchAll(
+      (from, to) =>
+        supabase
+          .from("stock_movements")
+          .select("qty_pieces")
+          .eq("movement_type", "receipt_in")
+          .gte("occurred_at", fromInstant)
+          .order("id")
+          .range(from, to),
+      "receipts",
+    ),
   ]);
-  if (error) fail("waste", error);
   const [names, { data: reasonOptions }] = await Promise.all([
     staffNames(data.map((w) => w.recorded_by)),
     supabase.from("lookup_options").select("code, name, color").eq("list_key", "waste_reasons"),
@@ -458,7 +475,7 @@ export async function listWaste(
   const productNames = new Map(products.map((p) => [p.id, p.nameEn]));
   return {
     from,
-    dispatchedPieces: (dispatched ?? []).reduce((s, m) => s + m.qty_pieces, 0),
+    dispatchedPieces: dispatched.reduce((s, m) => s + m.qty_pieces, 0),
     rows: data.map((w) => ({
       id: w.id,
       occurredAt: w.occurred_at,
@@ -680,4 +697,11 @@ export async function productionVsCount(factoryId: string): Promise<ProductionCh
       };
     })
     .filter((r) => r.produced > 0);
+}
+
+/** مسار صورة تالف (للرابط المؤقت وقت الكبس). */
+export async function wastePhotoPath(wasteId: string): Promise<string | null> {
+  const supabase = await db();
+  const { data } = await supabase.from("waste_records").select("photo_path").eq("id", wasteId).maybeSingle();
+  return data?.photo_path ?? null;
 }

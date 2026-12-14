@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { guardNetwork } from "@/lib/network";
 import { createSimpleItemAction } from "../actions";
 
 const TEXT = {
@@ -16,14 +17,19 @@ export function NewSimpleItem({ kind }: { kind: "packaging" | "sauce" }) {
   const text = TEXT[kind];
 
   const add = () =>
-    startTransition(async () => {
-      const result = await createSimpleItemAction(kind, name);
-      if (result.status === "error") setMessage({ ok: false, text: result.message });
-      else {
-        setMessage({ ok: true, text: `انضاف: ${name.trim()}` });
-        setName("");
-      }
-    });
+    startTransition(() =>
+      guardNetwork(
+        async () => {
+          const result = await createSimpleItemAction(kind, name);
+          if (result.status === "error") setMessage({ ok: false, text: result.message });
+          else {
+            setMessage({ ok: true, text: `انضاف: ${name.trim()}` });
+            setName("");
+          }
+        },
+        (text) => setMessage({ ok: false, text }),
+      ),
+    );
 
   return (
     <form

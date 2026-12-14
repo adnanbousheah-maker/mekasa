@@ -103,7 +103,7 @@ async function Location({ params, searchParams }: { params: Params; searchParams
     stockByProduct(),
     withDays ? dailyMinLevels(loc.id) : Promise.resolve(new Map<string, Map<number, number>>()),
     minLevels(),
-    consumptionSince(addDays(today, -6)),
+    consumptionSince(addDays(countDay(new Date()), -6)),
     isBranch ? nearExpiryAt(loc.id) : Promise.resolve(new Set<string>()),
     loadDocuments({
       requests: isBranch ? { requestingLocationId: loc.id } : { supplyingLocationId: loc.id },

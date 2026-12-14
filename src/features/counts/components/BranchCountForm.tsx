@@ -9,10 +9,13 @@ import { countPhrase } from "@/lib/units";
 import { submitCountAction } from "../actions";
 import { useCountDraft } from "../draft";
 import { DraftNotice } from "./DraftNotice";
+import { useMovementsDuringCount } from "./MovementsDuringCount";
 import type { CountProduct } from "../queries";
 import { countTotals, MAX_COUNT_PIECES, MAX_COUNT_VALUE, type CountLine } from "../schemas";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { matches } from "@/features/reports/filters";
+import { useSubmitKey } from "@/lib/submit-key";
 
 export type PrefilledLine = {
   wholeCakes: number;
@@ -70,6 +73,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
   const [q, setQ] = useState("");
   const [askMissing, setAskMissing] = useState(false);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   const update = (id: string, key: "wholeCakes" | "loosePieces", value: number) =>
     setRows((current) => ({
@@ -83,9 +87,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
     }));
 
   const notCounted = products.filter((p) => !rows[p.id].counted);
-  const visible = products.filter(
-    (p) => !q.trim() || p.nameEn.toLowerCase().includes(q.trim().toLowerCase()),
-  );
+  const visible = products.filter((p) => matches(q.trim(), p.nameEn, p.nameAr));
 
   const unsureCount = Object.values(rows).filter((r) => r.unsure).length;
   const totals = countTotals(Object.values(rows));
@@ -98,31 +100,44 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
     save();
   };
 
+  const during = useMovementsDuringCount(products);
+
   const save = () =>
     startTransition(() =>
       guardNetwork(async () => {
         setAskMissing(false);
-        const result = await submitCountAction({
-          scheduleId,
-          startedAt: draft.startedAt,
-          method: photo ? "photo" : "manual",
-          photoPath: photo?.path ?? null,
-          formVersionId: photo?.formVersionId ?? null,
-          lines: products.map((p) => ({
-            productId: p.id,
-            wholeCakes: p.piecesPerCake === null ? 0 : rows[p.id].wholeCakes,
-            loosePieces: rows[p.id].loosePieces,
-            ocr: initial[p.id]?.ocr,
-          })),
-        });
-        if (result.status === "error") {
-          setError(result.message);
-        } else {
-          draft.clear();
-          router.replace(`/count/done?id=${result.countId}`);
-        }
+        if (!(await during.check(draft.startedAt))) await send(false);
       }, setError),
     );
+
+  const answer = (countAtSubmit: boolean) =>
+    startTransition(() => guardNetwork(() => send(countAtSubmit), setError));
+
+  const send = async (countAtSubmit: boolean) => {
+    const result = await submitCountAction(
+      {
+        scheduleId,
+        startedAt: draft.startedAt,
+        countAtSubmit,
+        method: photo ? "photo" : "manual",
+        photoPath: photo?.path ?? null,
+        formVersionId: photo?.formVersionId ?? null,
+        lines: products.map((p) => ({
+          productId: p.id,
+          wholeCakes: p.piecesPerCake === null ? 0 : rows[p.id].wholeCakes,
+          loosePieces: rows[p.id].loosePieces,
+          ocr: initial[p.id]?.ocr,
+        })),
+      },
+      submitKey.key,
+    );
+    if (result.status === "error") {
+      setError(result.message);
+    } else {
+      draft.clear();
+      router.replace(`/count/done?id=${result.countId}`);
+    }
+  };
 
   return (
     <>
@@ -186,7 +201,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
                     type="button"
                     onClick={() => markNone(p.id)}
                     aria-label={`ما في ${p.nameEn}`}
-                    className="h-10 rounded-xl border border-line-strong px-3 text-sm"
+                    className="h-12 rounded-xl border border-line-strong px-3 text-sm"
                   >
                     ما في منه
                   </button>
@@ -268,6 +283,7 @@ export function BranchCountForm({ products, scheduleId, startedAt, initial = {},
           </button>
         </div>
       </Dialog>
+      {during.dialog(isSaving, answer)}
     </>
   );
 }

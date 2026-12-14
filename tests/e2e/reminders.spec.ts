@@ -51,9 +51,9 @@ test("a late count shows on the branch home, and the cron logs one late alert", 
     ).toBe(401);
 
     const auth = { headers: { Authorization: `Bearer ${cronSecret()}` } };
-    const first = await (await request.post("/api/cron/reminders", auth)).json();
+    const first = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(first.sent).toContainEqual({ kind: "count_late", scheduleId: schedule.id, recipients: 0 });
-    const second = await (await request.post("/api/cron/reminders", auth)).json();
+    const second = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(second.sent.filter((s: { scheduleId: string }) => s.scheduleId === schedule.id)).toEqual([]);
   } finally {
     await schedule.remove();
@@ -88,9 +88,9 @@ test("a minimum level alerts the branch home and the cron, once a day", async ({
     await branch.close();
 
     const auth = { headers: { Authorization: `Bearer ${cronSecret()}` } };
-    const first = await (await request.post("/api/cron/reminders", auth)).json();
+    const first = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(first.sent.filter((s: { kind: string }) => s.kind === "below_min")).toHaveLength(1);
-    const second = await (await request.post("/api/cron/reminders", auth)).json();
+    const second = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(second.sent.filter((s: { kind: string }) => s.kind === "below_min")).toEqual([]);
   } finally {
     await clearMinLevels();
@@ -118,10 +118,10 @@ test("a branch that leaves out a suggested item is warned, and the admin is told
     await branch.close();
 
     const auth = { headers: { Authorization: `Bearer ${cronSecret()}` } };
-    const first = await (await request.post("/api/cron/reminders", auth)).json();
+    const first = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     const missing = first.sent.filter((s: { kind: string }) => s.kind === "order_missing_item");
     expect(missing).toHaveLength(1);
-    const second = await (await request.post("/api/cron/reminders", auth)).json();
+    const second = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(second.sent.filter((s: { kind: string }) => s.kind === "order_missing_item")).toEqual([]);
 
     const admin = await browser.newPage({ viewport: { width: 1360, height: 900 } });

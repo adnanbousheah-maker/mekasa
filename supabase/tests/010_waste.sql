@@ -1,6 +1,8 @@
 -- التالف: الصلاحيات، القطع، الدفعة بالمصنع، والحركة.
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.record_waste(uuid, uuid, public.entry_unit, integer, public.waste_reason, text, date, text) to authenticated;
 
 select tests.create_staff('aaaaaaaa-0000-4000-8000-000000000001', 'أحمد', '962792220001', 'SWF', '{branch_staff}');
 select tests.create_staff('aaaaaaaa-0000-4000-8000-000000000003', 'سامر', '962792220003', 'FAC', '{storekeeper}');

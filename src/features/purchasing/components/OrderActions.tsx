@@ -32,7 +32,9 @@ export function OrderActions({
       guardNetwork(async () => {
         setError(null);
         const result =
-          ask === "close" ? await closePurchaseOrderAction(id, reason) : await cancelPurchaseOrderAction(id, reason);
+          ask === "close"
+            ? await closePurchaseOrderAction(id, reason)
+            : await cancelPurchaseOrderAction(id, reason);
         if (result.status === "error") setError(result.message);
         else setAsk(null);
       }, setError),

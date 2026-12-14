@@ -70,10 +70,10 @@ test("a receipt recorded while the count is open is not counted twice", async ({
     .getByRole("dialog", { name: "في مواد ما عدّيتها" })
     .getByRole("button", { name: "أكيد، ما في منهم" })
     .click();
-  const during = page.getByRole("dialog", { name: "انستلمت مواد وانت بتجرد" });
+  const during = page.getByRole("dialog", { name: "صار حركات مواد وانت بتجرد" });
   await expect(during).toContainText("طحين");
   await expect(during).toContainText("100 كيلو");
-  await during.getByRole("button", { name: "آه، عدّيتهم مع الموجود" }).click();
+  await during.getByRole("button", { name: "آه، عدّيت بعدها" }).click();
   await expect(page.getByText("انحفظ جرد المواد")).toBeVisible();
   // الموجود = اللي انعدّ (مش العد + الاستلام)
   await expect(page.getByRole("listitem", { name: "طحين" })).toContainText("50 كيلو");

@@ -11,8 +11,10 @@ import { createRequestAction, editRequestAction } from "../actions";
 import { LETTERS, MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
 import type { OrderProduct } from "../queries";
+import { matches } from "@/features/reports/filters";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 type Row = { wholeCakes: number; loosePieces: number; suggestedPieces: number };
 
@@ -60,11 +62,9 @@ export function OrderForm({
   const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
-  const visible = useMemo(
-    () => products.filter((p) => !q.trim() || p.nameEn.toLowerCase().includes(q.trim().toLowerCase())),
-    [products, q],
-  );
+  const visible = useMemo(() => products.filter((p) => matches(q.trim(), p.nameEn, p.nameAr)), [products, q]);
   const picked = products.filter((p) => rows[p.id].wholeCakes + rows[p.id].loosePieces > 0);
   const forgotten = forgottenItems(products, rows);
   // التغليف والصوصات بالحبة
@@ -104,7 +104,7 @@ export function OrderForm({
         };
         const result = edit
           ? await editRequestAction(edit.requestId, input)
-          : await createRequestAction(input);
+          : await createRequestAction(input, submitKey.key);
         if (result.status === "error") {
           setError(result.message);
           setReview(false);

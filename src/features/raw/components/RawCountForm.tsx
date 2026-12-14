@@ -11,6 +11,7 @@ import { amount, groupMaterials, shortName } from "../logic";
 import type { RawMaterialRow } from "../queries";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 // المكتوب لكل مادة: خانة لكل وحدة (BASE = الوحدة الأساسية، وإلا رقم التعبئة)
 const BASE = "base";
@@ -49,6 +50,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
   const [missingOpen, setMissingOpen] = useState(false);
   const [received, setReceived] = useState<ReceiptDuringCount[]>([]);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   const unitsOf = (m: RawMaterialRow) => [
     ...m.units.map((u) => ({ key: u.id, name: u.name, factor: u.factor })),
@@ -105,19 +107,22 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
     );
 
   const send = async (countAtSubmit: boolean) => {
-    const result = await submitRawCountAction({
-      startedAt: draft.startedAt,
-      countAtSubmit,
-      lines: materials.flatMap((m) => {
-        const parts = filledKeys(m);
-        if (parts.length === 0) return [{ materialId: m.id, unitId: null, qty: 0 }];
-        return parts.map((u) => ({
-          materialId: m.id,
-          unitId: u.key === BASE ? null : u.key,
-          qty: parse(rows[m.id][u.key]),
-        }));
-      }),
-    });
+    const result = await submitRawCountAction(
+      {
+        startedAt: draft.startedAt,
+        countAtSubmit,
+        lines: materials.flatMap((m) => {
+          const parts = filledKeys(m);
+          if (parts.length === 0) return [{ materialId: m.id, unitId: null, qty: 0 }];
+          return parts.map((u) => ({
+            materialId: m.id,
+            unitId: u.key === BASE ? null : u.key,
+            qty: parse(rows[m.id][u.key]),
+          }));
+        }),
+      },
+      submitKey.key,
+    );
     if (result.status === "error") setError(result.message);
     else {
       draft.clear();
@@ -231,20 +236,21 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
           </button>
         </div>
       </Dialog>
-      <Dialog open={received.length > 0} onClose={() => setReceived([])} title="انستلمت مواد وانت بتجرد">
-        <p className="text-[15px]">بعد ما بلّشت الجرد انسجّل استلام:</p>
+      <Dialog open={received.length > 0} onClose={() => setReceived([])} title="صار حركات مواد وانت بتجرد">
+        <p className="text-[15px]">بعد ما بلّشت الجرد انسجّل:</p>
         <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
           {received.map((r, i) => {
             const m = byId.get(r.materialId)!;
             return (
               <li key={i}>
-                <b>{m.name}</b> {amount(r.qtyBase, m.baseUnit)}{" "}
+                {r.type === "issue" ? "طلع لفرع" : "استلام"} <b>{m.name}</b>{" "}
+                {amount(Math.abs(r.qtyBase), m.baseUnit)}{" "}
                 <span className="text-muted">· {formatClock(new Date(r.at))}</span>
               </li>
             );
           })}
         </ul>
-        <p className="mt-3 text-[15px] font-semibold">الأرقام اللي كتبتها فيها هالاستلام؟</p>
+        <p className="mt-3 text-[15px] font-semibold">الأرقام اللي كتبتها بعد هالحركات؟</p>
         <div className="mt-4 grid grid-cols-1 gap-2">
           <button
             type="button"
@@ -252,7 +258,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
             onClick={() => submit(true)}
             className="h-12 rounded-xl bg-ink font-semibold text-white"
           >
-            آه، عدّيتهم مع الموجود
+            آه، عدّيت بعدها
           </button>
           <button
             type="button"
@@ -260,7 +266,7 @@ export function RawCountForm({ materials, startedAt }: { materials: RawMaterialR
             onClick={() => submit(false)}
             className="h-12 rounded-xl border border-line-strong font-semibold"
           >
-            لا، عدّيت قبل ما يوصلوا
+            لا، عدّيت قبلها
           </button>
         </div>
       </Dialog>

@@ -15,7 +15,6 @@ import {
   theadRowClass,
   thClass,
 } from "@/features/admin/components/AdminBits";
-import { signedPhotoUrl } from "@/features/photos/queries";
 import { RANGE_LABELS, percent, toCakes, totalCakesAndPieces, type Range } from "@/features/reports/format";
 import { listReportLocations, listWaste } from "@/features/reports/queries";
 import type { DayNumber } from "@/lib/day-number";
@@ -49,13 +48,6 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
   const rows = applyWasteFilter(all, f);
   const query = toQuery({ ...f });
   const keep = (extra: Record<string, string>) => toQuery({ ...f, ...extra });
-  const photos = new Map(
-    await Promise.all(
-      rows
-        .filter((r) => r.photoPath)
-        .map(async (r) => [r.id, await signedPhotoUrl("waste-photos", r.photoPath!)] as const),
-    ),
-  );
 
   const total = totalCakesAndPieces(rows.map((r) => ({ qty: r.qtyPieces, piecesPerCake: r.piecesPerCake })));
   const branchPieces = rows
@@ -149,7 +141,7 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
           <h2 className="text-[17px] font-bold">حسب الموقع (كيكة)</h2>
           <Bars items={byLocation} />
         </section>
-        <section className="min-w-0 flex-[999_1_560px] overflow-x-auto rounded-2xl border border-line bg-surface">
+        <section className="scroll-hint min-w-0 flex-[999_1_560px] overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className={`${tableClass} min-w-[640px]`}>
             <thead>
               <tr className={theadRowClass}>
@@ -202,9 +194,9 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
                     <span className="block text-xs text-muted">{r.recordedBy}</span>
                   </td>
                   <td className={tdClass}>
-                    {photos.get(r.id) && (
+                    {r.photoPath && (
                       <a
-                        href={photos.get(r.id)!}
+                        href={`/admin/waste/photo/${r.id}`}
                         target="_blank"
                         rel="noopener"
                         className="text-sm font-semibold underline"

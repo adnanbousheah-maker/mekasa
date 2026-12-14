@@ -1,6 +1,8 @@
 -- تقارير الإدارة بالكميات: الاستهلاك والتالف وانضباط الجرد لكل موقع، وكل صنف، وكل يوم.
 begin;
 select no_plan();
+-- الدالة القديمة مسكّرة من 14 ديسمبر (التطبيق ما بيناديها)، فالفحص بيفتحها جوا هالـ transaction بس
+grant execute on function public.record_waste(uuid, uuid, public.entry_unit, integer, public.waste_reason, text, date, text) to authenticated;
 
 select tests.create_staff('8c8c8c8c-0000-4000-8000-000000000001', 'المدير العام', '962791160001', null, '{general_manager}');
 select tests.create_staff('8c8c8c8c-0000-4000-8000-000000000002', 'أحمد', '962791160002', 'SWF', '{branch_staff}');

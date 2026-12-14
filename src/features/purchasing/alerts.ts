@@ -5,7 +5,11 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type Db = ReturnType<typeof createAdminClient>;
 
 // الساعة بعمّان: التنبيهات اليومية بعد 9 الصبح (مش بنص الليل)
-const ammanHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", hour: "2-digit", hourCycle: "h23" });
+const ammanHour = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Amman",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
 const PURCHASING_ALERT_HOUR = 9;
 
 async function staffWithRole(db: Db, role: "purchasing"): Promise<string[]> {
@@ -27,7 +31,11 @@ async function reserve(db: Db, kind: "purchase_shortages", today: string): Promi
 /**
  * مرة باليوم بعد 9 الصبح (من كرون التذكيرات): ملخص النواقص للمشتريات. بينحجز قبل ما ينبعت.
  */
-export async function alertPurchasing(db: Db, now: Date, today: string): Promise<{ kind: string; recipients: number }[]> {
+export async function alertPurchasing(
+  db: Db,
+  now: Date,
+  today: string,
+): Promise<{ kind: string; recipients: number }[]> {
   if (Number(ammanHour.format(now)) < PURCHASING_ALERT_HOUR) return [];
   const { data: sent } = await db
     .from("alert_log")

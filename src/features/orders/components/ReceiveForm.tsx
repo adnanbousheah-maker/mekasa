@@ -9,6 +9,7 @@ import { receiveDispatchAction } from "../actions";
 import { receiptDifference } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 
 export interface ReceiveLine {
   lineId: string;
@@ -71,6 +72,7 @@ export function ReceiveForm({
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
 
   const change = (id: string, patch: Partial<Row>) =>
     setRows((r) => ({ ...r, [id]: { ...r[id], ...patch } }));
@@ -85,18 +87,21 @@ export function ReceiveForm({
   const confirm = () =>
     startTransition(() =>
       guardNetwork(async () => {
-        const result = await receiveDispatchAction({
-          dispatchId,
-          lines: lines.map((l) => ({
-            dispatchLineId: l.lineId,
-            wholeCakes: rows[l.lineId].wholeCakes,
-            loosePieces: rows[l.lineId].loosePieces,
-            note: rows[l.lineId].note,
-            damagedWhole: rows[l.lineId].damaged ? rows[l.lineId].damagedWhole : 0,
-            damagedLoose: rows[l.lineId].damaged ? rows[l.lineId].damagedLoose : 0,
-          })),
-          checked: true,
-        });
+        const result = await receiveDispatchAction(
+          {
+            dispatchId,
+            lines: lines.map((l) => ({
+              dispatchLineId: l.lineId,
+              wholeCakes: rows[l.lineId].wholeCakes,
+              loosePieces: rows[l.lineId].loosePieces,
+              note: rows[l.lineId].note,
+              damagedWhole: rows[l.lineId].damaged ? rows[l.lineId].damagedWhole : 0,
+              damagedLoose: rows[l.lineId].damaged ? rows[l.lineId].damagedLoose : 0,
+            })),
+            checked: true,
+          },
+          submitKey.key,
+        );
         if (result.status === "error") setError(result.message);
         else router.replace(doneHref);
       }, setError),

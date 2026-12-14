@@ -8,6 +8,7 @@ import { recordRawReceiptAction } from "../actions";
 import { amount } from "../logic";
 import type { RawMaterialRow } from "../queries";
 import { guardNetwork } from "@/lib/network";
+import { useSubmitKey } from "@/lib/submit-key";
 import { remainingEntry } from "@/features/purchasing/logic";
 
 /** شراء من المشتريات لسا ما وصل كله، بأسطره، للاستلام عليه. */
@@ -49,6 +50,7 @@ export function RawMoveForm({
   const [order, setOrder] = useState<OpenPurchaseOrder | null>(null);
   const [over, setOver] = useState(false);
   const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
   const byId = new Map(materials.map((m) => [m.id, m]));
 
   const add = (id: string) => {
@@ -88,13 +90,16 @@ export function RawMoveForm({
     startTransition(() =>
       guardNetwork(async () => {
         setOver(false);
-        const result = await recordRawReceiptAction({
-          lines: lines.map((l) => ({ materialId: l.materialId, unitId: l.unitId, qty: toNumber(l.qty) })),
-          supplierName: supplier,
-          invoicePhotoPath: invoice,
-          purchaseOrderId: order?.id ?? null,
-          confirmOver,
-        });
+        const result = await recordRawReceiptAction(
+          {
+            lines: lines.map((l) => ({ materialId: l.materialId, unitId: l.unitId, qty: toNumber(l.qty) })),
+            supplierName: supplier,
+            invoicePhotoPath: invoice,
+            purchaseOrderId: order?.id ?? null,
+            confirmOver,
+          },
+          submitKey.key,
+        );
         if (result.status === "over") setOver(true);
         else if (result.status === "error") setError(result.message);
         else router.replace("/factory/raw?saved=1");
