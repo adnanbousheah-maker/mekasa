@@ -6,6 +6,7 @@ import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { CloseRequestButton } from "@/features/orders/components/CloseRequestButton";
 import { MarkRequestOutButton } from "@/features/orders/components/MarkRequestOutButton";
+import { VoidButton } from "@/features/voids/components/VoidButton";
 import { getFeatures } from "@/features/settings/features";
 import { NotForYou, RequestLetters, STATUS_TONES } from "@/features/orders/components/OrderBits";
 import { linesSummary } from "@/features/orders/logic";
@@ -176,6 +177,16 @@ async function Requests() {
               >
                 ورقة الإخراج للسائق
               </Link>
+              {staff.roles.includes("factory_manager") && (
+                <VoidButton
+                  kind="dispatch"
+                  id={d.id}
+                  label="الغِ الإخراج"
+                  title="إلغاء الإخراج"
+                  explanation={`إخراج فرع ${d.toName} رح ينلغى: الكميات بترجع للمصنع${d.requestId ? "، والطلب بيرجع لطلبات الفروع" : ""}. استعمله بس إذا البضاعة ما طلعت فعلاً.`}
+                  size="large"
+                />
+              )}
             </li>
           );
         })}

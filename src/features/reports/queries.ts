@@ -1,6 +1,7 @@
 import "server-only";
 import { requireManager } from "@/features/auth/session";
 import { signedPhotoUrl } from "@/features/photos/queries";
+import { voidedIds } from "@/features/voids/queries";
 import { fetchAll } from "@/lib/supabase/paging";
 import { createClient } from "@/lib/supabase/server";
 import { businessDate } from "@/lib/time";
@@ -213,12 +214,14 @@ export interface CountListRow {
   impossibleLines: number;
   staffCorrectedLines: number;
   photoPath: string | null;
+  // انلغى (void_count): أرقامه ما بتدخل، والفرق راح على الجرد اللي بعده
+  isVoided: boolean;
   // الأدمن اعتمد الفرق (بس من lastCountByLocation)
   approved?: boolean;
 }
 
 const COUNT_LIST_COLUMNS =
-  "id, location_id, business_date, started_at, confirmed_at, method, is_opening, counted_by, schedule_time, line_count, consumed_cakes, consumed_loose_only, impossible_lines, staff_corrected_lines, photo_path";
+  "id, location_id, business_date, started_at, confirmed_at, method, is_opening, counted_by, schedule_time, line_count, consumed_cakes, consumed_loose_only, impossible_lines, staff_corrected_lines, photo_path, is_voided";
 
 async function staffNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -277,6 +280,7 @@ export async function listCounts(
     impossibleLines: c.impossible_lines!,
     staffCorrectedLines: c.staff_corrected_lines!,
     photoPath: c.photo_path,
+    isVoided: c.is_voided ?? false,
   }));
 }
 
@@ -560,7 +564,7 @@ export async function factoryBatchAlerts(): Promise<FactoryBatchAlert[]> {
 export async function lastCountByLocation(): Promise<Map<string, CountListRow>> {
   const counts = await listCounts({ limit: 200 });
   const map = new Map<string, CountListRow>();
-  for (const c of counts) if (!map.has(c.locationId)) map.set(c.locationId, c);
+  for (const c of counts) if (!c.isVoided && !map.has(c.locationId)) map.set(c.locationId, c);
   if (map.size > 0) {
     const supabase = await db();
     const { data, error } = await supabase
@@ -657,10 +661,12 @@ export async function productionVsCount(factoryId: string): Promise<ProductionCh
   ]);
   if (!batches?.length) return [];
   const ids = batches.map((b) => b.id);
-  const [{ data: moves, error }, { data: lines }] = await Promise.all([
+  const [{ data: rawMoves, error }, { data: lines }, voided] = await Promise.all([
     supabase
       .from("stock_movements")
-      .select("batch_id, qty_pieces, movement_type, occurred_at")
+      .select(
+        "batch_id, qty_pieces, movement_type, occurred_at, production_line:production_lines(entry_id), dispatch_line:dispatch_lines(dispatch:dispatches(status))",
+      )
       .eq("location_id", factoryId)
       .in("batch_id", ids),
     supabase
@@ -669,12 +675,19 @@ export async function productionVsCount(factoryId: string): Promise<ProductionCh
       .in("batch_id", ids)
       .eq("count.location_id", factoryId)
       .eq("count.status", "confirmed"),
+    voidedIds("production"),
   ]);
   if (error) fail("production check", error);
+  // الإنتاج الملغي والإخراج الملغي ما بيدخلوا (وعكسهم admin_correction أصلاً مش محسوب)
+  const moves = (rawMoves ?? []).filter(
+    (x) =>
+      !(x.production_line && voided.has(x.production_line.entry_id)) &&
+      x.dispatch_line?.dispatch?.status !== "cancelled",
+  );
   const byId = new Map(products.map((p) => [p.id, p]));
   return batches
     .map((b) => {
-      const m = (moves ?? []).filter((x) => x.batch_id === b.id);
+      const m = moves.filter((x) => x.batch_id === b.id);
       const sum = (types: string[]) =>
         m.filter((x) => types.includes(x.movement_type)).reduce((s, x) => s + x.qty_pieces, 0);
       const latest = (lines ?? [])
@@ -704,4 +717,45 @@ export async function wastePhotoPath(wasteId: string): Promise<string | null> {
   const supabase = await db();
   const { data } = await supabase.from("waste_records").select("photo_path").eq("id", wasteId).maybeSingle();
   return data?.photo_path ?? null;
+}
+
+export interface ProductionRecord {
+  id: string;
+  recordedAt: string;
+  recordedBy: string;
+  productionDate: string;
+  lines: { productId: string; qtyPieces: number; frozen: boolean }[];
+  voided: boolean;
+}
+
+/** تسجيلات الإنتاج بآخر أيام (للإلغاء من لوحة الإدارة إذا انسجل غلط أو مرتين). */
+export async function recentProduction(factoryId: string, days = 7): Promise<ProductionRecord[]> {
+  const supabase = await db();
+  const since = addDays(businessDate(new Date()), -(days - 1));
+  const { data, error } = await supabase
+    .from("production_entries")
+    .select(
+      "id, recorded_at, production_date, staff:staff!production_entries_recorded_by_fkey(full_name), production_lines(product_id, qty_pieces, batch:batches(is_frozen))",
+    )
+    .eq("location_id", factoryId)
+    .gte("production_date", since)
+    .order("recorded_at", { ascending: false })
+    .limit(200);
+  if (error) fail("production records", error);
+  const voided = await voidedIds(
+    "production",
+    data.map((e) => e.id),
+  );
+  return data.map((e) => ({
+    id: e.id,
+    recordedAt: e.recorded_at,
+    recordedBy: e.staff?.full_name ?? "",
+    productionDate: e.production_date,
+    lines: e.production_lines.map((l) => ({
+      productId: l.product_id,
+      qtyPieces: l.qty_pieces ?? 0,
+      frozen: l.batch?.is_frozen ?? false,
+    })),
+    voided: voided.has(e.id),
+  }));
 }

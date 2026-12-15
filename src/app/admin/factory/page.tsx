@@ -3,9 +3,16 @@ import { AdminLoading } from "@/components/ui/AdminLoading";
 import { DayBadge } from "@/components/ui/DayBadge";
 import { ProductName } from "@/components/ui/ProductName";
 import { ExportButton, PageHeader, tableClass, theadRowClass } from "@/features/admin/components/AdminBits";
-import { factoryMatrix, productionVsCount } from "@/features/reports/queries";
+import { canEdit, requireManager } from "@/features/auth/session";
+import {
+  factoryMatrix,
+  listReportProducts,
+  productionVsCount,
+  recentProduction,
+} from "@/features/reports/queries";
+import { VoidButton } from "@/features/voids/components/VoidButton";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
-import { businessDate } from "@/lib/time";
+import { businessDate, formatDateTime } from "@/lib/time";
 import { formatQuantityCompact } from "@/lib/units";
 
 // design/admin/AdminFactory.dc.html
@@ -18,8 +25,16 @@ export default function AdminFactoryPage() {
 }
 
 async function Factory() {
+  const editor = canEdit(await requireManager());
   const matrix = await factoryMatrix();
-  const checks = matrix.factoryId ? await productionVsCount(matrix.factoryId) : [];
+  const [checks, records, products] = matrix.factoryId
+    ? await Promise.all([
+        productionVsCount(matrix.factoryId),
+        recentProduction(matrix.factoryId),
+        listReportProducts(),
+      ])
+    : [[], [], []];
+  const productById = new Map(products.map((p) => [p.id, p]));
   const today = businessDate(new Date());
   const lastDay = matrix.dates[matrix.dates.length - matrix.shelfLifeDays];
   const q = (n: number, ppc: number | null) => (n === 0 ? "0" : formatQuantityCompact(n, ppc));
@@ -171,6 +186,47 @@ async function Factory() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section id="production" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+        <h2 className="text-[17px] font-bold">تسجيلات الإنتاج (آخر 7 أيام)</h2>
+        <span className="text-[13px] leading-relaxed text-muted">
+          إذا تسجيل انعمل غلط أو مرتين، الغيه من هون مع السبب. الكميات بتنشال من المصنع، وإذا في جرد بعده
+          الستوك بيضل متل ما انعدّ.
+        </span>
+        {records.length === 0 && <p className="text-muted">ما في تسجيلات.</p>}
+        <ul className="flex flex-col gap-2">
+          {records.map((r) => (
+            <li
+              key={r.id}
+              className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line-soft p-3 ${r.voided ? "opacity-60" : ""}`}
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-sm font-semibold">
+                  {formatDateTime(new Date(r.recordedAt))} · {r.recordedBy}
+                  {r.voided && <span className="ms-2 text-danger-text">ملغي</span>}
+                </span>
+                <span className={`text-sm text-muted ${r.voided ? "line-through" : ""}`}>
+                  {r.lines
+                    .map((l) => {
+                      const p = productById.get(l.productId);
+                      return `${p?.nameEn ?? "؟"}${l.frozen ? " ❄" : ""} ${q(l.qtyPieces, p?.piecesPerCake ?? null)}`;
+                    })
+                    .join("، ")}
+                </span>
+              </div>
+              {editor && !r.voided && (
+                <VoidButton
+                  kind="production"
+                  id={r.id}
+                  label="الغِ التسجيل"
+                  title="إلغاء تسجيل الإنتاج"
+                  explanation={`تسجيل ${formatDateTime(new Date(r.recordedAt))} (${r.recordedBy}) رح ينلغى: كمياته بتنشال من المصنع، وإذا في جرد بعده الفرق بيروح عليه فالستوك بيضل متل ما انعدّ. التسجيل بيضل بالسجل كملغي.`}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

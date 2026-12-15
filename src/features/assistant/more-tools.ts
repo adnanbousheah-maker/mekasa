@@ -358,34 +358,42 @@ export function moreAssistantTools(db: Db, now: Date) {
       }),
       run: async ({ from, to, product }) => {
         const p = period(from, to, now, 3);
-        const [products, names, { data }] = await Promise.all([
+        const [products, names, { data }, { data: voids }] = await Promise.all([
           productList(db),
           staffNames(db),
           db
             .from("production_entries")
             .select(
-              "production_date, recorded_by, recorded_at, note, production_lines(product_id, qty_pieces)",
+              "id, production_date, recorded_by, recorded_at, note, production_lines(product_id, qty_pieces)",
             )
             .gte("production_date", p.start)
             .lte("production_date", p.end)
             .order("recorded_at", { ascending: false })
             .limit(60),
+          db.from("document_voids").select("document_id").eq("kind", "production"),
         ]);
         const byId = new Map(products.map((x) => [x.id, x]));
         const totals = new Map<string, number>();
-        const entries = (data ?? []).map((e) => ({
-          batch_date: e.production_date,
-          recorded: when(e.recorded_at, now),
-          by: names.get(e.recorded_by) ?? null,
-          note: e.note,
-          lines: e.production_lines
-            .filter((l) => matches(byId.get(l.product_id)?.name, product))
-            .map((l) => {
-              totals.set(l.product_id, (totals.get(l.product_id) ?? 0) + (l.qty_pieces ?? 0));
-              const prod = byId.get(l.product_id);
-              return { product: prod?.name, quantity: formatQuantity(l.qty_pieces ?? 0, prod?.ppc ?? null) };
-            }),
-        }));
+        // التسجيل الملغي (void_production) ما بيدخل
+        const voided = new Set((voids ?? []).map((v) => v.document_id));
+        const entries = (data ?? [])
+          .filter((e) => !voided.has(e.id))
+          .map((e) => ({
+            batch_date: e.production_date,
+            recorded: when(e.recorded_at, now),
+            by: names.get(e.recorded_by) ?? null,
+            note: e.note,
+            lines: e.production_lines
+              .filter((l) => matches(byId.get(l.product_id)?.name, product))
+              .map((l) => {
+                totals.set(l.product_id, (totals.get(l.product_id) ?? 0) + (l.qty_pieces ?? 0));
+                const prod = byId.get(l.product_id);
+                return {
+                  product: prod?.name,
+                  quantity: formatQuantity(l.qty_pieces ?? 0, prod?.ppc ?? null),
+                };
+              }),
+          }));
         return json({
           period: `${p.start} → ${p.end}`,
           totals: [...totals].map(([id, pieces]) => ({

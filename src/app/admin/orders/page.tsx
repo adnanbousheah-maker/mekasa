@@ -17,6 +17,8 @@ import { loadDocuments, type DispatchDoc, type RequestDoc } from "@/features/ord
 import { setDispatchWithoutStockAction } from "@/features/orders/actions";
 import { SavedSwitch } from "@/features/settings/components/SavedSwitch";
 import { canEdit, requireManager } from "@/features/auth/session";
+import { VoidButton } from "@/features/voids/components/VoidButton";
+import { VoidNote } from "@/features/voids/components/VoidNote";
 import { createClient } from "@/lib/supabase/server";
 import { formatClock } from "@/lib/time";
 import { formatQuantityCompact } from "@/lib/units";
@@ -64,7 +66,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   const supabase = await createClient();
   const [{ requests, dispatches }, { data: settings }] = await Promise.all([
-    loadDocuments({ requests: {}, dispatches: {}, sinceDays: 30 }),
+    loadDocuments({ requests: {}, dispatches: { includeCancelled: true }, sinceDays: 30 }),
     supabase.from("app_settings").select("unreceived_alert_hours, factory_dispatch_without_stock").single(),
   ]);
   const alertHours = settings?.unreceived_alert_hours ?? 3;
@@ -72,7 +74,10 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
   const moves: Move[] = [
     ...requests.flatMap((r) => {
       // الطلب ممكن يطلع على دفعتين: الأولى مع الطلب، والباقي كل دفعة لحالها
-      const [first = null, ...more] = dispatches.filter((x) => x.requestId === r.id).reverse();
+      // الإخراج الملغي سطر لحاله، والطلب بيرجع "بانتظار الإخراج" إذا ما ضل غيره
+      const mine = dispatches.filter((x) => x.requestId === r.id).reverse();
+      const [first = null, ...live] = mine.filter((x) => x.status !== "cancelled");
+      const more = [...live, ...mine.filter((x) => x.status === "cancelled")];
       return [
         { id: r.id, request: r, dispatch: first, at: r.requestedAt, state: stateOf(r, first, alertHours) },
         ...more.map((d) => ({
@@ -207,7 +212,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
 }
 
 function stateOf(r: RequestDoc | null, d: DispatchDoc | null, alertHours: number): Move["state"] {
-  if (r?.status === "cancelled") return "cancelled";
+  if (r?.status === "cancelled" || d?.status === "cancelled") return "cancelled";
   if (r?.status === "pending_approval") return "approve";
   if (!d) return "wait";
   if (r?.status === "partial" && d.status !== "in_transit") return "partial";
@@ -406,6 +411,16 @@ function MoveDetail({
       {editor && r?.status === "pending_approval" && <ApproveRequest requestId={r.id} />}
       {canDelete && r && (r.status === "sent" || r.status === "pending_approval") && (
         <CancelRequest requestId={r.id} branchName={r.fromName} />
+      )}
+      {d?.status === "cancelled" && <VoidNote kind="dispatch" id={d.id} label="انلغى الإخراج" />}
+      {editor && d?.status === "in_transit" && (
+        <VoidButton
+          kind="dispatch"
+          id={d.id}
+          label="الغِ الإخراج"
+          title="إلغاء الإخراج"
+          explanation={`إخراج ${d.fromName} ← ${d.toName} رح ينلغى: الكميات بترجع لـ${d.fromName}${r ? "، والطلب بيرجع بانتظار الإخراج" : ""}. استعمله بس إذا البضاعة ما طلعت فعلاً.`}
+        />
       )}
       {editor && openDiffLines.length > 0 && (
         <ResolveDifference lineIds={openDiffLines.map((l) => l.received!.lineId)} />

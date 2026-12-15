@@ -7,6 +7,7 @@ import { requireStaff } from "@/features/auth/session";
 import { NotForYou } from "@/features/orders/components/OrderBits";
 import { allActiveProducts, productionToday } from "@/features/orders/queries";
 import { ProductionForm } from "@/features/production/components/ProductionForm";
+import { TodayEntries } from "@/features/production/components/TodayEntries";
 import { productionTotals } from "@/features/production/logic";
 import { shortDate, usesDate } from "@/lib/batch-label";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
@@ -33,7 +34,8 @@ async function Production({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   const today = businessDate(new Date());
   const day = dayNumberOf(today);
-  const [products, entries] = await Promise.all([allActiveProducts(), productionToday(staff.location.id)]);
+  const [products, all] = await Promise.all([allActiveProducts(), productionToday(staff.location.id)]);
+  const entries = all.filter((e) => !e.voided);
   const totals = productionTotals(entries);
   const byDate = products.filter((p) => usesDate(p.shelfLifeDays));
   const last = entries.at(-1);
@@ -71,6 +73,7 @@ async function Production({ searchParams }: { searchParams: SearchParams }) {
           {totals.pieces > 0 ? ` و${countPhrase(totals.pieces, "piece")}` : ""}. اللي بتدخله هون بينضاف عليه.
         </p>
       )}
+      <TodayEntries entries={all} products={products} staffId={staff.id} now={new Date().getTime()} />
       <ProductionForm
         key={new Date().toISOString()}
         products={products}

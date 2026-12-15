@@ -803,6 +803,66 @@ export type Database = {
           },
         ];
       };
+      document_voids: {
+        Row: {
+          document_id: string;
+          kind: string;
+          location_id: string;
+          reason: string;
+          reversal_audit_id: number | null;
+          voided_at: string;
+          voided_by: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          document_id: string;
+          kind: string;
+          location_id: string;
+          reason: string;
+          reversal_audit_id?: number | null;
+          voided_at?: string;
+          voided_by: string;
+        };
+        Update: {
+          document_id?: string;
+          kind?: string;
+          location_id?: string;
+          reason?: string;
+          reversal_audit_id?: number | null;
+          voided_at?: string;
+          voided_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_voids_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_voids_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "document_voids_voided_by_fkey";
+            columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "document_voids_voided_by_fkey";
+            columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       emergency_pin_requests: {
         Row: {
           id: string;
@@ -4088,6 +4148,7 @@ export type Database = {
           id: string | null;
           impossible_lines: number | null;
           is_opening: boolean | null;
+          is_voided: boolean | null;
           line_count: number | null;
           location_id: string | null;
           method: Database["public"]["Enums"]["count_method"] | null;
@@ -4791,6 +4852,7 @@ export type Database = {
           stock_pieces: number;
         }[];
       };
+      cancel_dispatch: { Args: { p_dispatch_id: string; p_reason: string }; Returns: undefined };
       cancel_purchase_order: { Args: { p_id: string; p_reason?: string }; Returns: undefined };
       cancel_purchase_request: { Args: { p_request_id: string }; Returns: undefined };
       cancel_raw_request: { Args: { p_request_id: string }; Returns: undefined };
@@ -5051,6 +5113,8 @@ export type Database = {
       };
       submit_raw_count: { Args: { p_lines: Json; p_started_at?: string }; Returns: string };
       submit_sauce_count: { Args: { p_lines: Json; p_started_at?: string }; Returns: string };
+      void_count: { Args: { p_count_id: string; p_reason: string }; Returns: undefined };
+      void_production: { Args: { p_entry_id: string; p_reason?: string }; Returns: undefined };
     };
     Enums: {
       ai_feature: "count_ocr" | "assistant";

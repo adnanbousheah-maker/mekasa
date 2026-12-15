@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import { cakesLabel, factoryDiffLabel } from "@/features/reports/format";
 import { getCountDetail } from "@/features/reports/queries";
 import { formatScheduleTime } from "@/features/settings/schemas";
+import { VoidButton } from "@/features/voids/components/VoidButton";
+import { VoidNote } from "@/features/voids/components/VoidNote";
 import { formatClock, formatDateTime, formatLongDate } from "@/lib/time";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +34,9 @@ async function CountDetail({ params }: { params: Params }) {
   if (!detail) notFound();
   const { summary: c, lines, audit } = detail;
 
-  const editor = canEdit(await requireManager());
+  const admin = canEdit(await requireManager());
+  // الجرد الملغي ما بيتعدّل
+  const editor = admin && !c.isVoided;
   // الأصناف اللي بتنضاف: نوع أصناف الجرد (كيك أو صوصات)
   let addable: { id: string; name: string; piecesPerCake: number | null }[] = [];
   if (editor) {
@@ -104,6 +108,18 @@ async function CountDetail({ params }: { params: Params }) {
         )}
       </div>
 
+      {c.isVoided && <VoidNote kind="count" id={c.id} label="هالجرد انلغى" />}
+      {editor && !c.isOpening && (
+        <div>
+          <VoidButton
+            kind="count"
+            id={c.id}
+            label="الغِ الجرد"
+            title="إلغاء الجرد"
+            explanation="استعمله لجرد انعمل مرتين أو انعدّ غلط كله. تعديلات هالجرد بتنشال: إذا في جرد بعده الفرق بيروح عليه والستوك بيضل متل آخر جرد، وإذا ما في، الستوك بيرجع متل ما كان قبل هالجرد. الجرد بيضل بالسجل كملغي."
+          />
+        </div>
+      )}
       {approval ? (
         <p role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-sm text-ok-text">
           <span className="font-semibold">انعتمد الفرق</span> · {approval.staff?.full_name ?? ""} ·{" "}

@@ -111,11 +111,13 @@ async function Counts({ searchParams }: { searchParams: SearchParams }) {
               <span className="text-sm text-muted">
                 {c.countedBy} · {c.method === "photo" ? "بالصورة" : "يدوي"} ·{" "}
                 <span className="text-ink tabular-nums">
-                  {c.isOpening
-                    ? "افتتاحي"
-                    : c.consumedCakes < 0
-                      ? cakesLabel(c.consumedCakes)
-                      : `استهلاك ${cakesLabel(c.consumedCakes)}`}
+                  {c.isVoided
+                    ? "ملغي"
+                    : c.isOpening
+                      ? "افتتاحي"
+                      : c.consumedCakes < 0
+                        ? cakesLabel(c.consumedCakes)
+                        : `استهلاك ${cakesLabel(c.consumedCakes)}`}
                 </span>
               </span>
               {(c.impossibleLines > 0 || c.staffCorrectedLines > 0) && (
@@ -180,7 +182,7 @@ async function Counts({ searchParams }: { searchParams: SearchParams }) {
                 <td className={tdClass}>{c.countedBy}</td>
                 <td className={tdClass}>{c.method === "photo" ? "بالصورة" : "يدوي"}</td>
                 <td className={`${tdClass} tabular-nums`}>
-                  {c.isOpening ? "افتتاحي" : cakesLabel(c.consumedCakes)}
+                  {c.isVoided ? "ملغي" : c.isOpening ? "افتتاحي" : cakesLabel(c.consumedCakes)}
                 </td>
                 <td className={tdClass}>
                   <span className="flex flex-wrap gap-1.5">

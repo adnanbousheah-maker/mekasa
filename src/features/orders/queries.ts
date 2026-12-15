@@ -1,5 +1,6 @@
 import "server-only";
 import { requireStaff } from "@/features/auth/session";
+import { voidedIds } from "@/features/voids/queries";
 import { createClient } from "@/lib/supabase/server";
 import { recentDates } from "@/lib/day-number";
 import { businessDate, requestDay } from "@/lib/time";
@@ -215,6 +216,8 @@ export async function loadDocuments(filter: {
     statuses?: DispatchDoc["status"][];
     ids?: string[];
     requestIds?: string[];
+    // الإخراج الملغي (cancel_dispatch) ما بيبين إلا إذا انطلب (لوحة الإدارة)
+    includeCancelled?: boolean;
   };
   sinceDays?: number;
 }): Promise<{ requests: RequestDoc[]; dispatches: DispatchDoc[] }> {
@@ -244,6 +247,7 @@ export async function loadDocuments(filter: {
   if (filter.dispatches?.statuses) dq = dq.in("status", filter.dispatches.statuses);
   if (filter.dispatches?.ids) dq = dq.in("id", filter.dispatches.ids);
   if (filter.dispatches?.requestIds) dq = dq.in("request_id", filter.dispatches.requestIds);
+  if (!filter.dispatches?.includeCancelled) dq = dq.neq("status", "cancelled");
 
   const [requests, dispatches, allProducts] = await Promise.all([
     filter.requests ? rq : Promise.resolve({ data: [], error: null }),
@@ -462,18 +466,24 @@ export async function destinationsFrom(location: { id: string; kind: string }): 
   ];
 }
 
-/** إنتاج اليوم بالمصنع (للرسالة "سجلت اليوم الساعة 7:30: 24 كيكة"). */
+/** إنتاج اليوم بالمصنع (للرسالة "سجلت اليوم الساعة 7:30: 24 كيكة")، مع الملغي معلّم. */
 export async function productionToday(factoryId: string) {
   await requireStaff();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("production_entries")
-    .select("recorded_at, production_lines(product_id, whole_cakes, loose_pieces, qty_pieces)")
+    .select(
+      "id, recorded_at, recorded_by, production_lines(product_id, whole_cakes, loose_pieces, qty_pieces)",
+    )
     .eq("location_id", factoryId)
     .eq("production_date", businessDate(new Date()))
     .order("recorded_at");
   if (error) throw new Error(`Could not load production: ${error.message}`);
-  return data;
+  const voided = await voidedIds(
+    "production",
+    data.map((e) => e.id),
+  );
+  return data.map((e) => ({ ...e, voided: voided.has(e.id) }));
 }
 
 export function shelfDates(today: string, days: number): string[] {
