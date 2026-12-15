@@ -55,6 +55,19 @@ export function ItControls({
         </div>
       </section>
 
+      <section aria-label="صحة النظام" className={card}>
+        <h2 className="text-[17px] font-bold">صحة النظام</h2>
+        <p className="text-[15px] text-muted">
+          المساحة (القاعدة والصور)، إذا التذكيرات شغّالة، آخر تشغيل لكل مهمة مجدولة، ومحاولات الدخول.
+        </p>
+        <Link
+          href="/admin/it/health"
+          className="flex h-12 items-center justify-center rounded-xl bg-ink font-semibold text-white"
+        >
+          شوف
+        </Link>
+      </section>
+
       <section aria-label="ترتيب العرض" className={card}>
         <h2 className="text-[17px] font-bold">ترتيب العرض</h2>
         <p className="text-[15px] text-muted">

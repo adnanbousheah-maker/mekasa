@@ -100,10 +100,10 @@ async function Location({ params, searchParams }: { params: Params; searchParams
   const tomorrowNo = dayNumberOf(addDays(day, 1));
   const [items, stock, daily, min, use, near, docs, counts, waste, staff] = await Promise.all([
     locationItems(loc.kind),
-    stockByProduct(),
+    stockByProduct(loc.id),
     withDays ? dailyMinLevels(loc.id) : Promise.resolve(new Map<string, Map<number, number>>()),
-    minLevels(),
-    consumptionSince(addDays(countDay(new Date()), -6)),
+    minLevels(loc.id),
+    consumptionSince(addDays(countDay(new Date()), -6), undefined, loc.id),
     isBranch ? nearExpiryAt(loc.id) : Promise.resolve(new Set<string>()),
     loadDocuments({
       requests: isBranch ? { requestingLocationId: loc.id } : { supplyingLocationId: loc.id },
@@ -111,7 +111,7 @@ async function Location({ params, searchParams }: { params: Params; searchParams
       sinceDays: 7,
     }),
     isPackaging ? Promise.resolve([]) : listCounts({ locationId: loc.id, limit: 5 }),
-    listWaste("week"),
+    listWaste("week", loc.id),
     listStaff(),
   ]);
 

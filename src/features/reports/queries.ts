@@ -62,11 +62,12 @@ export async function listReportProducts(): Promise<ReportProduct[]> {
 // ─── الستوك والاستهلاك ───────────────────────────────────────────────
 
 /** الكمية الحالية بالقطع: [صنف][موقع]. */
-export async function stockByProduct(): Promise<Map<string, Map<string, number>>> {
+export async function stockByProduct(locationId?: string): Promise<Map<string, Map<string, number>>> {
   const supabase = await db();
-  const { data, error } = await supabase
-    .from("v_stock_by_product")
-    .select("location_id, product_id, qty_pieces");
+  let query = supabase.from("v_stock_by_product").select("location_id, product_id, qty_pieces");
+  // صفحة موقع واحد بتقرأ موقعها بس (المرحلة 5.6)
+  if (locationId) query = query.eq("location_id", locationId);
+  const { data, error } = await query;
   if (error) fail("stock", error);
   const map = new Map<string, Map<string, number>>();
   for (const row of data) {
@@ -92,12 +93,11 @@ export async function parLevels(): Promise<Map<string, Map<string, number>>> {
 }
 
 /** الحد الأدنى بالقطع (بس اللي محدد إله): [صنف][فرع]. */
-export async function minLevels(): Promise<Map<string, Map<string, number>>> {
+export async function minLevels(locationId?: string): Promise<Map<string, Map<string, number>>> {
   const supabase = await db();
-  const { data, error } = await supabase
-    .from("par_levels")
-    .select("location_id, product_id, min_pieces")
-    .not("min_pieces", "is", null);
+  let query = supabase.from("par_levels").select("location_id, product_id, min_pieces").not("min_pieces", "is", null);
+  if (locationId) query = query.eq("location_id", locationId);
+  const { data, error } = await query;
   if (error) fail("min levels", error);
   const map = new Map<string, Map<string, number>>();
   for (const row of data) {
@@ -176,6 +176,7 @@ export async function belowMinByLocation(): Promise<
 export async function consumptionSince(
   fromIso: string,
   untilIso?: string,
+  locationId?: string,
 ): Promise<Map<string, Map<string, number>>> {
   const supabase = await db();
   const data = await fetchAll((from, to) => {
@@ -184,6 +185,7 @@ export async function consumptionSince(
       .select("location_id, product_id, consumed_pieces")
       .gte("business_date", fromIso);
     if (untilIso) query = query.lte("business_date", untilIso);
+    if (locationId) query = query.eq("location_id", locationId);
     return query.order("count_id").order("product_id").range(from, to);
   }, "consumption");
   const map = new Map<string, Map<string, number>>();
@@ -234,34 +236,58 @@ async function staffNames(ids: string[]): Promise<Map<string, string>> {
   return new Map(data.map((s) => [s.id, s.full_name]));
 }
 
-export async function listCounts(
-  filter: {
-    locationId?: string;
-    limit?: number;
-    from?: string;
-    to?: string;
-    method?: "manual" | "photo";
-    id?: string;
-  } = {},
-): Promise<CountListRow[]> {
+export interface CountsQuery {
+  locationId?: string;
+  limit?: number;
+  from?: string;
+  to?: string;
+  method?: "manual" | "photo";
+  id?: string;
+  /** مين جرد (رقم الموظف) */
+  who?: string;
+  /** فيها أرقام مستحيلة أو تصحيحات من الموظف */
+  issues?: boolean;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- نفس الفلاتر على استعلام بعدد أو بدونه
+function filterCounts<Q extends { eq: any; gte: any; lte: any; or: any }>(query: Q, filter: CountsQuery): Q {
+  let q = query;
+  if (filter.locationId) q = q.eq("location_id", filter.locationId);
+  if (filter.id) q = q.eq("id", filter.id);
+  if (filter.from) q = q.gte("business_date", filter.from);
+  if (filter.to) q = q.lte("business_date", filter.to);
+  if (filter.method) q = q.eq("method", filter.method);
+  if (filter.who) q = q.eq("counted_by", filter.who);
+  if (filter.issues) q = q.or("impossible_lines.gt.0,staff_corrected_lines.gt.0");
+  return q;
+}
+
+type CountListDbRow = {
+  id: string | null;
+  location_id: string | null;
+  business_date: string | null;
+  started_at: string | null;
+  confirmed_at: string | null;
+  method: "manual" | "photo" | null;
+  is_opening: boolean | null;
+  counted_by: string | null;
+  schedule_time: string | null;
+  line_count: number | null;
+  consumed_cakes: number | null;
+  consumed_loose_only: number | null;
+  impossible_lines: number | null;
+  staff_corrected_lines: number | null;
+  photo_path: string | null;
+  is_voided: boolean | null;
+};
+
+async function toCountRows(data: CountListDbRow[]): Promise<CountListRow[]> {
   const supabase = await db();
-  let query = supabase
-    .from("v_count_list")
-    .select(COUNT_LIST_COLUMNS)
-    .order("started_at", { ascending: false })
-    .limit(filter.limit ?? 100);
-  if (filter.locationId) query = query.eq("location_id", filter.locationId);
-  if (filter.id) query = query.eq("id", filter.id);
-  if (filter.from) query = query.gte("business_date", filter.from);
-  if (filter.to) query = query.lte("business_date", filter.to);
-  if (filter.method) query = query.eq("method", filter.method);
   // كل المواقع (مش بس الفروع والمصنع)، مشان جرد مستودع التغليف يبين باسمه
-  const [{ data, error }, { data: locations }] = await Promise.all([
-    query,
+  const [{ data: locations }, names] = await Promise.all([
     supabase.from("locations").select("id, name"),
+    staffNames(data.map((c) => c.counted_by!)),
   ]);
-  if (error) fail("counts", error);
-  const names = await staffNames(data.map((c) => c.counted_by!));
   const locationNames = new Map((locations ?? []).map((l) => [l.id, l.name]));
   return data.map((c) => ({
     id: c.id!,
@@ -282,6 +308,73 @@ export async function listCounts(
     photoPath: c.photo_path,
     isVoided: c.is_voided ?? false,
   }));
+}
+
+/** آخر الجرودات (الأحدث أول)، بحد. */
+export async function listCounts(filter: CountsQuery = {}): Promise<CountListRow[]> {
+  const supabase = await db();
+  const { data, error } = await filterCounts(
+    supabase
+      .from("v_count_list")
+      .select(COUNT_LIST_COLUMNS)
+      .order("started_at", { ascending: false })
+      .limit(filter.limit ?? 100),
+    filter,
+  );
+  if (error) fail("counts", error);
+  return toCountRows(data as CountListDbRow[]);
+}
+
+/** صفحة من الجرودات بالفلاتر كلها بقاعدة البيانات، مع العدد الكلي. `page` من 1. */
+export async function pageCounts(
+  filter: CountsQuery,
+  page: number,
+  size: number,
+): Promise<{ rows: CountListRow[]; total: number }> {
+  const supabase = await db();
+  const start = (Math.max(1, page) - 1) * size;
+  const { data, error, count } = await filterCounts(
+    supabase
+      .from("v_count_list")
+      .select(COUNT_LIST_COLUMNS, { count: "exact" })
+      .order("started_at", { ascending: false })
+      .order("id")
+      .range(start, start + size - 1),
+    filter,
+  );
+  if (error) fail("counts", error);
+  return { rows: await toCountRows(data as CountListDbRow[]), total: count ?? 0 };
+}
+
+/** كل الجرودات اللي بتطابق الفلاتر (للتصدير، نفس فلاتر الصفحة بدون حد). */
+export async function allCounts(filter: CountsQuery): Promise<CountListRow[]> {
+  const supabase = await db();
+  const data = await fetchAll(
+    (a, b) =>
+      filterCounts(
+        supabase
+          .from("v_count_list")
+          .select(COUNT_LIST_COLUMNS)
+          .order("started_at", { ascending: false })
+          .order("id")
+          .range(a, b),
+        filter,
+      ),
+    "counts",
+  );
+  return toCountRows(data as CountListDbRow[]);
+}
+
+/** الموظفين اللي إلهم جرودات (لفلتر "مين جرد"). */
+export async function countersForFilter(): Promise<{ id: string; name: string }[]> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("staff")
+    .select("id, full_name")
+    .not("location_id", "is", null)
+    .order("full_name");
+  if (error) fail("staff", error);
+  return data.map((s) => ({ id: s.id, name: s.full_name }));
 }
 
 export interface BreakdownLine {
@@ -435,6 +528,7 @@ export interface WasteRow {
 
 export async function listWaste(
   range: Range,
+  locationId?: string,
 ): Promise<{ from: string; rows: WasteRow[]; dispatchedPieces: number }> {
   const supabase = await db();
   const today = businessDate(new Date());
@@ -444,11 +538,19 @@ export async function listWaste(
   const [data, locations, products, dispatched] = await Promise.all([
     fetchAll(
       (from, to) =>
-        supabase
-          .from("waste_records")
-          .select(
-            "id, occurred_at, location_id, product_id, entered_unit, entered_qty, qty_pieces, pieces_per_cake_snapshot, reason, reason_note, photo_path, recorded_by, batch:batches(day_number), reason_option:lookup_options(name, color)",
-          )
+        (locationId
+          ? supabase
+              .from("waste_records")
+              .select(
+                "id, occurred_at, location_id, product_id, entered_unit, entered_qty, qty_pieces, pieces_per_cake_snapshot, reason, reason_note, photo_path, recorded_by, batch:batches(day_number), reason_option:lookup_options(name, color)",
+              )
+              .eq("location_id", locationId)
+          : supabase
+              .from("waste_records")
+              .select(
+                "id, occurred_at, location_id, product_id, entered_unit, entered_qty, qty_pieces, pieces_per_cake_snapshot, reason, reason_note, photo_path, recorded_by, batch:batches(day_number), reason_option:lookup_options(name, color)",
+              )
+        )
           .gte("occurred_at", fromInstant)
           .order("occurred_at", { ascending: false })
           .order("id")

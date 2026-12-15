@@ -192,8 +192,12 @@ export function UnitEditor({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(unit.name);
   const [factor, setFactor] = useState(String(unit.factor));
+  const [reason, setReason] = useState("");
+  const [scaleMin, setScaleMin] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startTransition] = useTransition();
+  const newFactor = Number(factor.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
+  const sizeChanged = Number.isFinite(newFactor) && newFactor > 0 && newFactor !== unit.factor;
 
   const run = (action: () => Promise<{ status: string; message?: string }>) =>
     startTransition(() =>
@@ -217,6 +221,8 @@ export function UnitEditor({
             onClick={() => {
               setName(unit.name);
               setFactor(String(unit.factor));
+              setReason("");
+              setScaleMin(true);
               setOpen(true);
             }}
             aria-label={`عدّل ${unit.name}`}
@@ -248,18 +254,33 @@ export function UnitEditor({
         />
         <span className="text-xs">{baseUnit}</span>
       </span>
+      {sizeChanged && (
+        <span className="flex max-w-64 flex-col gap-1 rounded-lg bg-warn-soft p-2 text-start text-xs">
+          <span>
+            الجرودات القديمة اللي انعدّت بـ{unit.name} رح تنحسب من جديد بنفس العدد ({unit.factor} ← {newFactor}{" "}
+            {baseUnit})، والموجود هلا بيتغيّر حسب آخر جرد.
+          </span>
+          <label className="flex flex-col gap-1">
+            <span className="font-semibold">السبب</span>
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={200}
+              className="h-8 rounded-lg border border-line-strong bg-surface px-2"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={scaleMin} onChange={(e) => setScaleMin(e.target.checked)} />
+            الحد الأدنى بنفس عدد التعبئات
+          </label>
+        </span>
+      )}
       <span className="inline-flex flex-wrap items-center justify-center gap-1">
         <button
           type="button"
-          disabled={isSaving}
+          disabled={isSaving || (sizeChanged && reason.trim().length < 3)}
           onClick={() =>
-            run(() =>
-              updateUnitAction(
-                unit.id,
-                name,
-                Number(factor.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))),
-              ),
-            )
+            run(() => updateUnitAction(unit.id, name, newFactor, sizeChanged ? { reason, scaleMin } : undefined))
           }
           className="h-8 rounded-lg bg-ink px-3 text-xs text-white disabled:opacity-40"
         >

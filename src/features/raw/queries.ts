@@ -2,7 +2,7 @@ import "server-only";
 import { requireStaff } from "@/features/auth/session";
 import { fetchAll } from "@/lib/supabase/paging";
 import { createClient } from "@/lib/supabase/server";
-import { countDay } from "@/lib/time";
+import { countDay, countDayStart } from "@/lib/time";
 import { addDays } from "@/features/reports/format";
 import {
   consumptionBuckets,
@@ -396,26 +396,44 @@ export interface RawPeriodReport {
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /** كل حركات المواد (صفحات 1000، أعمدة قليلة) مصنّفة بيوم الجرد. */
-async function rawLedger(supabase: Db): Promise<RawLedgerMove[]> {
-  const all: RawLedgerMove[] = [];
-  for (let start = 0; ; start += 1000) {
-    const { data, error } = await supabase
-      .from("raw_movements")
-      .select("material_id, occurred_at, movement_type, qty_base, raw_request_line_id")
-      .order("id")
-      .range(start, start + 999);
-    if (error) throw new Error(`Could not load raw movements: ${error.message}`);
-    for (const m of data)
-      all.push({
-        materialId: m.material_id,
-        day: countDay(new Date(m.occurred_at)),
-        kind: m.movement_type,
-        qtyBase: Number(m.qty_base),
-        toBranch: m.raw_request_line_id !== null,
-      });
-    if (data.length < 1000) break;
-  }
-  return all;
+/**
+ * الدفتر لفترة (أيام جرد): الحركات جوا الفترة بس، وكل اللي قبلها مجموع لكل مادة من قاعدة البيانات
+ * (`raw_opening_balances`) كحركة وحدة بيوم قبل الفترة. نفس نتيجة قراءة الدفتر كله.
+ */
+async function rawLedger(supabase: Db, from: string, to: string): Promise<RawLedgerMove[]> {
+  const start = countDayStart(from).toISOString();
+  const end = countDayStart(addDays(to, 1)).toISOString();
+  const [{ data: opening, error: openingError }, moves] = await Promise.all([
+    supabase.rpc("raw_opening_balances", { p_before: start }),
+    fetchAll((a, b) =>
+      supabase
+        .from("raw_movements")
+        .select("material_id, occurred_at, movement_type, qty_base, raw_request_line_id")
+        .gte("occurred_at", start)
+        .lt("occurred_at", end)
+        .order("id")
+        .range(a, b),
+      "raw movements",
+    ),
+  ]);
+  if (openingError) throw new Error(`Could not load raw opening balances: ${openingError.message}`);
+  const before = addDays(from, -1);
+  return [
+    ...(opening ?? []).map((o) => ({
+      materialId: o.material_id,
+      day: before,
+      kind: "opening_balance" as const,
+      qtyBase: Number(o.qty_base),
+      toBranch: false,
+    })),
+    ...moves.map((m) => ({
+      materialId: m.material_id,
+      day: countDay(new Date(m.occurred_at)),
+      kind: m.movement_type,
+      qtyBase: Number(m.qty_base),
+      toBranch: m.raw_request_line_id !== null,
+    })),
+  ];
 }
 
 /** الاستلامات من الموردين بالفترة (أيام جرد)، الأحدث أول. استعلام واحد محصور بالفترة. */
@@ -472,7 +490,7 @@ export async function rawPeriodReport(from: string, to: string, by?: RawBucketBy
   await requireStaff();
   const supabase = await createClient();
   const [all, { data: mats, error: matError }, receipts, { data: counts }] = await Promise.all([
-    rawLedger(supabase),
+    rawLedger(supabase, from, to),
     supabase
       .from("raw_materials")
       .select("id, code, name, base_unit, is_active")

@@ -1,4 +1,7 @@
-# فحوصات الكود مع كل تعديل: ESLint، TypeScript، Knip، واختبارات Vitest.
+# فحوصات الكود مع كل تعديل:
+# - checks: ESLint، TypeScript، Knip، Vitest مع حد التغطية 80%، والبناء.
+# - database: كل الـ migrations على Supabase محلي، فحوصات pgTAP، وإنه src/types/database.ts مطابق.
+# - e2e: أهم مسارات Playwright (الدخول، الجرد، الطلب، الإخراج والاستلام) على Supabase محلي.
 # كل فحص بيشتغل حتى لو اللي قبله فشل، مشان تبين كل النتائج مرة وحدة.
 name: CI
 
@@ -42,6 +45,72 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run knip
 
-      - name: Unit tests (Vitest)
+      - name: Unit tests with coverage (Vitest, 80%)
         if: ${{ !cancelled() }}
-        run: npm run test:run
+        run: npm run test:coverage
+
+      - name: Build (next build)
+        if: ${{ !cancelled() }}
+        env:
+          # البناء ما بيحكي مع Supabase، بس الكود بيقرأ هالقيم
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-only
+        run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Start Supabase
+        run: npm run db:start
+
+      - name: pgTAP tests
+        run: npx supabase test db
+
+      - name: Database types are up to date
+        if: ${{ !cancelled() }}
+        run: |
+          npx supabase gen types typescript --local --schema public > /tmp/database.ts
+          npx prettier --stdin-filepath src/types/database.ts < /tmp/database.ts > /tmp/database.formatted.ts
+          diff -u src/types/database.ts /tmp/database.formatted.ts || {
+            echo "::error::src/types/database.ts is stale: run npm run db:types"
+            exit 1
+          }
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start Supabase
+        run: npm run db:start
+
+      - name: Local env and demo staff
+        run: |
+          ./scripts/ci-env.sh
+          npm run db:seed-staff
+
+      - name: Main flows (Playwright)
+        run: npx playwright test auth count orders workflows --trace off

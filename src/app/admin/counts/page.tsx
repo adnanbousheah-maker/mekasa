@@ -1,5 +1,5 @@
 import { FilterForm } from "@/features/admin/components/FilterForm";
-import { applyCountsFilter, countsFilter, toQuery } from "@/features/reports/filters";
+import { countsFilter, countsQuery, toQuery } from "@/features/reports/filters";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminLoading } from "@/components/ui/AdminLoading";
@@ -13,7 +13,7 @@ import {
   thClass,
 } from "@/features/admin/components/AdminBits";
 import { cakesLabel } from "@/features/reports/format";
-import { listCounts, listReportLocations } from "@/features/reports/queries";
+import { countersForFilter, listReportLocations, pageCounts } from "@/features/reports/queries";
 import { formatScheduleTime } from "@/features/settings/schemas";
 import { formatClock, formatLongDate } from "@/lib/time";
 
@@ -27,22 +27,25 @@ export default function CountsPage({ searchParams }: { searchParams: SearchParam
   );
 }
 
+const PAGE_SIZE = 50;
+
 async function Counts({ searchParams }: { searchParams: SearchParams }) {
-  const f = countsFilter(await searchParams);
-  const filtered = Boolean(f.from || f.to || f.method || f.issues || f.who);
-  const [locations, all] = await Promise.all([
+  const params = await searchParams;
+  const f = countsFilter(params);
+  const rawPage = Number(typeof params.page === "string" ? params.page : 1);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const [locations, counters, { rows: counts, total }] = await Promise.all([
     listReportLocations(),
-    listCounts({
-      locationId: f.location || undefined,
-      from: f.from || undefined,
-      to: f.to || undefined,
-      method: f.method || undefined,
-      limit: filtered ? 500 : 100,
-    }),
+    countersForFilter(),
+    pageCounts(countsQuery(f), page, PAGE_SIZE),
   ]);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const location = f.location;
-  const counts = applyCountsFilter(all, f);
   const query = toQuery({ ...f });
+  const pageHref = (n: number) => {
+    const q = toQuery({ ...f, page: n > 1 ? String(n) : "" });
+    return q ? `/admin/counts?${q}` : "/admin/counts";
+  };
 
   return (
     <>
@@ -82,11 +85,11 @@ async function Counts({ searchParams }: { searchParams: SearchParams }) {
             name: "who",
             label: "مين جرد",
             value: f.who,
-            options: [...new Set(all.map((c) => c.countedBy))].sort().map((n) => ({ value: n, label: n })),
+            options: counters.map((c) => ({ value: c.id, label: c.name })),
           },
           { kind: "check", name: "issues", label: "فيها أرقام مستحيلة أو تصحيحات", value: f.issues },
         ]}
-        count={{ shown: counts.length, total: all.length }}
+        count={{ shown: counts.length, total }}
       />
       {/* الجوال: كرت لكل جرد بيفتح تفاصيله */}
       <ul aria-label="الجرودات" className="flex flex-col gap-2.5 md:hidden">
@@ -203,6 +206,23 @@ async function Counts({ searchParams }: { searchParams: SearchParams }) {
           </tbody>
         </table>
       </div>
+      {pages > 1 && (
+        <nav aria-label="الصفحات" className="mt-4 flex items-center justify-center gap-3 text-sm">
+          {page > 1 ? (
+            <Link href={pageHref(page - 1)} className="flex h-12 items-center rounded-xl border border-line-strong px-4">
+              الأحدث
+            </Link>
+          ) : null}
+          <span className="text-muted">
+            صفحة {page} من {pages}
+          </span>
+          {page < pages ? (
+            <Link href={pageHref(page + 1)} className="flex h-12 items-center rounded-xl border border-line-strong px-4">
+              الأقدم
+            </Link>
+          ) : null}
+        </nav>
+      )}
     </>
   );
 }

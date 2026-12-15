@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Sans_Arabic, Jost } from "next/font/google";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 const plexArabic = IBM_Plex_Sans_Arabic({
@@ -36,7 +37,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       translate="no"
       className={`${plexArabic.variable} ${jost.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        {/* قياس السرعة الحقيقي من الجوالات (Vercel، مجاني بحد) */}
+        <SpeedInsights />
+      </body>
     </html>
   );
 }

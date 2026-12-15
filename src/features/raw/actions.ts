@@ -247,17 +247,42 @@ export async function addUnitAction(
 }
 
 /** تعديل تعبئة (الاسم والحجم). الحركات القديمة ما بتتغير لأن كميتها محفوظة بالوحدة الأساسية. */
-export async function updateUnitAction(unitId: string, unitName: string, factor: number): Promise<RawResult> {
+/**
+ * تعديل تعبئة: الاسم مباشرة، والحجم عن طريق admin_change_unit_size (سبب إجباري) اللي بتعيد حساب
+ * الجرودات القديمة بنفس عدد التعبئات، والحد الأدنى بنفس العدد إذا `scaleMin`.
+ */
+export async function updateUnitAction(
+  unitId: string,
+  unitName: string,
+  factor: number,
+  sizeChange?: { reason: string; scaleMin: boolean },
+): Promise<RawResult> {
   await requireAdmin();
   const name = z.string().trim().min(1).max(20).safeParse(unitName);
   const f = z.number().positive().max(100_000).safeParse(factor);
   if (!idSchema.safeParse(unitId).success || !name.success || !f.success)
     return fail("اكتب اسم الوحدة وكم بتساوي");
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: current, error: readError } = await supabase
     .from("raw_material_units")
-    .update({ unit_name: name.data, factor_to_base: f.data })
-    .eq("id", unitId);
+    .select("factor_to_base")
+    .eq("id", unitId)
+    .maybeSingle();
+  if (readError || !current) return fail("الوحدة مش موجودة");
+
+  if (Number(current.factor_to_base) !== f.data) {
+    const reason = sizeChange?.reason.trim() ?? "";
+    if (reason.length < 3) return fail("اكتب سبب تغيير الحجم");
+    const { error } = await supabase.rpc("admin_change_unit_size", {
+      p_unit_id: unitId,
+      p_factor: f.data,
+      p_reason: reason,
+      p_scale_min: sizeChange?.scaleMin ?? true,
+    });
+    if (error) return fail("ما تغيّر الحجم");
+  }
+
+  const { error } = await supabase.from("raw_material_units").update({ unit_name: name.data }).eq("id", unitId);
   if (error) return fail(error.code === "23505" ? "في وحدة بنفس الاسم لهالمادة" : "ما انحفظت الوحدة");
   refresh();
   return { status: "done" };

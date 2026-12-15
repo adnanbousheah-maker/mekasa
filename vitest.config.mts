@@ -17,6 +17,9 @@ export default defineConfig({
         "src/lib/supabase/**",
         "src/lib/*env.ts",
         "src/features/**/{actions,*-actions,queries,session,ocr,push,run,tools,*-tools}.ts",
+        // نفس الشي: ملفات بتحكي مع قاعدة البيانات أو الإشعارات بس (server-only)
+        "src/features/**/{heartbeat,notify,alerts,features,quota,storage,kpis}.ts",
+        "src/lib/submission.ts",
       ],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },

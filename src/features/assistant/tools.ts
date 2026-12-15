@@ -5,6 +5,7 @@ import { formatScheduleTime } from "@/features/settings/schemas";
 import type { createClient } from "@/lib/supabase/server";
 import { businessDate, formatClock, formatLongDate } from "@/lib/time";
 import { formatQuantity } from "@/lib/units";
+import { guardedRun, trackErrors } from "./guard";
 import { moreAssistantTools } from "./more-tools";
 
 // أدوات المساعد: قراءة بس، بجلسة الأدمن نفسه (RLS). كل نتيجة فيها مصدرها مشان الجواب يذكره.
@@ -57,8 +58,11 @@ async function lookups(db: Db) {
 
 const json = (value: unknown) => JSON.stringify(value);
 
-export function assistantTools(db: Db, now: Date) {
-  return [
+export function assistantTools(rawDb: Db, now: Date) {
+  // كل خطأ من قاعدة البيانات بينحط بنتيجة الأداة ("ما قدرت أجيب")، مش "ما في"
+  const errors: string[] = [];
+  const db = trackErrors(rawDb, errors);
+  const tools = [
     betaZodTool({
       name: "stock_by_product",
       description:
@@ -96,7 +100,7 @@ export function assistantTools(db: Db, now: Date) {
             const last = (counts ?? []).find((c) => c.location_id === l.id);
             return `${l.name}: ${last ? `آخر جرد ${when(last.started_at!, now)}` : "ما في جرد"}`;
           });
-        return json({ rows: rows.slice(0, 120), sources });
+        return json({ rows: rows.slice(0, 120), ...(rows.length > 120 ? { truncated: true } : {}), sources });
       },
     }),
 
@@ -261,7 +265,7 @@ export function assistantTools(db: Db, now: Date) {
             }
           }
         }
-        return json({ rows: out.slice(0, 120) });
+        return json({ rows: out.slice(0, 120), ...(out.length > 120 ? { truncated: true } : {}) });
       },
     }),
 
@@ -366,4 +370,10 @@ export function assistantTools(db: Db, now: Date) {
     }),
     ...moreAssistantTools(db, now),
   ];
+  for (const tool of tools) {
+    const run = tool.run as (input: unknown, ...rest: unknown[]) => Promise<string>;
+    tool.run = ((input: unknown, ...rest: unknown[]) =>
+      guardedRun(errors, () => run(input, ...rest))) as typeof tool.run;
+  }
+  return tools;
 }

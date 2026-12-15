@@ -5,7 +5,7 @@ import {
   consumptionSince,
   factoryMatrix,
   getCountDetail,
-  listCounts,
+  allCounts,
   listReportLocations,
   listReportProducts,
   listWaste,
@@ -15,13 +15,13 @@ import {
 import { auditFilterFrom } from "@/features/audit/filter";
 import { listOptions } from "@/features/lists/queries";
 import {
-  applyCountsFilter,
   belowPar,
   matches,
   applyRawFilter,
   applyStaffFilter,
   applyWasteFilter,
   countsFilter,
+  countsQuery,
   rawFilter,
   staffFilter,
   wasteFilter,
@@ -277,16 +277,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     case "counts": {
       const cf = countsFilter(search);
-      const counts = applyCountsFilter(
-        await listCounts({
-          locationId: cf.location || undefined,
-          from: cf.from || undefined,
-          to: cf.to || undefined,
-          method: cf.method || undefined,
-          limit: 1000,
-        }),
-        cf,
-      );
+      const counts = await allCounts(countsQuery(cf));
       sheets = [
         sheet({
           name: "الجرودات",

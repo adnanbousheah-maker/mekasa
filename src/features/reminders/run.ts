@@ -3,6 +3,7 @@ import { alertPurchasing } from "@/features/purchasing/alerts";
 import { formatScheduleTime } from "@/features/settings/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isBigMiss } from "./missing";
+import { belowMinBody, groupBelowMin } from "./below-min";
 import { businessDate, countDay, isLastDayOfMonth } from "@/lib/time";
 import {
   doneScheduleIds,
@@ -279,15 +280,16 @@ async function activeAdmins(db: ReturnType<typeof createAdminClient>): Promise<s
 }
 
 /**
- * أصناف تحت الحد الأدنى (فروع، مصنع، مستودع تغليف): إشعار وحد لكل موقع (فيه الأصناف الجديدة)
- * لموظفين الموقع (وأمناء التغليف للمستودع) وللأدمن.
- * كل صنف بينبعت مرة باليوم بس (alert_log).
+ * أصناف تحت الحد الأدنى (فروع، مصنع، مستودع تغليف): إشعار واحد لكل موقع فيه **كل** الأصناف اللي
+ * تحت الحد هلا، لموظفين الموقع (وأمناء التغليف للمستودع) وللأدمن. بينبعت بس إذا في صنف جديد نزل
+ * اليوم (alert_log مرة لكل صنف باليوم)، وبنفس الـ tag فبيحل محل إشعار الموقع القديم بالجوال.
  */
 async function alertBelowMin(db: ReturnType<typeof createAdminClient>, today: string, result: ReminderRun) {
   const { data: below, error } = await db
     .from("v_below_min")
     .select("location_id, product_id, location:locations!inner(name, kind), product:products!inner(name_en)");
   if (error) throw new Error(error.message);
+  if (!below?.length) return;
 
   // اللي انبعت اليوم ما بنحاول نسجله كمان مرة (كان بيفشل كل دقيقة على القيد)
   const { data: sent } = await db
@@ -297,32 +299,19 @@ async function alertBelowMin(db: ReturnType<typeof createAdminClient>, today: st
     .eq("slot_date", today);
   const already = new Set((sent ?? []).map((a) => `${a.location_id}:${a.product_id}`));
 
-  const fresh = new Map<string, { name: string; kind: string; products: string[] }>();
-  for (const row of below ?? []) {
-    if (already.has(`${row.location_id}:${row.product_id}`)) continue;
-    const { data: logged } = await db
-      .from("alert_log")
-      .insert({
-        kind: "below_min",
-        location_id: row.location_id,
-        product_id: row.product_id,
-        slot_date: today,
-      })
-      .select("id")
-      .maybeSingle();
-    if (!logged) continue;
-    const entry = fresh.get(row.location_id!) ?? {
-      name: row.location.name,
-      kind: row.location.kind,
-      products: [],
-    };
-    entry.products.push(row.product.name_en);
-    fresh.set(row.location_id!, entry);
-  }
-  if (fresh.size === 0) return;
+  const byLocation = groupBelowMin(below, already);
+  const fresh = [...byLocation].filter(([, loc]) => loc.newIds.length > 0);
+  if (fresh.length === 0) return;
+
+  const logged = await logBelowMin(
+    db,
+    today,
+    fresh.flatMap(([locationId, loc]) => loc.newIds.map((productId) => ({ locationId, productId }))),
+  );
 
   const admins = await activeAdmins(db);
   for (const [locationId, { name, kind, products }] of fresh) {
+    if (!logged.has(locationId)) continue;
     // مستودع التغليف: أمناء التغليف وين ما كانوا، والباقي: موظفين الموقع
     const { data: staff } =
       kind === "packaging"
@@ -334,13 +323,35 @@ async function alertBelowMin(db: ReturnType<typeof createAdminClient>, today: st
         : await db.from("staff").select("id").eq("is_active", true).eq("location_id", locationId);
     const recipients = await sendPushToStaff([...new Set([...(staff ?? []).map((s) => s.id), ...admins])], {
       title: "تحت الحد الأدنى",
-      body: `${kind === "branch" ? `فرع ${name}` : name}: ${products.join("، ")} ${products.length === 1 ? "قلّ" : "قلّوا"} عن الحد الأدنى.`,
+      body: belowMinBody(kind === "branch" ? `فرع ${name}` : name, products),
       // الفرع بيطلب من شاشة الطلب، والمصنع بيشوفهم برئيسيته
       url: kind === "packaging" ? "/packaging" : kind === "branch" ? "/order" : "/",
       tag: `below-min-${locationId}-${today}`,
     });
     result.sent.push({ kind: "below_min", scheduleId: locationId, recipients });
   }
+}
+
+/** بيكتب alert_log بطلب واحد، وإذا صار تعارض (كرونين بنفس اللحظة) صف صف. بيرجّع المواقع اللي انكتبلها. */
+async function logBelowMin(
+  db: ReturnType<typeof createAdminClient>,
+  today: string,
+  rows: { locationId: string; productId: string }[],
+): Promise<Set<string>> {
+  const toRow = (r: { locationId: string; productId: string }) => ({
+    kind: "below_min" as const,
+    location_id: r.locationId,
+    product_id: r.productId,
+    slot_date: today,
+  });
+  const { error } = await db.from("alert_log").insert(rows.map(toRow));
+  if (!error) return new Set(rows.map((r) => r.locationId));
+  const ok = new Set<string>();
+  for (const r of rows) {
+    const { data } = await db.from("alert_log").insert(toRow(r)).select("id").maybeSingle();
+    if (data) ok.add(r.locationId);
+  }
+  return ok;
 }
 
 /** طلب انبعت وفيه أصناف مقترحة ما انطلبت: إشعار للأدمن، مرة لكل طلب. */

@@ -54,6 +54,26 @@ export function countDay(at: Date): string {
   return businessDate(new Date(at.getTime() - COUNT_DAY_START_HOUR * 3_600_000));
 }
 
+/** فرق توقيت عمّان عن UTC بهاللحظة (ms). */
+function ammanOffsetMs(at: Date): number {
+  const d = dateParts.formatToParts(at);
+  const c = clockParts.formatToParts(at);
+  const asUtc = Date.UTC(
+    Number(part(d, "year")),
+    Number(part(d, "month")) - 1,
+    Number(part(d, "day")),
+    Number(part(c, "hour")),
+    Number(part(c, "minute")),
+  );
+  return asUtc - Math.floor(at.getTime() / 60_000) * 60_000;
+}
+
+/** بداية يوم الجرد (5 الصبح بعمّان) كلحظة: كل اللي قبلها تبع الأيام اللي قبل. */
+export function countDayStart(day: string): Date {
+  const guess = Date.parse(`${day}T${String(COUNT_DAY_START_HOUR).padStart(2, "0")}:00:00Z`);
+  return new Date(guess - ammanOffsetMs(new Date(guess)));
+}
+
 /** يوم الطلب بيخلص 10 الصبح (7 ديسمبر): طلب الليل لحد 10 الصبح من طلبية اليوم اللي قبل. */
 const REQUEST_DAY_START_HOUR = 10;
 

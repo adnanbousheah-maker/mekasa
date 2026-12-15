@@ -565,6 +565,25 @@ export type Database = {
           },
         ];
       };
+      cron_heartbeats: {
+        Row: {
+          last_gap_seconds: number | null;
+          last_ok_at: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          last_gap_seconds?: number | null;
+          last_ok_at: string;
+          name: string;
+        };
+        Update: {
+          last_gap_seconds?: number | null;
+          last_ok_at?: string;
+          name?: string;
+        };
+        Relationships: [];
+      };
       dispatch_line_batches: {
         Row: {
           batch_id: string;
@@ -4781,6 +4800,10 @@ export type Database = {
         Returns: string;
       };
       admin_approve_count: { Args: { p_count_id: string; p_note?: string }; Returns: undefined };
+      admin_change_unit_size: {
+        Args: { p_factor: number; p_reason: string; p_scale_min?: boolean; p_unit_id: string };
+        Returns: number;
+      };
       admin_correct_count_line: {
         Args: { p_line_id: string; p_loose_pieces: number; p_reason: string; p_whole_cakes: number };
         Returns: undefined;
@@ -4946,6 +4969,7 @@ export type Database = {
       };
       finish_submission: { Args: { p_key: string; p_result: Json }; Returns: undefined };
       home_summary: { Args: { p_location: string; p_roles: string[] }; Returns: Json };
+      it_health: { Args: Record<PropertyKey, never>; Returns: Json };
       it_reset_location_counts: {
         Args: { p_confirm: string; p_location_id: string; p_scope: string };
         Returns: Json;
@@ -4987,6 +5011,13 @@ export type Database = {
         Returns: boolean;
       };
       purchasing_summary: { Args: Record<PropertyKey, never>; Returns: Json };
+      raw_opening_balances: {
+        Args: { p_before: string };
+        Returns: {
+          material_id: string;
+          qty_base: number;
+        }[];
+      };
       receive_dispatch: { Args: { p_dispatch_id: string; p_lines: Json }; Returns: string };
       receive_remainder: {
         Args: { p_line_id: string; p_loose_pieces: number; p_whole_cakes: number };

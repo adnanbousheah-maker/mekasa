@@ -102,17 +102,21 @@ export function countsFilter(params: Params): CountsFilter {
     to: date(param(params, "to")),
     method: method === "manual" || method === "photo" ? method : "",
     issues: param(params, "issues") === "1",
-    who: text(param(params, "who")),
+    // رقم الموظف (كان اسمه قبل 15 ديسمبر، والفلاتر المحفوظة بالاسم بتنتجاهل)
+    who: uuid(param(params, "who")),
   };
 }
 
-export function applyCountsFilter<
-  T extends { impossibleLines: number; staffCorrectedLines: number; countedBy: string },
->(rows: T[], f: CountsFilter): T[] {
-  return rows.filter(
-    (r) =>
-      (!f.issues || r.impossibleLines > 0 || r.staffCorrectedLines > 0) && (!f.who || r.countedBy === f.who),
-  );
+/** نفس الفلتر لاستعلام قاعدة البيانات (الصفحة والتصدير). */
+export function countsQuery(f: CountsFilter) {
+  return {
+    locationId: f.location || undefined,
+    from: f.from || undefined,
+    to: f.to || undefined,
+    method: f.method || undefined,
+    who: f.who || undefined,
+    issues: f.issues || undefined,
+  };
 }
 
 // ─── الموظفين ────────────────────────────────────────────────────────

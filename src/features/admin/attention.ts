@@ -1,4 +1,5 @@
 import "server-only";
+import { durationPhrase, staleMinutes } from "@/features/reminders/heartbeat-logic";
 import { cache } from "react";
 import { purchasingAttention } from "@/features/purchasing/queries";
 import { linesSummary } from "@/features/orders/logic";
@@ -30,7 +31,7 @@ import { formatQuantityCompact } from "@/lib/units";
 // "لازم تتصرف": كل الشي العالق بالنظام بقائمة وحدة، مرتبة حسب الخطورة.
 // نفس القائمة بالنظرة العامة، وبصفحة /admin/attention، والأرقام جنب القائمة الجانبية.
 
-export type AttentionArea = "orders" | "counts" | "tasks" | "stock" | "factory" | "raw" | "staff";
+export type AttentionArea = "orders" | "counts" | "tasks" | "stock" | "factory" | "raw" | "staff" | "system";
 export type Alert = {
   area: AttentionArea;
   tone: "danger" | "warn" | "info";
@@ -48,9 +49,17 @@ export const AREA_LABELS: Record<AttentionArea, string> = {
   factory: "المصنع والدفعات",
   raw: "المواد الأولية",
   staff: "الموظفين",
+  system: "النظام",
 };
 
 const TONE_RANK = { danger: 0, warn: 1, info: 2 } as const;
+
+/** آخر مرة التذكيرات اشتغلت صح (null = لسا ما اشتغلت). */
+async function cronHeartbeat(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("cron_heartbeats").select("last_ok_at").eq("name", "reminders").maybeSingle();
+  return data?.last_ok_at ?? null;
+}
 
 async function unreceivedAlertHours(): Promise<number> {
   const supabase = await createClient();
@@ -83,6 +92,7 @@ export const loadOverviewData = cache(async () => {
     staff,
     tasks,
     purchasing,
+    heartbeat,
   ] = await Promise.all([
     listReportLocations(),
     listReportProducts(),
@@ -100,6 +110,7 @@ export const loadOverviewData = cache(async () => {
     listStaff(),
     getFeatures().then((f) => (f.tasks ? allTasksToday() : [])),
     purchasingAttention(today),
+    cronHeartbeat(),
   ]);
   return {
     now,
@@ -121,6 +132,7 @@ export const loadOverviewData = cache(async () => {
     staff,
     tasks,
     purchasing,
+    heartbeat,
   };
 });
 
@@ -305,6 +317,18 @@ export function buildAlerts(data: OverviewData): Alert[] {
       sub: "محاولات دخول غلط. إذا هو نسي الرمز، أعطيه رمز جديد",
       action: "رمز جديد",
       href: `/admin/staff/${s.id}`,
+    });
+  }
+
+  const stale = staleMinutes(data.heartbeat, now);
+  if (stale !== null) {
+    alerts.push({
+      area: "system",
+      tone: "danger",
+      title: "التذكيرات واقفة",
+      sub: `آخر مرة اشتغلت قبل ${durationPhrase(stale)}: تذكير الجرد وتنبيهات الحد الأدنى والإخراج ما عم توصل. احكي مع IT`,
+      action: "شوف",
+      href: "/admin/it/health",
     });
   }
 

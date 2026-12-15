@@ -109,3 +109,13 @@ describe("formatDateTime", () => {
     expect(formatDateTime(new Date("2026-11-23T21:56:00Z"))).toBe("الثلاثاء 24 نوفمبر · 0:56");
   });
 });
+
+describe("countDayStart", () => {
+  it("is 5am Amman (02:00 UTC) and agrees with countDay", async () => {
+    const { countDayStart, countDay } = await import("./time");
+    const start = countDayStart("2026-12-15");
+    expect(start.toISOString()).toBe("2026-12-15T02:00:00.000Z");
+    expect(countDay(start)).toBe("2026-12-15");
+    expect(countDay(new Date(start.getTime() - 1))).toBe("2026-12-14");
+  });
+});

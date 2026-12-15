@@ -202,6 +202,7 @@ export function moreAssistantTools(db: Db, now: Date) {
           period: `${p.start} → ${p.end}`,
           requests: requests.slice(0, 40),
           dispatches: dispatches.slice(0, 40),
+          ...(requests.length > 40 || dispatches.length > 40 ? { truncated: true } : {}),
           source: "الطلبات والإخراج بالبرنامج",
         });
       },
@@ -342,6 +343,7 @@ export function moreAssistantTools(db: Db, now: Date) {
           period: `${p.start} → ${p.end}`,
           records: rows.slice(0, 80),
           total_records: rows.length,
+          ...(rows.length > 80 || (data ?? []).length === 200 ? { truncated: true } : {}),
           source: "سجل التالف",
         });
       },
@@ -572,6 +574,7 @@ export function moreAssistantTools(db: Db, now: Date) {
         };
         return json({
           period: `${p.start} → ${p.end}`,
+          ...((data ?? []).length === 200 ? { truncated: true } : {}),
           movements: (data ?? [])
             .filter((m) => matches(m.material?.name, material))
             .slice(0, 80)
