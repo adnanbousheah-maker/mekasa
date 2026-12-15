@@ -338,7 +338,7 @@ export function OrderForm({
                 </li>
               ))}
             </ul>
-            <span className="text-[13px]">إذا بتبعت بدونهم، المدير رح يوصله إشعار.</span>
+            <span className="text-[13px]">إذا بتبعت بدونهم، المدير رح يشوفهم بالطلب.</span>
           </div>
         )}
         <div className="flex flex-col gap-2">

@@ -6,6 +6,7 @@ import {
   BRANCH_JBH,
   cancelRequestsSince,
   clearMinLevels,
+  serviceClient,
   setParLevels,
   signInAndWait,
   temporarySchedule,
@@ -97,21 +98,24 @@ test("a minimum level alerts the branch home and the cron, once a day", async ({
   }
 });
 
-test("a branch that leaves out a suggested item is warned, and the admin is told", async ({
+test("a branch that leaves out a suggested item is warned, and the admin is told only when the gap is big", async ({
   browser,
   request,
 }) => {
   const since = new Date().toISOString();
-  const restorePar = await setParLevels("JBH", { Flan: 20, Latte: 20 });
+  // Latte 4 كيكات (فرق كبير)، والكرات 2 كيكات (فرق صغير: ما بيوصل للأدمن)
+  const restorePar = await setParLevels("JBH", { Flan: 20, Latte: 40, Carrot: 20 });
   try {
     const branch = await browser.newPage();
     await signInAndWait(branch, BRANCH_JBH.phone, BRANCH_JBH.pin);
     await branch.goto("/order");
     const latte = branch.getByRole("listitem", { name: "Latte" });
     await latte.getByRole("textbox", { name: "كيكات" }).fill("0");
+    const carrot = branch.getByRole("listitem", { name: "Carrot" });
+    await carrot.getByRole("textbox", { name: "كيكات" }).fill("0");
     await branch.getByRole("button", { name: "مراجعة الطلب" }).click();
     const dialog = branch.getByRole("dialog", { name: "راجع طلبك قبل الإرسال" });
-    await expect(dialog.getByRole("alert")).toContainText("هالصنف انت ما طلبته");
+    await expect(dialog.getByRole("alert")).toContainText("انت ما طلبت");
     await expect(dialog.getByRole("alert")).toContainText("Latte");
     await branch.getByRole("button", { name: "إرسال الطلب للمصنع" }).click();
     await expect(branch.getByText("انبعت طلبك للمصنع")).toBeVisible();
@@ -121,13 +125,22 @@ test("a branch that leaves out a suggested item is warned, and the admin is told
     const first = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     const missing = first.sent.filter((s: { kind: string }) => s.kind === "order_missing_item");
     expect(missing).toHaveLength(1);
+    const { data: told } = await serviceClient()
+      .from("notifications")
+      .select("body")
+      .eq("url", `/admin/orders?id=${missing[0].scheduleId}`)
+      .limit(1)
+      .single();
+    expect(told!.body).toContain("Latte");
+    expect(told!.body).not.toContain("Carrot");
     const second = await (await request.post("/api/cron/reminders?all=1", auth)).json();
     expect(second.sent.filter((s: { kind: string }) => s.kind === "order_missing_item")).toEqual([]);
 
     const admin = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     await signInAndWait(admin, ADMIN.phone, ADMIN.pin);
     await admin.goto(`/admin/orders?id=${missing[0].scheduleId}`);
-    await expect(admin.getByRole("note")).toContainText("ما طلبوا أصناف مقترحة: Latte");
+    await expect(admin.getByRole("note")).toContainText("Latte");
+    await expect(admin.getByRole("note")).toContainText("Carrot");
     await admin.close();
   } finally {
     await cancelRequestsSince("JBH", since);

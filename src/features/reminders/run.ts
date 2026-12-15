@@ -2,6 +2,7 @@ import "server-only";
 import { alertPurchasing } from "@/features/purchasing/alerts";
 import { formatScheduleTime } from "@/features/settings/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isBigMiss } from "./missing";
 import { businessDate, countDay, isLastDayOfMonth } from "@/lib/time";
 import {
   doneScheduleIds,
@@ -347,7 +348,7 @@ async function alertForgottenItems(db: ReturnType<typeof createAdminClient>, now
   const { data: requests, error } = await db
     .from("stock_requests")
     .select(
-      "id, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), stock_request_missing!inner(product:products!inner(name_en))",
+      "id, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), stock_request_missing!inner(suggested_pieces, product_id, product:products!inner(name_en))",
     )
     .gte("requested_at", new Date(now.getTime() - 86_400_000).toISOString())
     .neq("status", "cancelled");
@@ -364,9 +365,22 @@ async function alertForgottenItems(db: ReturnType<typeof createAdminClient>, now
     );
   const already = new Set((sent ?? []).map((a) => a.request_id));
 
+  const productIds = [...new Set(requests.flatMap((r) => r.stock_request_missing.map((m) => m.product_id)))];
+  const { data: products, error: productsError } = await db
+    .from("v_products")
+    .select("id, sell_mode, effective_pieces_per_cake")
+    .in("id", productIds);
+  if (productsError) throw new Error(productsError.message);
+  const productById = new Map((products ?? []).map((p) => [p.id, p]));
+
   let admins: string[] | null = null;
   for (const r of requests) {
     if (already.has(r.id)) continue;
+    const big = r.stock_request_missing.filter((m) => {
+      const product = productById.get(m.product_id);
+      return product ? isBigMiss(m.suggested_pieces, product) : false;
+    });
+    if (!big.length) continue;
     const { data: logged } = await db
       .from("alert_log")
       .insert({ kind: "order_missing_item", location_id: r.requesting_location_id, request_id: r.id })
@@ -374,7 +388,7 @@ async function alertForgottenItems(db: ReturnType<typeof createAdminClient>, now
       .maybeSingle();
     if (!logged) continue;
     admins ??= await activeAdmins(db);
-    const names = r.stock_request_missing.map((m) => m.product.name_en);
+    const names = big.map((m) => m.product.name_en);
     const recipients = await sendPushToStaff(admins, {
       title: "صنف ما انطلب",
       body: `فرع ${r.requesting.name} بعت طلب بدون: ${names.join("، ")}.`,
