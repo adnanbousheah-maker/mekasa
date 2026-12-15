@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { compressImage } from "@/lib/image";
+import { compressImage, photoFileName } from "@/lib/image";
 import { isNetworkError } from "@/lib/network";
 import { uploadPhotoAction } from "../actions";
 import type { PhotoBucket } from "../rules";
@@ -12,10 +12,12 @@ type Props = {
   onUploaded: (path: string | null) => void;
   // للأدمن بس (الموظف بيرفع لموقعه من الجلسة)
   locationId?: string;
+  // مقاس وجودة أقل (صور التالف)
+  size?: { side: number; quality: number };
 };
 
 /** زر "أضف صورة": الكاميرا الخلفية، ضغط بالجوال، ورفع لمجلد الموقع. */
-export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
+export function PhotoPicker({ bucket, label, onUploaded, locationId, size }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const album = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -29,9 +31,9 @@ export function PhotoPicker({ bucket, label, onUploaded, locationId }: Props) {
     setError(null);
     startTransition(async () => {
       try {
-        const blob = await compressImage(file);
+        const blob = await compressImage(file, size?.side, size?.quality);
         const data = new FormData();
-        data.set("photo", new File([blob], "photo.jpg", { type: "image/jpeg" }));
+        data.set("photo", new File([blob], photoFileName("photo", blob.type), { type: blob.type }));
         if (locationId) data.set("locationId", locationId);
         const result = await uploadPhotoAction(bucket, data);
         if (result.status === "error") {

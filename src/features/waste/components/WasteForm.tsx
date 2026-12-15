@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { NumberField } from "@/components/ui/Stepper";
 import { ProductName } from "@/components/ui/ProductName";
 import type { CountProduct, FactoryBatch } from "@/features/counts/queries";
+import { WASTE_PHOTO_QUALITY, WASTE_PHOTO_SIDE } from "@/lib/image";
 import { PhotoPicker } from "@/features/photos/components/PhotoPicker";
 import { shortDate } from "@/lib/batch-label";
 import { DAY_NAMES, dayNumberOf } from "@/lib/day-number";
@@ -310,7 +311,12 @@ export function WasteForm({ products, reasons, factory }: Props) {
         )}
       </div>
 
-      <PhotoPicker bucket="waste-photos" label={WASTE_PHOTO_LABEL} onUploaded={setPhotoPath} />
+      <PhotoPicker
+        bucket="waste-photos"
+        label={WASTE_PHOTO_LABEL}
+        onUploaded={setPhotoPath}
+        size={{ side: WASTE_PHOTO_SIDE, quality: WASTE_PHOTO_QUALITY }}
+      />
 
       <div className="grow" />
       {error && (

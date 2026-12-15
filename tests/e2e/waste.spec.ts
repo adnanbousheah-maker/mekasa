@@ -26,7 +26,7 @@ test("a branch employee records broken cakes with a photo", async ({ page }) => 
   const waste = await lastWaste("DBQ");
   expect(waste.qty_pieces).toBe(20);
   expect(waste.reason).toBe("broken");
-  expect(waste.photo_path).toMatch(/^[0-9a-f-]{36}\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.jpg$/);
+  expect(waste.photo_path).toMatch(/^[0-9a-f-]{36}\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.webp$/);
 });
 
 test("other needs a note, and pieces-only products are counted in pieces", async ({ page }) => {

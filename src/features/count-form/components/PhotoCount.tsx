@@ -38,7 +38,7 @@ export function PhotoCount({ title, scheduleId, startedAt }: Props) {
     if (!file) return;
     setState({ step: "reading" });
     try {
-      const blob = await compressImage(file, FORM_PHOTO_SIDE, FORM_PHOTO_QUALITY);
+      const blob = await compressImage(file, FORM_PHOTO_SIDE, FORM_PHOTO_QUALITY, "image/jpeg");
       setPreview(URL.createObjectURL(blob));
       const data = new FormData();
       data.set("photo", new File([blob], "form.jpg", { type: "image/jpeg" }));
