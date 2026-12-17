@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { Stepper } from "@/components/ui/Stepper";
 import { batchLabel } from "@/lib/batch-label";
-import { formatQuantity, formatQuantityCompact, SAUCE_UNIT } from "@/lib/units";
+import { formatQuantity, formatQuantityCompact, SAUCE_UNIT, wholeLabel } from "@/lib/units";
 import { dispatchRoundAction } from "../actions";
 import { RequestLetters } from "./RequestLetters";
 import { asWholeCakes, fairAllocate, type BatchPick } from "../logic";
@@ -24,6 +24,7 @@ export type RoundProduct = {
   piecesPerCake: number | null;
   kind: string;
   unit: string | null;
+  wholeUnit: string | null;
 };
 type RoundLine =
   RequestDoc["lines"][number] | (Omit<RequestDoc["lines"][number], "lineId"> & { lineId: null });
@@ -81,6 +82,7 @@ export function RoundForm({
           productName: p.nameEn,
           kind: p.kind as RequestDoc["lines"][number]["kind"],
           unit: p.unit,
+          wholeUnit: p.wholeUnit,
           piecesPerCake: p.piecesPerCake,
           wholeCakes: 0,
           loosePieces: 0,
@@ -185,7 +187,7 @@ export function RoundForm({
                     <span className="text-[13px] text-muted">
                       {l.lineId === null
                         ? "ما انطلب"
-                        : `طلبوا ${unit ? `${l.qtyPieces} ${unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}`}
+                        : `طلبوا ${unit ? `${l.qtyPieces} ${unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake, null, l.wholeUnit)}`}
                     </span>
                   </div>
                   <div
@@ -193,11 +195,11 @@ export function RoundForm({
                   >
                     {l.piecesPerCake !== null && (
                       <Stepper
-                        label="كيكات"
+                        label={wholeLabel(l.wholeUnit)}
                         value={q.wholeCakes}
                         onChange={(v) => set({ wholeCakes: v })}
-                        incrementLabel={`زيد كيكة ${l.productName} لـ${r.fromName}`}
-                        decrementLabel={`نقّص كيكة ${l.productName} لـ${r.fromName}`}
+                        incrementLabel={`زيد ${l.wholeUnit ?? "كيكة"} ${l.productName} لـ${r.fromName}`}
+                        decrementLabel={`نقّص ${l.wholeUnit ?? "كيكة"} ${l.productName} لـ${r.fromName}`}
                       />
                     )}
                     {(l.piecesPerCake === null || !cakesOnly) && (
@@ -219,7 +221,7 @@ export function RoundForm({
                       {parts
                         .map(
                           (a) =>
-                            `${batchLabel(a.productionDate, shelfOf(l.productId), a.frozen).text}: ${formatQuantity(a.qty, l.piecesPerCake)}`,
+                            `${batchLabel(a.productionDate, shelfOf(l.productId), a.frozen).text}: ${formatQuantity(a.qty, l.piecesPerCake, null, l.wholeUnit)}`,
                         )
                         .join(" · ")}
                     </span>
@@ -244,7 +246,7 @@ export function RoundForm({
         <ShortStockNotice
           items={[...short.entries()].map(([productId, missing]) => {
             const line = requests.flatMap(linesOf).find((l) => l.productId === productId)!;
-            return `${line.productName} ناقص ${formatQuantityCompact(missing, line.piecesPerCake)}`;
+            return `${line.productName} ناقص ${formatQuantityCompact(missing, line.piecesPerCake, null, line.wholeUnit)}`;
           })}
           tone={allowShort ? "warn" : "danger"}
           title={(what) =>

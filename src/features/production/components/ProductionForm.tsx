@@ -5,14 +5,14 @@ import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { NumberField } from "@/components/ui/Stepper";
-import { countPhrase, formatQuantity } from "@/lib/units";
+import { countPhrase, formatQuantity, wholeLabel } from "@/lib/units";
 import { recordProductionAction } from "../actions";
 import { splitFrozen } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
 import { useSubmitKey } from "@/lib/submit-key";
 
-type Product = { id: string; nameEn: string; piecesPerCake: number | null };
+type Product = { id: string; nameEn: string; piecesPerCake: number | null; wholeUnit?: string | null };
 
 /**
  * design/factory/Production: عدد لكل صنف (كيكات، أو قطع للأصناف اللي قطع بس)، كله رقم اليوم.
@@ -83,7 +83,7 @@ export function ProductionForm({
               <div className="flex items-center gap-3">
                 <div className="flex min-w-0 grow flex-col">
                   <ProductName name={p.nameEn} className="text-base font-semibold" />
-                  <span className="text-xs text-muted">{p.piecesPerCake === null ? "قطع" : "كيكات"}</span>
+                  <span className="text-xs text-muted">{p.piecesPerCake === null ? "قطع" : wholeLabel(p.wholeUnit)}</span>
                 </div>
                 <div className="flex h-12 w-[140px] shrink-0 items-center justify-between overflow-hidden rounded-xl border border-line-strong">
                   <button
@@ -188,6 +188,8 @@ export function ProductionForm({
                   {formatQuantity(
                     p.piecesPerCake === null ? qty[p.id] : qty[p.id] * (p.piecesPerCake ?? 1),
                     p.piecesPerCake,
+                    null,
+                    p.wholeUnit,
                   )}
                   {f > 0 ? ` (❄ ${f})` : ""}
                 </span>

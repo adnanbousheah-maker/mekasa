@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { QuantityField } from "@/components/ui/QuantityField";
 import { Stepper } from "@/components/ui/Stepper";
-import { countPhrase, formatQuantity, SAUCE_UNIT, unitOf } from "@/lib/units";
+import { countPhrase, formatQuantity, SAUCE_UNIT, unitOf, wholeLabel } from "@/lib/units";
 import { createRequestAction, editRequestAction } from "../actions";
 import { LETTERS, MAX_REQUEST_PIECES } from "../logic";
 import { forgottenItems, linesSummary, orderTarget, suggestQuantity } from "../logic";
@@ -173,13 +173,13 @@ export function OrderForm({
                   <div className="flex flex-col">
                     <ProductName name={p.nameEn} className="text-[17px] font-semibold" />
                     <span className="text-[13px] text-muted">
-                      عندك {formatQuantity(Math.max(0, p.stockPieces), p.piecesPerCake, p.unit)}
+                      عندك {formatQuantity(Math.max(0, p.stockPieces), p.piecesPerCake, p.unit, p.wholeUnit)}
                       {p.minTomorrow !== null
-                        ? ` · حد ${tomorrowName || "بكرا"} ${formatQuantity(p.minTomorrow, p.piecesPerCake, p.unit)}`
+                        ? ` · حد ${tomorrowName || "بكرا"} ${formatQuantity(p.minTomorrow, p.piecesPerCake, p.unit, p.wholeUnit)}`
                         : p.avgPieces !== null
-                          ? ` · بيروح ${formatQuantity(p.avgPieces, p.piecesPerCake, p.unit)} يوم ${tomorrowName}`
+                          ? ` · بيروح ${formatQuantity(p.avgPieces, p.piecesPerCake, p.unit, p.wholeUnit)} يوم ${tomorrowName}`
                           : p.parPieces !== undefined &&
-                            ` · الهدف ${formatQuantity(p.parPieces, p.piecesPerCake, p.unit)}`}
+                            ` · الهدف ${formatQuantity(p.parPieces, p.piecesPerCake, p.unit, p.wholeUnit)}`}
                     </span>
                   </div>
                   <div
@@ -187,11 +187,11 @@ export function OrderForm({
                   >
                     {p.piecesPerCake !== null && (
                       <Stepper
-                        label="كيكات"
+                        label={wholeLabel(p.wholeUnit)}
                         value={row.wholeCakes}
                         onChange={(v) => update(p.id, "wholeCakes", v)}
-                        incrementLabel={`زيد كيكة ${p.nameEn}`}
-                        decrementLabel={`نقّص كيكة ${p.nameEn}`}
+                        incrementLabel={`زيد ${p.wholeUnit ?? "كيكة"} ${p.nameEn}`}
+                        decrementLabel={`نقّص ${p.wholeUnit ?? "كيكة"} ${p.nameEn}`}
                       />
                     )}
                     {(p.piecesPerCake === null || !cakesOnly) && (
@@ -334,7 +334,7 @@ export function OrderForm({
               {forgotten.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3">
                   <ProductName name={p.nameEn} />
-                  <span>المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake, p.unit)}</span>
+                  <span>المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake, p.unit, p.wholeUnit)}</span>
                 </li>
               ))}
             </ul>

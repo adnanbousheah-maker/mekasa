@@ -11,6 +11,8 @@ export interface CountProduct {
   piecesPerCake: number | null;
   // وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة (كيلو)
   unit?: string | null;
+  // اسم الوحدة الكاملة إذا مش كيكة (مثلاً بوكس)
+  wholeUnit?: string | null;
   // مدة الحياة بالمصنع (أكثر من 7 = الدفعة بالتاريخ)
   shelfLifeDays: number;
 }
@@ -84,12 +86,17 @@ export async function listCountProducts(
       .eq("is_active", true)
       .eq("kind", kind)
       .order("sort_order"),
-    supabase.from("products").select("id, unit_label").not("unit_label", "is", null),
+    supabase
+      .from("products")
+      .select("id, unit_label, whole_unit_label")
+      .or("unit_label.not.is.null,whole_unit_label.not.is.null"),
   ]);
   if (error) throw new Error(`Could not load products: ${error.message}`);
   const unitOf = new Map((units ?? []).map((u) => [u.id, u.unit_label]));
+  const wholeOf = new Map((units ?? []).map((u) => [u.id, u.whole_unit_label]));
   return data.map((p) => ({
     unit: unitOf.get(p.id!) ?? null,
+    wholeUnit: wholeOf.get(p.id!) ?? null,
     id: p.id!,
     nameEn: p.name_en!,
     nameAr: p.name_ar,

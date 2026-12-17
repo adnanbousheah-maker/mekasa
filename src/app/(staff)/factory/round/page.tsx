@@ -64,6 +64,7 @@ async function Round() {
             piecesPerCake: p.piecesPerCake,
             kind: p.kind,
             unit: p.unit,
+            wholeUnit: p.wholeUnit,
           }))}
         />
       )}

@@ -74,14 +74,27 @@ function withNumber(n: number, unit: CountUnit): string {
   return `${n} ${countWord(n, unit)}`;
 }
 
+/** اسم الوحدة الكاملة مع العدد: "بوكس"، "2 بوكس"، أو الكيكة بعربي طبيعي إذا ما في اسم. */
+function wholePhrase(n: number, whole: string | null | undefined, withSign: boolean): string {
+  if (!whole) return withSign ? withNumber(n, "cake") : countPhrase(n, "cake");
+  return n === 1 && !withSign ? whole : `${n} ${whole}`;
+}
+
+/** الكلمة فوق خانة الوحدة الكاملة: "كيكات"، أو اسم الصنف الخاص ("بوكس"). */
+export function wholeLabel(whole?: string | null): string {
+  return whole ?? WORDS.cake.plural;
+}
+
 /**
  * @param piecesPerCake عدد القطع بالكيكة، أو null للأصناف اللي بتنباع قطع بس.
  * @param unit وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة (مثلاً "كيلو")، `products.unit_label`.
+ * @param whole اسم الوحدة الكاملة إذا مش كيكة (مثلاً "بوكس")، `products.whole_unit_label`.
  */
 export function formatQuantity(
   totalPieces: number,
   piecesPerCake: number | null,
   unit?: string | null,
+  whole?: string | null,
 ): string {
   const sign = totalPieces < 0 ? MINUS : "";
   const abs = Math.abs(totalPieces);
@@ -94,10 +107,10 @@ export function formatQuantity(
   }
 
   const { cakes, pieces } = splitPieces(abs, piecesPerCake);
-  if (abs === 0) return withWord(0, "cake");
+  if (abs === 0) return wholePhrase(0, whole, true);
   if (cakes === 0) return sign + withWord(pieces, "piece");
-  if (pieces === 0) return sign + withWord(cakes, "cake");
-  return `${sign}${withWord(cakes, "cake")} + ${withWord(pieces, "piece")}`;
+  if (pieces === 0) return sign + wholePhrase(cakes, whole, Boolean(sign));
+  return `${sign}${wholePhrase(cakes, whole, Boolean(sign))} + ${withWord(pieces, "piece")}`;
 }
 
 /** الصيغة القصيرة لجداول الأدمن: "3 ك · 5 ق". */
@@ -105,6 +118,7 @@ export function formatQuantityCompact(
   totalPieces: number,
   piecesPerCake: number | null,
   unit?: string | null,
+  whole?: string | null,
 ): string {
   const sign = totalPieces < 0 ? MINUS : "";
   const abs = Math.abs(totalPieces);
@@ -114,7 +128,7 @@ export function formatQuantityCompact(
   }
 
   const { cakes, pieces } = splitPieces(abs, piecesPerCake);
-  return `${sign}${cakes} ${WORDS.cake.short} · ${pieces} ${WORDS.piece.short}`;
+  return `${sign}${cakes} ${whole ?? WORDS.cake.short} · ${pieces} ${WORDS.piece.short}`;
 }
 
 /** الصوصات بتنطلب وبتنعدّ بلتر كامل (اجتماع 18 نوفمبر). الكمية بقاعدة البيانات = عدد اللترات. */

@@ -4,6 +4,7 @@ import {
   countWord,
   formatQuantity,
   formatQuantityCompact,
+  wholeLabel,
   resolvePiecesPerCake,
   splitPieces,
   toPieces,
@@ -137,5 +138,24 @@ describe("formatQuantityCompact", () => {
 
   it("marks negative stock with a minus sign", () => {
     expect(formatQuantityCompact(-12, null)).toBe("−12 ق");
+  });
+});
+
+describe("whole unit name (cake pops box)", () => {
+  it("names the whole unit instead of cake", () => {
+    expect(formatQuantity(36, 36, null, "بوكس")).toBe("بوكس");
+    expect(formatQuantity(84, 36, null, "بوكس")).toBe("2 بوكس + 12 قطعة");
+    expect(formatQuantity(180, 36, null, "بوكس")).toBe("5 بوكس");
+    expect(formatQuantity(0, 36, null, "بوكس")).toBe("0 بوكس");
+    expect(formatQuantity(-72, 36, null, "بوكس")).toBe("−2 بوكس");
+  });
+
+  it("keeps the short table form", () => {
+    expect(formatQuantityCompact(84, 36, null, "بوكس")).toBe("2 بوكس · 12 ق");
+  });
+
+  it("labels the whole field", () => {
+    expect(wholeLabel("بوكس")).toBe("بوكس");
+    expect(wholeLabel(null)).toBe("كيكات");
   });
 });

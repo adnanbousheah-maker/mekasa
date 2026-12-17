@@ -64,6 +64,7 @@ async function Receive({ params }: { params: Params }) {
           sauce: l.kind === "sauce",
           unit: l.kind === "sauce" || l.unit ? unitOf(l) : null,
           piecesPerCake: l.piecesPerCake,
+          wholeUnit: l.wholeUnit,
           wholeCakes: l.wholeCakes,
           loosePieces: l.loosePieces,
           qtyPieces: l.qtyPieces,

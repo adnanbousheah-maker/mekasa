@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ProductName } from "@/components/ui/ProductName";
 import { Stepper } from "@/components/ui/Stepper";
-import { formatQuantity } from "@/lib/units";
+import { formatQuantity, wholeLabel } from "@/lib/units";
 import { receiveDispatchAction } from "../actions";
 import { receiptDifference } from "../logic";
 import { FixedFooter } from "@/components/ui/FixedFooter";
@@ -20,6 +20,8 @@ export interface ReceiveLine {
   sauce?: boolean;
   // وحدة الصوص أو الصنف اللي بيتعدّ بالحبة (لتر، كيلو)
   unit?: string | null;
+  // اسم الوحدة الكاملة إذا مش كيكة (بوكس)
+  wholeUnit?: string | null;
   piecesPerCake: number | null;
   wholeCakes: number;
   loosePieces: number;
@@ -124,7 +126,7 @@ export function ReceiveForm({
           ? "صنف إضافي، ما كان بطلبك"
           : l.requestedPieces === l.qtyPieces
             ? "متل ما طلبت"
-            : `كنت طالب ${formatQuantity(l.requestedPieces, l.piecesPerCake)}`;
+            : `كنت طالب ${formatQuantity(l.requestedPieces, l.piecesPerCake, null, l.wholeUnit)}`;
     return (
       <li
         key={l.lineId}
@@ -135,7 +137,7 @@ export function ReceiveForm({
           <div className="flex flex-col gap-1">
             <ProductName name={l.productName} className="text-[17px] font-semibold" />
             <span className="text-[13px] text-muted">
-              طلع: {l.unit ? `${l.qtyPieces} ${l.unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake)}
+              طلع: {l.unit ? `${l.qtyPieces} ${l.unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake, null, l.wholeUnit)}
             </span>
             {req && (
               <span
@@ -175,11 +177,11 @@ export function ReceiveForm({
         <div className={`grid gap-2.5 ${l.piecesPerCake === null ? "grid-cols-1" : "grid-cols-2"}`}>
           {l.piecesPerCake !== null && (
             <Stepper
-              label="كيكات"
+              label={wholeLabel(l.wholeUnit)}
               value={r.wholeCakes}
               onChange={(v) => change(l.lineId, { wholeCakes: v, ok: true })}
-              incrementLabel={`زيد كيكة ${l.productName}`}
-              decrementLabel={`نقّص كيكة ${l.productName}`}
+              incrementLabel={`زيد ${l.wholeUnit ?? "كيكة"} ${l.productName}`}
+              decrementLabel={`نقّص ${l.wholeUnit ?? "كيكة"} ${l.productName}`}
             />
           )}
           <Stepper
@@ -213,7 +215,7 @@ export function ReceiveForm({
             <div className={`grid gap-2.5 ${l.piecesPerCake === null ? "grid-cols-1" : "grid-cols-2"}`}>
               {l.piecesPerCake !== null && (
                 <Stepper
-                  label="كيكات تالفة"
+                  label={`${wholeLabel(l.wholeUnit)} تالفة`}
                   value={r.damagedWhole}
                   onChange={(v) => change(l.lineId, { damagedWhole: v })}
                   incrementLabel={`زيد كيكة تالفة ${l.productName}`}

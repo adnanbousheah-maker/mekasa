@@ -14,6 +14,7 @@ import { DraftNotice } from "./DraftNotice";
 import { useMovementsDuringCount } from "./MovementsDuringCount";
 import type { CountProduct, FactoryBatch } from "../queries";
 import { MAX_COUNT_PIECES, MAX_COUNT_VALUE } from "../schemas";
+import { wholeLabel } from "@/lib/units";
 import { FixedFooter } from "@/components/ui/FixedFooter";
 import { guardNetwork } from "@/lib/network";
 import { useSubmitKey } from "@/lib/submit-key";
@@ -182,7 +183,7 @@ export function FactoryCountForm({ products, batches, today, scheduleId, started
             (d) => !productRows.some((r) => !r.frozen && r.productionDate === d),
           );
           const total = productRows.reduce((s, r) => s + r.qty, 0);
-          const unit = p.piecesPerCake === null ? (p.unit ?? "قطع") : "كيكات";
+          const unit = p.piecesPerCake === null ? (p.unit ?? "قطع") : wholeLabel(p.wholeUnit);
           return (
             <li
               key={p.id}

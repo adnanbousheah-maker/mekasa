@@ -1594,6 +1594,7 @@ export type Database = {
           sort_order: number;
           unit_label: string | null;
           updated_at: string;
+          whole_unit_label: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1611,6 +1612,7 @@ export type Database = {
           sort_order?: number;
           unit_label?: string | null;
           updated_at?: string;
+          whole_unit_label?: string | null;
         };
         Update: {
           category_id?: string | null;
@@ -1627,6 +1629,7 @@ export type Database = {
           sort_order?: number;
           unit_label?: string | null;
           updated_at?: string;
+          whole_unit_label?: string | null;
         };
         Relationships: [
           {

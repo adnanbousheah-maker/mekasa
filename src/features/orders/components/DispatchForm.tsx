@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ProductName } from "@/components/ui/ProductName";
 import { Stepper } from "@/components/ui/Stepper";
 import { batchLabel } from "@/lib/batch-label";
-import { formatQuantity, formatQuantityCompact, SAUCE_UNIT, unitOf } from "@/lib/units";
+import { formatQuantity, formatQuantityCompact, SAUCE_UNIT, unitOf, wholeLabel } from "@/lib/units";
 import { branchSuggestionsAction, createDispatchAction } from "../actions";
 import {
   asWholeCakes,
@@ -33,6 +33,8 @@ interface DispatchProduct {
   kind?: "cake" | "packaging" | "sauce";
   // وحدة الصنف اللي بيتعدّ بالحبة (كيلو)، وإلا قطعة/لتر
   unit?: string | null;
+  // اسم الوحدة الكاملة إذا مش كيكة (بوكس)
+  wholeUnit?: string | null;
 }
 
 export interface DispatchLineInit {
@@ -311,7 +313,7 @@ export function DispatchForm({
                   طلبوا:{" "}
                   {byUnit
                     ? `${l.requestedPieces} ${p.kind === "sauce" ? unitOf(p) : "حبة"}`
-                    : formatQuantity(l.requestedPieces, p.piecesPerCake, p.unit)}
+                    : formatQuantity(l.requestedPieces, p.piecesPerCake, p.unit, p.wholeUnit)}
                 </span>
               )}
               <div
@@ -319,11 +321,11 @@ export function DispatchForm({
               >
                 {p.piecesPerCake !== null && (
                   <Stepper
-                    label="كيكات"
+                    label={wholeLabel(p.wholeUnit)}
                     value={l.wholeCakes}
                     onChange={(v) => update(l.productId, { wholeCakes: v, manual: null })}
-                    incrementLabel={`زيد كيكة ${p.nameEn}`}
-                    decrementLabel={`نقّص كيكة ${p.nameEn}`}
+                    incrementLabel={`زيد ${p.wholeUnit ?? "كيكة"} ${p.nameEn}`}
+                    decrementLabel={`نقّص ${p.wholeUnit ?? "كيكة"} ${p.nameEn}`}
                   />
                 )}
                 {(p.piecesPerCake === null || !cakesOnly) && (
@@ -357,7 +359,7 @@ export function DispatchForm({
                             type="text"
                             inputMode="numeric"
                             autoComplete="off"
-                            aria-label={`${p.nameEn} ${b.label} ${unit === "cake" ? "كيكات" : "قطع"}`}
+                            aria-label={`${p.nameEn} ${b.label} ${unit === "cake" ? wholeLabel(p.wholeUnit) : "قطع"}`}
                             value={value === 0 ? "" : String(value)}
                             placeholder="0"
                             onChange={(e) => {
@@ -395,7 +397,7 @@ export function DispatchForm({
                               frozen={b.frozen}
                             />
                             <span className="min-w-0 flex-1 text-[13px] text-muted tabular-nums">
-                              فيها {formatQuantityCompact(b.available, ppc, p.unit)}
+                              فيها {formatQuantityCompact(b.available, ppc, p.unit, p.wholeUnit)}
                             </span>
                             {ppc ? (
                               <>
@@ -420,7 +422,7 @@ export function DispatchForm({
                     </ul>
                     {qty > 0 && allocation.short > 0 && (
                       <span className="text-[13px] font-semibold text-danger-text">
-                        ناقص {formatQuantityCompact(allocation.short, p.piecesPerCake)}
+                        ناقص {formatQuantityCompact(allocation.short, p.piecesPerCake, null, p.wholeUnit)}
                       </span>
                     )}
                     {l.manual && (

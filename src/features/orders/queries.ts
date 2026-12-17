@@ -20,6 +20,8 @@ export interface OrderProduct {
   piecesPerCake: number | null;
   // وحدة الصنف اللي بيتعدّ بالحبة إذا مش قطعة/لتر (مثلاً كيلو)
   unit: string | null;
+  // اسم الوحدة الكاملة إذا مش كيكة (مثلاً بوكس)
+  wholeUnit: string | null;
   stockPieces: number;
   parPieces: number | undefined;
   // معدل استهلاك آخر 4 أيام من نفس يوم بكرا (null = ما في جرد بهالأيام)
@@ -36,7 +38,7 @@ async function products(supabase: Db) {
       .from("v_products")
       .select("id, name_en, name_ar, effective_pieces_per_cake, is_active, kind, effective_shelf_life_days")
       .order("sort_order"),
-    supabase.from("products").select("id, category_id, unit_label"),
+    supabase.from("products").select("id, category_id, unit_label, whole_unit_label"),
     supabase
       .from("lookup_options")
       .select("id, name, parent_id, sort_order")
@@ -45,6 +47,7 @@ async function products(supabase: Db) {
   if (error) throw new Error(`Could not load products: ${error.message}`);
   const categoryOf = new Map((cats ?? []).map((c) => [c.id, c.category_id]));
   const unitOfProduct = new Map((cats ?? []).map((c) => [c.id, c.unit_label]));
+  const wholeOfProduct = new Map((cats ?? []).map((c) => [c.id, c.whole_unit_label]));
   const ordered = treeOrder(
     (categories ?? []).map((c) => ({
       id: c.id,
@@ -65,6 +68,7 @@ async function products(supabase: Db) {
       isActive: p.is_active!,
       kind: p.kind!,
       unit: unitOfProduct.get(p.id!) ?? null,
+      wholeUnit: wholeOfProduct.get(p.id!) ?? null,
       shelfLifeDays: p.effective_shelf_life_days ?? 7,
       category: categoryId ? (nameOf.get(categoryId) ?? null) : null,
       categoryRank: categoryId ? (rank.get(categoryId) ?? 999) : 999,
@@ -116,6 +120,7 @@ export async function productsForBranch(
       category: p.category,
       piecesPerCake: p.piecesPerCake,
       unit: p.unit,
+      wholeUnit: p.wholeUnit,
       stockPieces: byId.get(p.id)?.stock_pieces ?? 0,
       parPieces: byId.get(p.id)?.par_pieces ?? undefined,
       avgPieces: byId.get(p.id)?.avg_pieces ?? null,
@@ -128,6 +133,7 @@ interface DocLine {
   productName: string;
   kind: ProductKind;
   unit: string | null;
+  wholeUnit: string | null;
   piecesPerCake: number | null;
   wholeCakes: number;
   loosePieces: number;
@@ -260,6 +266,7 @@ export async function loadDocuments(filter: {
   const productSizes = new Map(allProducts.map((p) => [p.id, p.piecesPerCake]));
   const productKinds = new Map(allProducts.map((p) => [p.id, p.kind]));
   const productUnits = new Map(allProducts.map((p) => [p.id, p.unit]));
+  const productWholes = new Map(allProducts.map((p) => [p.id, p.wholeUnit]));
   const productCategories = new Map(allProducts.map((p) => [p.id, p.category]));
   const productOrder = new Map(allProducts.map((p, i) => [p.id, i]));
   const placeOf = (id: string) => ({
@@ -291,6 +298,7 @@ export async function loadDocuments(filter: {
         productName: productNames.get(l.product_id) ?? "",
         kind: kindOf(l.product_id),
         unit: productUnits.get(l.product_id) ?? null,
+        wholeUnit: productWholes.get(l.product_id) ?? null,
         ...placeOf(l.product_id),
         piecesPerCake: l.pieces_per_cake_snapshot,
         wholeCakes: l.whole_cakes,
@@ -335,6 +343,7 @@ export async function loadDocuments(filter: {
             productName: productNames.get(l.product_id) ?? "",
             kind: kindOf(l.product_id),
             unit: productUnits.get(l.product_id) ?? null,
+        wholeUnit: productWholes.get(l.product_id) ?? null,
             ...placeOf(l.product_id),
             piecesPerCake: l.pieces_per_cake_snapshot,
             wholeCakes: l.whole_cakes,
