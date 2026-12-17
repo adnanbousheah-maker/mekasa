@@ -7,7 +7,7 @@ import { voidDocumentAction } from "../actions";
 import type { VoidKind } from "../queries";
 
 /**
- * زر إلغاء مستند (تسجيل إنتاج، إخراج ما انستلم، جرد): نافذة تأكيد فيها شو رح يصير،
+ * زر إلغاء مستند (تسجيل إنتاج، إخراج ما انستلم، جرد، تالف): نافذة تأكيد فيها شو رح يصير،
  * وخانة السبب إذا لازم. قاعدة البيانات بتفحص الصلاحية والوقت.
  */
 export function VoidButton({
@@ -19,7 +19,7 @@ export function VoidButton({
   needsReason = true,
   size = "small",
 }: {
-  kind: VoidKind;
+  kind: VoidKind | "waste";
   id: string;
   label: string;
   title: string;

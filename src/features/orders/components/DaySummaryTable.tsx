@@ -4,10 +4,13 @@ import { PrintButton } from "@/components/ui/PrintButton";
 import { formatLongDate } from "@/lib/time";
 import { formatQuantity, unitOf } from "@/lib/units";
 import { shiftDate, type DayProduct, type DaySummary } from "../day-summary";
+import { moldPhrase, moldTotal } from "../molds";
 
 // الصوصات باللتر
 const amount = (pieces: number, p: DayProduct) =>
-  p.kind === "sauce" || p.unit ? `${pieces} ${unitOf(p)}` : formatQuantity(pieces, p.piecesPerCake);
+  p.kind === "sauce" || p.unit
+    ? `${pieces} ${unitOf(p)}`
+    : formatQuantity(pieces, p.piecesPerCake, null, p.wholeUnit);
 
 type Props = { summary: DaySummary; date: string; today: string; basePath: string; exportHref?: string };
 
@@ -16,6 +19,10 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
   const { branches, rows } = summary;
   const all = summary.all ?? false;
   const href = (d: string) => `${basePath}?date=${d}`;
+  // مجموع القوالب لكل فرع وللكل (18 ديسمبر: مشان الإنتاج يعرف كم قالب)
+  const molds = (pick: (r: DaySummary["rows"][number]) => number | undefined) =>
+    moldTotal(rows.map((r) => ({ qtyPieces: pick(r) ?? 0, product: r.product })));
+  const allMolds = molds((r) => r.total);
   return (
     <section aria-label="مجموع طلبات اليوم" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -123,6 +130,23 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
                 </tr>,
               ])}
             </tbody>
+            {allMolds.cakes + allMolds.pieces > 0 && (
+              <tfoot>
+                <tr className="border-t-2 border-ink">
+                  <th scope="row" className="px-3 py-2.5 text-right font-bold">
+                    مجموع القوالب
+                  </th>
+                  {branches.map((b) => (
+                    <td key={b.id} className="px-3 py-2.5 text-center font-bold tabular-nums">
+                      {moldPhrase(molds((r) => r.byBranch.get(b.id)))}
+                    </td>
+                  ))}
+                  <td className="bg-quiet-strong px-3 py-2.5 text-center text-base font-bold tabular-nums">
+                    {moldPhrase(allMolds)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       )}

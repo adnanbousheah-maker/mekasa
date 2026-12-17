@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ProductName } from "@/components/ui/ProductName";
 import { formatDateTime } from "@/lib/time";
 import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
+import { moldPhrase, moldTotal } from "../molds";
 import type { DispatchDoc } from "../queries";
 
 /** رقم قصير للإخراج على الورقة (أول 6 حروف). */
@@ -22,6 +23,7 @@ export function DispatchSheet({
   letters?: string | null;
 }) {
   const lines = dispatch.lines.filter((l) => l.qtyPieces > 0);
+  const molds = moldTotal(lines.map((l) => ({ qtyPieces: l.qtyPieces, product: l })));
   return (
     <article
       aria-label={`ورقة إخراج فرع ${dispatch.toName}`}
@@ -79,6 +81,7 @@ export function DispatchSheet({
                   l.qtyPieces,
                   l.piecesPerCake,
                   l.unit ?? (l.kind === "sauce" ? SAUCE_UNIT : null),
+                  l.wholeUnit,
                 )}
               </td>
               <td className="py-2">
@@ -99,6 +102,19 @@ export function DispatchSheet({
             </tr>
           )}
         </tbody>
+        {molds.cakes + molds.pieces > 0 && (
+          <tfoot>
+            <tr className="border-b-2 border-ink">
+              <td />
+              <th scope="row" className="py-2.5 text-right font-bold">
+                مجموع القوالب
+              </th>
+              <td colSpan={2} className="py-2.5 text-lg font-bold">
+                {moldPhrase(molds)}
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
       <p className="text-sm text-muted">
         {lines.length} {lines.length === 1 ? "صنف" : lines.length === 2 ? "صنفين" : "أصناف"}. هاد اللي طلع

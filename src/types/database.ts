@@ -3993,6 +3993,70 @@ export type Database = {
           },
         ];
       };
+      waste_voids: {
+        Row: {
+          location_id: string;
+          reason: string;
+          reversal_audit_id: number | null;
+          voided_at: string;
+          voided_by: string;
+          waste_record_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          location_id: string;
+          reason: string;
+          reversal_audit_id?: number | null;
+          voided_at?: string;
+          voided_by: string;
+          waste_record_id: string;
+        };
+        Update: {
+          location_id?: string;
+          reason?: string;
+          reversal_audit_id?: number | null;
+          voided_at?: string;
+          voided_by?: string;
+          waste_record_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "waste_voids_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "waste_voids_location_id_fkey";
+            columns: ["location_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "waste_voids_voided_by_fkey";
+            columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "waste_voids_voided_by_fkey";
+            columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "waste_voids_waste_record_id_fkey";
+            columns: ["waste_record_id"];
+            isOneToOne: true;
+            referencedRelation: "waste_records";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       v_below_min: {
@@ -5149,6 +5213,7 @@ export type Database = {
       submit_sauce_count: { Args: { p_lines: Json; p_started_at?: string }; Returns: string };
       void_count: { Args: { p_count_id: string; p_reason: string }; Returns: undefined };
       void_production: { Args: { p_entry_id: string; p_reason?: string }; Returns: undefined };
+      void_waste: { Args: { p_reason: string; p_waste_id: string }; Returns: undefined };
     };
     Enums: {
       ai_feature: "count_ocr" | "assistant";

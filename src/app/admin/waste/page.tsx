@@ -17,6 +17,7 @@ import {
 } from "@/features/admin/components/AdminBits";
 import { RANGE_LABELS, percent, toCakes, totalCakesAndPieces, type Range } from "@/features/reports/format";
 import { listReportLocations, listWaste } from "@/features/reports/queries";
+import { VoidButton } from "@/features/voids/components/VoidButton";
 import type { DayNumber } from "@/lib/day-number";
 import { formatClock, formatLongDate } from "@/lib/time";
 import { countWord, formatQuantityCompact } from "@/lib/units";
@@ -142,7 +143,7 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
           <Bars items={byLocation} />
         </section>
         <section className="scroll-hint min-w-0 flex-[999_1_560px] overflow-x-auto rounded-2xl border border-line bg-surface">
-          <table className={`${tableClass} min-w-[640px]`}>
+          <table className={`${tableClass} min-w-[720px]`}>
             <thead>
               <tr className={theadRowClass}>
                 <th scope="col" className={thClass}>
@@ -163,12 +164,15 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
                 <th scope="col" className={thClass}>
                   صورة
                 </th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">إلغاء</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted">
                     ما في تالف بهالفترة.
                   </td>
                 </tr>
@@ -204,6 +208,15 @@ async function Waste({ searchParams }: { searchParams: SearchParams }) {
                         شوف
                       </a>
                     )}
+                  </td>
+                  <td className={tdClass}>
+                    <VoidButton
+                      kind="waste"
+                      id={r.id}
+                      label="إلغاء"
+                      title="إلغاء التالف"
+                      explanation={`${r.productName} · ${formatQuantityCompact(r.qtyPieces, r.piecesPerCake)} · ${r.locationName}. الكمية بترجع للستوك، وإذا في جرد بعده بتطلع ناقصة عليه. التالف بيختفي من التقارير، والإلغاء بينسجل بسجل التعديلات.`}
+                    />
                   </td>
                 </tr>
               ))}

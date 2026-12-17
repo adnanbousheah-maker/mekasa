@@ -15,6 +15,8 @@ export interface DayProduct {
   piecesPerCake: number | null;
   kind?: string;
   unit?: string | null;
+  // اسم الوحدة الكاملة إذا مش كيكة (كيك بوبس: بوكس)
+  wholeUnit?: string | null;
   // التصنيف (كيك، كبّات، صوصات…): الجدول بيجمّع كل تصنيف تحت عنوانه
   category?: string | null;
 }

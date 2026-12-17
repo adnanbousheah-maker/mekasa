@@ -334,7 +334,9 @@ export function OrderForm({
               {forgotten.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3">
                   <ProductName name={p.nameEn} />
-                  <span>المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake, p.unit, p.wholeUnit)}</span>
+                  <span>
+                    المقترح {formatQuantity(rows[p.id].suggestedPieces, p.piecesPerCake, p.unit, p.wholeUnit)}
+                  </span>
                 </li>
               ))}
             </ul>

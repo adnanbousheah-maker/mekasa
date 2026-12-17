@@ -343,7 +343,7 @@ export async function loadDocuments(filter: {
             productName: productNames.get(l.product_id) ?? "",
             kind: kindOf(l.product_id),
             unit: productUnits.get(l.product_id) ?? null,
-        wholeUnit: productWholes.get(l.product_id) ?? null,
+            wholeUnit: productWholes.get(l.product_id) ?? null,
             ...placeOf(l.product_id),
             piecesPerCake: l.pieces_per_cake_snapshot,
             wholeCakes: l.whole_cakes,

@@ -310,7 +310,7 @@ export function moreAssistantTools(db: Db, now: Date) {
           db
             .from("waste_records")
             .select(
-              "location_id, product_id, qty_pieces, reason, reason_note, recorded_by, occurred_at, batch:batches(production_date), reason_option:lookup_options(name)",
+              "location_id, product_id, qty_pieces, reason, reason_note, recorded_by, occurred_at, batch:batches(production_date), reason_option:lookup_options(name), voided:waste_voids(waste_record_id)",
             )
             .gte("occurred_at", p.fromIso)
             .lt("occurred_at", p.toIso)
@@ -319,6 +319,7 @@ export function moreAssistantTools(db: Db, now: Date) {
         ]);
         const REASON: Record<string, string> = { expired: "انتهت", broken: "انكسرت", other: "غيره" };
         const rows = (data ?? [])
+          .filter((w) => !w.voided)
           .map((w) => ({
             w,
             loc: locs.find((l) => l.id === w.location_id),

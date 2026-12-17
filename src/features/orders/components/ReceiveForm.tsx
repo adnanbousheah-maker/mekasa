@@ -137,7 +137,10 @@ export function ReceiveForm({
           <div className="flex flex-col gap-1">
             <ProductName name={l.productName} className="text-[17px] font-semibold" />
             <span className="text-[13px] text-muted">
-              طلع: {l.unit ? `${l.qtyPieces} ${l.unit}` : formatQuantity(l.qtyPieces, l.piecesPerCake, null, l.wholeUnit)}
+              طلع:{" "}
+              {l.unit
+                ? `${l.qtyPieces} ${l.unit}`
+                : formatQuantity(l.qtyPieces, l.piecesPerCake, null, l.wholeUnit)}
             </span>
             {req && (
               <span

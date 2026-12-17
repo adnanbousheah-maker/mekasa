@@ -95,7 +95,10 @@ export async function parLevels(): Promise<Map<string, Map<string, number>>> {
 /** الحد الأدنى بالقطع (بس اللي محدد إله): [صنف][فرع]. */
 export async function minLevels(locationId?: string): Promise<Map<string, Map<string, number>>> {
   const supabase = await db();
-  let query = supabase.from("par_levels").select("location_id, product_id, min_pieces").not("min_pieces", "is", null);
+  let query = supabase
+    .from("par_levels")
+    .select("location_id, product_id, min_pieces")
+    .not("min_pieces", "is", null);
   if (locationId) query = query.eq("location_id", locationId);
   const { data, error } = await query;
   if (error) fail("min levels", error);
@@ -572,36 +575,42 @@ export async function listWaste(
       "receipts",
     ),
   ]);
-  const [names, { data: reasonOptions }] = await Promise.all([
+  const [names, { data: reasonOptions }, { data: voids, error: voidsError }] = await Promise.all([
     staffNames(data.map((w) => w.recorded_by)),
     supabase.from("lookup_options").select("code, name, color").eq("list_key", "waste_reasons"),
+    // التالف الملغي ما بيدخل بالقائمة ولا بالمجاميع
+    supabase.from("waste_voids").select("waste_record_id").gte("voided_at", fromInstant),
   ]);
+  if (voidsError) fail("waste voids", voidsError);
+  const voided = new Set(voids.map((v) => v.waste_record_id));
   const byCode = new Map((reasonOptions ?? []).filter((o) => o.code).map((o) => [o.code!, o]));
   const locationNames = new Map(locations.map((l) => [l.id, l.name]));
   const productNames = new Map(products.map((p) => [p.id, p.nameEn]));
   return {
     from,
     dispatchedPieces: dispatched.reduce((s, m) => s + m.qty_pieces, 0),
-    rows: data.map((w) => ({
-      id: w.id,
-      occurredAt: w.occurred_at,
-      locationId: w.location_id,
-      locationName: locationNames.get(w.location_id) ?? "",
-      productName: productNames.get(w.product_id) ?? "",
-      piecesPerCake: w.pieces_per_cake_snapshot,
-      enteredUnit: w.entered_unit,
-      enteredQty: w.entered_qty,
-      qtyPieces: w.qty_pieces ?? 0,
-      reason: w.reason,
-      // السجلات القديمة بدون خيار: الاسم من رمزها
-      reasonName: w.reason_option?.name ?? byCode.get(w.reason)?.name ?? w.reason,
-      reasonColor: w.reason_option?.color ?? byCode.get(w.reason)?.color ?? null,
-      // الملاحظة التلقائية لسبب من القائمة ما إلها معنى (الاسم بيبين لحاله)
-      note: w.reason_note?.startsWith("[سبب] ") ? null : w.reason_note,
-      photoPath: w.photo_path,
-      recordedBy: names.get(w.recorded_by) ?? "",
-      dayNumber: w.batch?.day_number ?? null,
-    })),
+    rows: data
+      .filter((w) => !voided.has(w.id))
+      .map((w) => ({
+        id: w.id,
+        occurredAt: w.occurred_at,
+        locationId: w.location_id,
+        locationName: locationNames.get(w.location_id) ?? "",
+        productName: productNames.get(w.product_id) ?? "",
+        piecesPerCake: w.pieces_per_cake_snapshot,
+        enteredUnit: w.entered_unit,
+        enteredQty: w.entered_qty,
+        qtyPieces: w.qty_pieces ?? 0,
+        reason: w.reason,
+        // السجلات القديمة بدون خيار: الاسم من رمزها
+        reasonName: w.reason_option?.name ?? byCode.get(w.reason)?.name ?? w.reason,
+        reasonColor: w.reason_option?.color ?? byCode.get(w.reason)?.color ?? null,
+        // الملاحظة التلقائية لسبب من القائمة ما إلها معنى (الاسم بيبين لحاله)
+        note: w.reason_note?.startsWith("[سبب] ") ? null : w.reason_note,
+        photoPath: w.photo_path,
+        recordedBy: names.get(w.recorded_by) ?? "",
+        dayNumber: w.batch?.day_number ?? null,
+      })),
   };
 }
 

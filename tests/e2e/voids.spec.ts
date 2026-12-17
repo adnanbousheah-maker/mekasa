@@ -125,3 +125,44 @@ test("the admin cancels a count that was done twice", async ({ page }) => {
   await expect(page.getByText("السبب: جرد مكرر")).toBeVisible();
   await expect(page.getByRole("button", { name: "الغِ الجرد" })).toHaveCount(0);
 });
+
+test("the admin cancels a waste record, and the stock comes back", async ({ page }) => {
+  // 18 ديسمبر: تالف بفرع (مش من التوصيل) انسجل بالغلط
+  const { data: wastes } = await db
+    .from("waste_records")
+    .select("id, location_id, product_id, qty_pieces, location:locations(kind)")
+    .is("batch_id", null)
+    .order("occurred_at", { ascending: false });
+  const { data: linked } = await db
+    .from("receipt_lines")
+    .select("damage_waste_id")
+    .not("damage_waste_id", "is", null);
+  const { data: voided } = await db.from("waste_voids").select("waste_record_id");
+  const skip = new Set([
+    ...(linked ?? []).map((l) => l.damage_waste_id),
+    ...(voided ?? []).map((v) => v.waste_record_id),
+  ]);
+  const target = (wastes ?? []).find((w) => !skip.has(w.id) && w.location?.kind === "branch");
+  test.skip(!target, "no branch waste to cancel");
+  const stock = async () =>
+    (
+      await db
+        .from("stock_movements")
+        .select("qty_pieces")
+        .eq("location_id", target!.location_id)
+        .eq("product_id", target!.product_id)
+    ).data!.reduce((s, m) => s + m.qty_pieces, 0);
+  const before = await stock();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAndWait(page, ADMIN.phone, ADMIN.pin);
+  await page.goto("/admin/waste?range=month");
+  const dialog = page.getByRole("dialog", { name: "إلغاء التالف" });
+  const row = page.locator(`tr:has(a[href="/admin/waste/photo/${target!.id}"])`);
+  await row.getByRole("button", { name: "إلغاء" }).click();
+  await dialog.getByRole("textbox", { name: "السبب" }).fill("انسجل بالغلط");
+  await dialog.getByRole("button", { name: "الغِه" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  expect(await stock()).toBe(before + target!.qty_pieces);
+});
