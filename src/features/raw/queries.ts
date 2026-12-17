@@ -330,6 +330,8 @@ export interface RawRequestDoc {
   requestedAt: string;
   requestedBy: string;
   closedAt: string | null;
+  // مين طلّعها (لورقة الإخراج)
+  closedBy: string;
   note: string | null;
   lines: {
     id: string;
@@ -343,23 +345,29 @@ export interface RawRequestDoc {
 
 /** طلبات المواد الخام (RLS: الفرع طلباته، والمصنع والإدارة الكل). */
 export async function listRawRequests(
-  opts: { openOnly?: boolean; limit?: number } = {},
+  opts: { openOnly?: boolean; limit?: number; dispatchedBetween?: [string, string] } = {},
 ): Promise<RawRequestDoc[]> {
   await requireStaff();
   const supabase = await createClient();
   let query = supabase
     .from("raw_requests")
     .select(
-      "id, status, requested_at, requested_by, closed_at, note, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(id, qty_base, sent_qty_base, material:raw_materials(name, base_unit, branch_order_unit_id, raw_material_units(id, unit_name, factor_to_base)))",
+      "id, status, requested_at, requested_by, closed_at, closed_by, note, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(id, qty_base, sent_qty_base, material:raw_materials(name, base_unit, branch_order_unit_id, raw_material_units(id, unit_name, factor_to_base)))",
     )
     .order("requested_at", { ascending: false })
     .limit(opts.limit ?? 20);
   if (opts.openOnly) query = query.eq("status", "sent");
+  if (opts.dispatchedBetween) {
+    query = query
+      .eq("status", "dispatched")
+      .gte("closed_at", opts.dispatchedBetween[0])
+      .lt("closed_at", opts.dispatchedBetween[1]);
+  }
   const { data, error } = await query;
   if (error) throw new Error(`Could not load raw requests: ${error.message}`);
   const names = await staffNames(
     supabase,
-    data.map((r) => r.requested_by),
+    data.flatMap((r) => (r.closed_by ? [r.requested_by, r.closed_by] : [r.requested_by])),
   );
   return data.map((r) => ({
     id: r.id,
@@ -368,6 +376,7 @@ export async function listRawRequests(
     requestedAt: r.requested_at,
     requestedBy: names.get(r.requested_by) ?? "",
     closedAt: r.closed_at,
+    closedBy: r.closed_by ? (names.get(r.closed_by) ?? "") : "",
     note: r.note,
     lines: r.raw_request_lines.map((l) => ({
       id: l.id,
@@ -405,14 +414,15 @@ async function rawLedger(supabase: Db, from: string, to: string): Promise<RawLed
   const end = countDayStart(addDays(to, 1)).toISOString();
   const [{ data: opening, error: openingError }, moves] = await Promise.all([
     supabase.rpc("raw_opening_balances", { p_before: start }),
-    fetchAll((a, b) =>
-      supabase
-        .from("raw_movements")
-        .select("material_id, occurred_at, movement_type, qty_base, raw_request_line_id")
-        .gte("occurred_at", start)
-        .lt("occurred_at", end)
-        .order("id")
-        .range(a, b),
+    fetchAll(
+      (a, b) =>
+        supabase
+          .from("raw_movements")
+          .select("material_id, occurred_at, movement_type, qty_base, raw_request_line_id")
+          .gte("occurred_at", start)
+          .lt("occurred_at", end)
+          .order("id")
+          .range(a, b),
       "raw movements",
     ),
   ]);

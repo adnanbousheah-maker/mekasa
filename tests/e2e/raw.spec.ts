@@ -267,6 +267,14 @@ test("a branch orders a raw material, and the factory sends it from its raw stoc
     await request.getByRole("button", { name: /طلّعت الطلب/ }).click();
     await expect(page.getByText("ما في طلبات جديدة.")).toBeVisible();
 
+    // ورقة الإخراج للسائق (18 ديسمبر)، متل ورقة الأصناف
+    await page.getByRole("link", { name: "ورقة الإخراج" }).first().click();
+    const sheet = page.getByRole("article", { name: /ورقة إخراج مواد خام فرع/ });
+    await expect(sheet).toHaveCount(1);
+    await expect(sheet.getByRole("row", { name: /طحين/ })).toContainText("2");
+    await expect(page.getByRole("button", { name: "اطبع الورقة" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
     const { data } = await db
       .from("raw_movements")
       .select("qty_base, movement_type, raw_request_line_id")
@@ -308,6 +316,14 @@ test("a material ordered by the pack: the branch and the factory both count pack
     await request.getByLabel("طلع طحين").fill("1");
     await request.getByRole("button", { name: /طلّعت الطلب/ }).click();
     await expect(page.getByText("ما في طلبات جديدة.")).toBeVisible();
+
+    // ورقة الإخراج للسائق (18 ديسمبر)، متل ورقة الأصناف
+    await page.getByRole("link", { name: "ورقة الإخراج" }).first().click();
+    const sheet = page.getByRole("article", { name: /ورقة إخراج مواد خام فرع/ });
+    await expect(sheet).toHaveCount(1);
+    await expect(sheet.getByRole("row", { name: /طحين/ })).toContainText("2");
+    await expect(page.getByRole("button", { name: "اطبع الورقة" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
     const { data } = await db
       .from("raw_movements")

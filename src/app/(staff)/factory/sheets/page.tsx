@@ -10,6 +10,8 @@ import { DispatchSheet } from "@/features/orders/components/DispatchSheet";
 import { NotForYou } from "@/features/orders/components/OrderBits";
 import { loadDocuments } from "@/features/orders/queries";
 import { orderSheets } from "@/features/orders/sheets";
+import { RawDispatchSheet } from "@/features/raw/components/RawDispatchSheet";
+import { listRawRequests } from "@/features/raw/queries";
 import { countDay, formatClock, formatLongDate } from "@/lib/time";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -25,7 +27,7 @@ export default function DispatchSheetsPage({ searchParams }: { searchParams: Sea
 }
 
 async function Sheets({ searchParams }: { searchParams: SearchParams }) {
-  const { date: dateParam, id } = await searchParams;
+  const { date: dateParam, id, raw } = await searchParams;
   const staff = await requireStaff();
   if (
     staff.location?.kind !== "factory" ||
@@ -39,10 +41,22 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
   const date = typeof dateParam === "string" && ISO.test(dateParam) && dateParam <= today ? dateParam : today;
   const daysBack = Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000) + 2;
 
-  const { dispatches } = await loadDocuments({
-    dispatches: { fromLocationId: factoryId, statuses: ["in_transit", "received"] },
-    sinceDays: daysBack,
-  });
+  const [{ dispatches }, rawRequests] = await Promise.all([
+    loadDocuments({
+      dispatches: { fromLocationId: factoryId, statuses: ["in_transit", "received"] },
+      sinceDays: daysBack,
+    }),
+    // المواد الخام اللي طلعت للفروع بنفس اليوم (18 ديسمبر): ورقة لكل طلب
+    listRawRequests({
+      limit: 100,
+      dispatchedBetween: [`${shiftDate(date, -1)}T00:00:00Z`, `${shiftDate(date, 2)}T00:00:00Z`],
+    }),
+  ]);
+  const rawOfDay = rawRequests
+    .filter(
+      (r) => r.closedAt && countDay(new Date(r.closedAt)) === date && r.lines.some((l) => (l.sent ?? 0) > 0),
+    )
+    .reverse();
   const ofDay = orderSheets(
     dispatches.filter((d) => d.kind !== "return" && countDay(new Date(d.dispatchedAt)) === date),
   );
@@ -60,13 +74,18 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
     return first?.id === d.id ? request.letters : null;
   };
   const only = typeof id === "string" ? ofDay.filter((s) => s.dispatch.id === id) : [];
-  const shown = only.length > 0 ? only : ofDay;
+  const onlyRaw = typeof raw === "string" ? rawOfDay.filter((r) => r.id === raw) : [];
+  const single = only.length > 0 || onlyRaw.length > 0;
+  const shown = single ? only : ofDay;
+  const shownRaw = single ? onlyRaw : rawOfDay;
+  const total = ofDay.length + rawOfDay.length;
+  const shownTotal = shown.length + shownRaw.length;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-5 pt-4 pb-6 print:max-w-none print:p-0">
       <div className="flex flex-col gap-3 print:hidden">
         <ScreenHeader title="أوراق الإخراج" subtitle="للسائق: اللي طلع فعلاً لكل فرع" />
-        {only.length > 0 ? (
+        {single ? (
           <Link href={`/factory/sheets?date=${date}`} className="text-[15px] font-semibold underline">
             ← كل أوراق اليوم
           </Link>
@@ -90,10 +109,10 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
             </div>
             <h2 className="text-lg font-bold">
               {formatLongDate(date)}
-              {date === today ? " (اليوم)" : ""} · {ofDay.length}{" "}
-              {ofDay.length === 1 ? "ورقة" : ofDay.length === 2 ? "ورقتين" : "أوراق"}
+              {date === today ? " (اليوم)" : ""} · {total}{" "}
+              {total === 1 ? "ورقة" : total === 2 ? "ورقتين" : "أوراق"}
             </h2>
-            {ofDay.length > 1 && (
+            {total > 1 && (
               <nav aria-label="الأوراق" className="flex flex-col gap-2">
                 {ofDay.map(({ dispatch: d, trip }) => (
                   <Link
@@ -108,21 +127,34 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
                     <span className="text-sm text-muted">طلع {formatClock(new Date(d.dispatchedAt))}</span>
                   </Link>
                 ))}
+                {rawOfDay.map((r) => (
+                  <Link
+                    key={r.id}
+                    href={`/factory/sheets?date=${date}&raw=${r.id}`}
+                    className="flex h-12 items-center justify-between rounded-xl border border-line bg-surface px-4"
+                  >
+                    <span className="font-semibold">مواد خام · فرع {r.branchName}</span>
+                    <span className="text-sm text-muted">طلع {formatClock(new Date(r.closedAt!))}</span>
+                  </Link>
+                ))}
               </nav>
             )}
           </>
         )}
-        {shown.length > 0 && (
-          <PrintButton label={shown.length === 1 ? "اطبع الورقة" : `اطبع الكل (${shown.length})`} />
+        {shownTotal > 0 && (
+          <PrintButton label={shownTotal === 1 ? "اطبع الورقة" : `اطبع الكل (${shownTotal})`} />
         )}
       </div>
 
-      {shown.length === 0 ? (
+      {shownTotal === 0 ? (
         <p className="text-muted">ما طلع شي للفروع بهاليوم.</p>
       ) : (
         <div className="flex flex-col gap-6 print:gap-0">
           {shown.map(({ dispatch, trip }) => (
             <DispatchSheet key={dispatch.id} dispatch={dispatch} trip={trip} letters={lettersOf(dispatch)} />
+          ))}
+          {shownRaw.map((r) => (
+            <RawDispatchSheet key={r.id} request={r} />
           ))}
         </div>
       )}

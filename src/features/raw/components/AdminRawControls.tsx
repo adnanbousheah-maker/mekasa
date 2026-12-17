@@ -257,8 +257,8 @@ export function UnitEditor({
       {sizeChanged && (
         <span className="flex max-w-64 flex-col gap-1 rounded-lg bg-warn-soft p-2 text-start text-xs">
           <span>
-            الجرودات القديمة اللي انعدّت بـ{unit.name} رح تنحسب من جديد بنفس العدد ({unit.factor} ← {newFactor}{" "}
-            {baseUnit})، والموجود هلا بيتغيّر حسب آخر جرد.
+            الجرودات القديمة اللي انعدّت بـ{unit.name} رح تنحسب من جديد بنفس العدد ({unit.factor} ←{" "}
+            {newFactor} {baseUnit})، والموجود هلا بيتغيّر حسب آخر جرد.
           </span>
           <label className="flex flex-col gap-1">
             <span className="font-semibold">السبب</span>
@@ -280,7 +280,9 @@ export function UnitEditor({
           type="button"
           disabled={isSaving || (sizeChanged && reason.trim().length < 3)}
           onClick={() =>
-            run(() => updateUnitAction(unit.id, name, newFactor, sizeChanged ? { reason, scaleMin } : undefined))
+            run(() =>
+              updateUnitAction(unit.id, name, newFactor, sizeChanged ? { reason, scaleMin } : undefined),
+            )
           }
           className="h-8 rounded-lg bg-ink px-3 text-xs text-white disabled:opacity-40"
         >

@@ -7,7 +7,8 @@ import { NotForYou } from "@/features/orders/components/OrderBits";
 import { FactoryRawDispatch } from "@/features/raw/components/RawRequests";
 import { packAmount } from "@/features/raw/logic";
 import { listRawRequests } from "@/features/raw/queries";
-import { formatDateTime } from "@/lib/time";
+import Link from "next/link";
+import { countDay, formatDateTime } from "@/lib/time";
 
 // طلبات المواد الخام من الفروع: أمين المستودع بيطلّع، وبينخصم من ستوك المواد (2 ديسمبر)
 export default function FactoryRawRequestsPage() {
@@ -60,8 +61,14 @@ async function Requests() {
                 {r.lines
                   .map((l) => `${l.materialName} ${packAmount(l.sent ?? 0, l.baseUnit, l.orderUnit)}`)
                   .join("، ")}
-                <span className="block text-muted">
+                <span className="mt-1 flex items-center justify-between gap-2 text-muted">
                   {formatDateTime(new Date(r.closedAt ?? r.requestedAt))}
+                  <Link
+                    href={`/factory/sheets?date=${countDay(new Date(r.closedAt ?? r.requestedAt))}&raw=${r.id}`}
+                    className="flex h-10 items-center font-semibold text-ink underline"
+                  >
+                    ورقة الإخراج
+                  </Link>
                 </span>
               </li>
             ))}

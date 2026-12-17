@@ -282,7 +282,10 @@ export async function updateUnitAction(
     if (error) return fail("ما تغيّر الحجم");
   }
 
-  const { error } = await supabase.from("raw_material_units").update({ unit_name: name.data }).eq("id", unitId);
+  const { error } = await supabase
+    .from("raw_material_units")
+    .update({ unit_name: name.data })
+    .eq("id", unitId);
   if (error) return fail(error.code === "23505" ? "في وحدة بنفس الاسم لهالمادة" : "ما انحفظت الوحدة");
   refresh();
   return { status: "done" };
