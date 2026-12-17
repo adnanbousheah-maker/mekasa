@@ -164,5 +164,5 @@ test("the admin cancels a waste record, and the stock comes back", async ({ page
   await dialog.getByRole("button", { name: "الغِه" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toHaveCount(0);
-  expect(await stock()).toBe(before + target!.qty_pieces);
+  expect(await stock()).toBe(before + (target!.qty_pieces ?? 0));
 });
