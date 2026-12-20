@@ -177,6 +177,7 @@ function Badge({ n }: { n: number }) {
 
 function BranchTasks({ data }: { data: BranchHomeData | null }) {
   const incoming = data?.incoming ?? 0;
+  const rawIncoming = data?.rawIncoming ?? 0;
   return (
     <>
       {data && data.nearExpiry.length > 0 && (
@@ -255,7 +256,13 @@ function BranchTasks({ data }: { data: BranchHomeData | null }) {
           description="علب وأكياس من مستودع التغليف"
           icon={<BoxIcon />}
         />
-        <TaskLink href="/order/raw" title="مواد خام" description="كاكاو وغيره من المصنع" icon={<BoxIcon />} />
+        <TaskLink
+          href="/order/raw"
+          title="مواد خام"
+          description={rawIncoming > 0 ? "في مواد بالطريق، استلمها" : "كاكاو وغيره من المصنع"}
+          icon={<BoxIcon />}
+          aside={<Badge n={rawIncoming} />}
+        />
       </nav>
       <div className="grid grid-cols-2 gap-3">
         <Link

@@ -51,5 +51,57 @@ select throws_ok(
   '23514', null, 'a sent order cannot be cancelled'
 );
 
+-- ─── 20 ديسمبر: الفرع بيستلم ─────────────────────────────────────────
+select tests.as_postgres();
+select is((select receipt_tracked from public.raw_requests where id = (select id from ids where name = 'req')), true, 'a new order needs a receipt');
+select is(
+  (select (public.home_summary(tests.location('SWF'), '{branch_staff}') -> 'branch' ->> 'rawIncoming')::int), 1,
+  'the branch home shows one raw order on the way'
+);
+
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000033');
+select throws_ok(
+  format($$ select public.receive_raw_request(%L, null) $$, (select id from ids where name = 'req')),
+  '42501', null, 'another branch cannot receive it'
+);
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000032');
+select throws_ok(
+  format($$ select public.receive_raw_request(%L, null) $$, (select id from ids where name = 'req')),
+  '42501', null, 'the factory cannot receive it'
+);
+
+select tests.authenticate_as('b0b0b0b0-0000-4000-8000-000000000031');
+select lives_ok(
+  format($$ select public.receive_raw_request(%L, jsonb_build_array(jsonb_build_object('line_id', (select id from public.raw_request_lines where request_id = %L), 'received', 1.5))) $$,
+    (select id from ids where name = 'req'), (select id from ids where name = 'req')),
+  'the branch receives 1.5 kilo of the 2 sent'
+);
+select throws_ok(
+  format($$ select public.receive_raw_request(%L, null) $$, (select id from ids where name = 'req')),
+  '23514', null, 'an order is received once'
+);
+
+select tests.as_postgres();
+select is(
+  (select received_qty_base from public.raw_request_lines where request_id = (select id from ids where name = 'req')),
+  1.500, 'what arrived is kept next to what was sent'
+);
+select isnt((select received_at from public.raw_requests where id = (select id from ids where name = 'req')), null, 'the order is received');
+select is(
+  (select sum(qty_base) from public.raw_movements where material_id = (select id from ids where name = 'cocoa') and location_id = tests.location('FAC')),
+  -2.000, 'receiving does not move the factory raw stock'
+);
+select is(
+  (select (public.home_summary(tests.location('SWF'), '{branch_staff}') -> 'branch' ->> 'rawIncoming')::int), 0,
+  'nothing is on the way any more'
+);
+
+-- طلب قبل الميزة: ما بينطلب استلامه
+update public.raw_requests set receipt_tracked = false, received_at = null, received_by = null where id = (select id from ids where name = 'req');
+select is(
+  (select (public.home_summary(tests.location('SWF'), '{branch_staff}') -> 'branch' ->> 'rawIncoming')::int), 0,
+  'an order sent before receipts is not waiting'
+);
+
 select * from finish();
 rollback;

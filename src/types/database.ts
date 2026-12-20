@@ -2485,6 +2485,7 @@ export type Database = {
           id: string;
           material_id: string;
           qty_base: number;
+          received_qty_base: number | null;
           request_id: string;
           sent_qty_base: number | null;
         };
@@ -2493,6 +2494,7 @@ export type Database = {
           id?: string;
           material_id: string;
           qty_base: number;
+          received_qty_base?: number | null;
           request_id: string;
           sent_qty_base?: number | null;
         };
@@ -2500,6 +2502,7 @@ export type Database = {
           id?: string;
           material_id?: string;
           qty_base?: number;
+          received_qty_base?: number | null;
           request_id?: string;
           sent_qty_base?: number | null;
         };
@@ -2542,6 +2545,9 @@ export type Database = {
           factory_id: string;
           id: string;
           note: string | null;
+          receipt_tracked: boolean;
+          received_at: string | null;
+          received_by: string | null;
           requested_at: string;
           requested_by: string;
           status: string;
@@ -2554,6 +2560,9 @@ export type Database = {
           factory_id: string;
           id?: string;
           note?: string | null;
+          receipt_tracked?: boolean;
+          received_at?: string | null;
+          received_by?: string | null;
           requested_at?: string;
           requested_by: string;
           status?: string;
@@ -2565,6 +2574,9 @@ export type Database = {
           factory_id?: string;
           id?: string;
           note?: string | null;
+          receipt_tracked?: boolean;
+          received_at?: string | null;
+          received_by?: string | null;
           requested_at?: string;
           requested_by?: string;
           status?: string;
@@ -2611,6 +2623,20 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "v_tasks_today";
             referencedColumns: ["location_id"];
+          },
+          {
+            foreignKeyName: "raw_requests_received_by_fkey";
+            columns: ["received_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_requests_received_by_fkey";
+            columns: ["received_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "raw_requests_requested_by_fkey";
@@ -5086,6 +5112,7 @@ export type Database = {
         }[];
       };
       receive_dispatch: { Args: { p_dispatch_id: string; p_lines: Json }; Returns: string };
+      receive_raw_request: { Args: { p_lines: Json; p_request_id: string }; Returns: undefined };
       receive_remainder: {
         Args: { p_line_id: string; p_loose_pieces: number; p_whole_cakes: number };
         Returns: number;
@@ -5255,7 +5282,9 @@ export type Database = {
         | "monthly_raw_reminder"
         | "monthly_raw_late"
         | "purchase_late"
-        | "purchase_shortages";
+        | "purchase_shortages"
+        | "raw_unreceived"
+        | "raw_receipt_diff";
       product_kind: "cake" | "packaging" | "sauce";
       raw_movement_type: "opening_balance" | "receipt" | "issue" | "count_adjustment" | "admin_correction";
       request_status: "pending_approval" | "sent" | "dispatched" | "received" | "cancelled" | "partial";
@@ -5413,6 +5442,8 @@ export const Constants = {
         "monthly_raw_late",
         "purchase_late",
         "purchase_shortages",
+        "raw_unreceived",
+        "raw_receipt_diff",
       ],
       product_kind: ["cake", "packaging", "sauce"],
       raw_movement_type: ["opening_balance", "receipt", "issue", "count_adjustment", "admin_correction"],

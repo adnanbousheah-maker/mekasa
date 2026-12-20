@@ -332,6 +332,30 @@ test("a material ordered by the pack: the branch and the factory both count pack
       .order("id", { ascending: false })
       .limit(1);
     expect(Number(data?.[0]?.qty_base)).toBe(-25);
+
+    // الفرع بيستلم (20 ديسمبر): طلع كيس ووصل صفر = فرق أحمر عند المصنع
+    await page.context().clearCookies();
+    await signInAndWait(page, BRANCH.phone, BRANCH.pin);
+    await expect(page.getByRole("link", { name: /مواد خام/ })).toContainText("في مواد بالطريق، استلمها");
+    await page.goto("/order/raw");
+    // الطلب الأحدث فوق (طلب الطحين من التجربة اللي قبل كمان بالطريق)
+    const onTheWay = page.getByRole("listitem", { name: /طلب مواد/ }).filter({ hasText: "بالطريق" });
+    await expect(onTheWay).toHaveCount(2);
+    const latest = onTheWay.first();
+    await expect(latest.getByLabel("وصل طحين")).toHaveValue("1");
+    await latest.getByLabel("وصل طحين").fill("0");
+    await expect(latest.getByText("اللي وصل مش متل اللي طلع")).toBeVisible();
+    await latest.getByRole("button", { name: "استلمت" }).click();
+    await expect(onTheWay).toHaveCount(1);
+    await expect(page.getByText(/وصل 0 كيس/).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    await page.context().clearCookies();
+    await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    await page.goto("/factory/raw/requests");
+    await expect(page.getByRole("listitem", { name: /طلعت لفرع/ }).first()).toContainText(
+      "فرق بالاستلام: طحين طلع 1 كيس (25 كيلو) ووصل 0 كيس (0 كيلو)",
+    );
   } finally {
     await db
       .from("raw_materials")

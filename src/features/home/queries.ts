@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export interface BranchHomeData {
   incoming: number;
+  // مواد خام طلعت من المصنع ولسا ما انستلمت (20 ديسمبر)
+  rawIncoming?: number;
   nearExpiry: string[];
   // تحت الحد الأدنى: اسم الصنف والموجود والحد (بالقطع)
   belowMin: { name: string; qty: number; min: number; piecesPerCake: number | null }[];

@@ -4,6 +4,7 @@ import { formatScheduleTime } from "@/features/settings/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isBigMiss } from "./missing";
 import { belowMinBody, groupBelowMin } from "./below-min";
+import { rawDiffBody, rawReceiptDiffs } from "./raw-receipts";
 import { businessDate, countDay, isLastDayOfMonth } from "@/lib/time";
 import {
   doneScheduleIds,
@@ -97,6 +98,7 @@ export async function runReminders(now = new Date(), { all = false } = {}): Prom
   if (all || now.getUTCMinutes() % RARE_CHECKS_EVERY_MINUTES === 0) {
     checks.push(
       ["unreceived", () => alertUnreceivedDispatches(db, result)],
+      ["raw_receipts", () => alertRawReceipts(db, now, result)],
       ["below_min", () => alertBelowMin(db, today, result)],
       ["missing_items", () => alertForgottenItems(db, now, result)],
       [
@@ -461,5 +463,94 @@ async function alertUnreceivedDispatches(db: ReturnType<typeof createAdminClient
       (await sendPushToStaff([...adminIds], { ...message, url: `/admin/orders?filter=road&id=${d.id}` }));
     await db.from("notification_log").update({ recipients }).eq("id", logged.id);
     result.sent.push({ kind: "dispatch_unreceived", scheduleId: d.id!, recipients });
+  }
+}
+
+/**
+ * المواد الخام للفروع (20 ديسمبر): طلعت وما انستلمت بعد ساعات التنبيه (للفرع وللأدمن)، أو انستلمت
+ * بفرق عن اللي طلع (للأدمن). مرة لكل فرع باليوم لكل نوع (alert_log).
+ */
+async function alertRawReceipts(db: ReturnType<typeof createAdminClient>, now: Date, result: ReminderRun) {
+  const { data: settings, error: settingsError } = await db
+    .from("app_settings")
+    .select("unreceived_alert_hours")
+    .limit(1)
+    .maybeSingle();
+  if (settingsError) throw new Error(settingsError.message);
+  const hours = Number(settings?.unreceived_alert_hours ?? 3);
+  const [late, received] = await Promise.all([
+    db
+      .from("raw_requests")
+      .select("id, branch_id, closed_at, branch:locations!raw_requests_branch_id_fkey(name)")
+      .eq("status", "dispatched")
+      .eq("receipt_tracked", true)
+      .is("received_at", null)
+      .lt("closed_at", new Date(now.getTime() - hours * 3_600_000).toISOString()),
+    db
+      .from("raw_requests")
+      .select(
+        "id, branch_id, received_at, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(sent_qty_base, received_qty_base, material:raw_materials(name, base_unit))",
+      )
+      .eq("status", "dispatched")
+      .gte("received_at", new Date(now.getTime() - 2 * 86_400_000).toISOString()),
+  ]);
+  if (late.error) throw new Error(late.error.message);
+  if (received.error) throw new Error(received.error.message);
+  if (!late.data.length && !received.data.length) return;
+
+  const { data: admins } = await db
+    .from("staff")
+    .select("id, staff_roles!staff_roles_staff_id_fkey!inner(role)")
+    .eq("is_active", true)
+    .eq("staff_roles.role", "admin");
+  const adminIds = [...new Set((admins ?? []).map((a) => a.id))];
+  // مرة لكل فرع باليوم: إذا الصف موجود (قيد alert_log_once) ما بنبعت
+  const reserve = async (kind: "raw_unreceived" | "raw_receipt_diff", branchId: string, day: string) => {
+    const { data } = await db
+      .from("alert_log")
+      .insert({ kind, location_id: branchId, slot_date: day })
+      .select("id")
+      .maybeSingle();
+    return !!data;
+  };
+
+  for (const r of late.data) {
+    if (!(await reserve("raw_unreceived", r.branch_id, businessDate(now)))) continue;
+    const { data: staff } = await db
+      .from("staff")
+      .select("id")
+      .eq("is_active", true)
+      .eq("location_id", r.branch_id);
+    const message = {
+      title: "مواد خام ما انستلمت",
+      body: `في مواد خام طلعت لـ${r.branch.name} من ${Math.floor((now.getTime() - new Date(r.closed_at!).getTime()) / 3_600_000)} ساعة ولسا ما انستلمت.`,
+      tag: `raw-unreceived-${r.branch_id}`,
+    };
+    const recipients =
+      (await sendPushToStaff(
+        (staff ?? []).map((s) => s.id).filter((id) => !adminIds.includes(id)),
+        { ...message, url: "/order/raw" },
+      )) + (await sendPushToStaff(adminIds, { ...message, url: `/factory/raw/requests#raw-${r.id}` }));
+    result.sent.push({ kind: "raw_unreceived", scheduleId: r.id, recipients });
+  }
+
+  for (const r of received.data) {
+    const diffs = rawReceiptDiffs(
+      r.raw_request_lines.map((l) => ({
+        name: l.material.name,
+        baseUnit: l.material.base_unit,
+        sent: Number(l.sent_qty_base ?? 0),
+        received: l.received_qty_base === null ? null : Number(l.received_qty_base),
+      })),
+    );
+    if (!diffs.length) continue;
+    if (!(await reserve("raw_receipt_diff", r.branch_id, businessDate(new Date(r.received_at!))))) continue;
+    const recipients = await sendPushToStaff(adminIds, {
+      title: "فرق باستلام مواد خام",
+      body: rawDiffBody(r.branch.name, diffs),
+      tag: `raw-diff-${r.id}`,
+      url: `/factory/raw/requests#raw-${r.id}`,
+    });
+    result.sent.push({ kind: "raw_receipt_diff", scheduleId: r.id, recipients });
   }
 }

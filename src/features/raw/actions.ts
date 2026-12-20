@@ -400,6 +400,38 @@ export async function dispatchRawRequestAction(input: z.input<typeof rawDispatch
   return { status: "done" };
 }
 
+const rawReceiveSchema = z.object({
+  requestId: z.uuid(),
+  lines: z.array(z.object({ lineId: z.uuid(), received: z.number().min(0).max(10000) })).min(1),
+});
+
+/** الفرع بيستلم المواد الخام اللي طلعتله: شو وصل فعلاً لكل مادة (20 ديسمبر). */
+export async function receiveRawRequestAction(
+  input: z.input<typeof rawReceiveSchema>,
+  submitKey?: string,
+): Promise<RawResult> {
+  return once(submitKey, "receiveRawRequestAction", () => receiveRawRequestActionOnce(input));
+}
+
+async function receiveRawRequestActionOnce(input: z.input<typeof rawReceiveSchema>): Promise<RawResult> {
+  await requireStaff();
+  const parsed = rawReceiveSchema.safeParse(input);
+  if (!parsed.success) return fail("في كمية مش منطقية");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_raw_request", {
+    p_request_id: parsed.data.requestId,
+    p_lines: parsed.data.lines.map((l) => ({ line_id: l.lineId, received: l.received })) as Json,
+  });
+  if (error) {
+    console.error("receiveRawRequest", error);
+    if (error.code === "42501") return fail("الاستلام لموظفين الفرع اللي طلب");
+    if (error.hint === "not_in_transit") return fail("هالطلب انستلم من قبل");
+    return fail("ما انحفظ. جرّب كمان مرة.");
+  }
+  refresh();
+  return { status: "done" };
+}
+
 export async function cancelRawRequestAction(requestId: string): Promise<RawResult> {
   await requireStaff();
   if (!idSchema.safeParse(requestId).success) return fail("الطلب مش موجود");

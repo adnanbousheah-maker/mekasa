@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { cancelRawRequestAction, createRawRequestAction, dispatchRawRequestAction } from "../actions";
+import {
+  cancelRawRequestAction,
+  createRawRequestAction,
+  dispatchRawRequestAction,
+  receiveRawRequestAction,
+} from "../actions";
 import { amount, packAmount } from "../logic";
 import type { OrderableMaterial, RawRequestDoc } from "../queries";
 import { guardNetwork } from "@/lib/network";
@@ -186,6 +191,78 @@ export function FactoryRawDispatch({ request }: { request: RawRequestDoc }) {
         className="h-12 rounded-xl bg-ink font-semibold text-white disabled:opacity-40"
       >
         {isSaving ? "لحظة…" : "طلّعت الطلب (بينخصم من ستوك المواد)"}
+      </button>
+    </div>
+  );
+}
+
+/** الفرع: شو وصل من المصنع لكل مادة (معبّاية باللي طلع)، وبعدين "استلمت" (20 ديسمبر). */
+export function ReceiveRawRequest({ request }: { request: RawRequestDoc }) {
+  const perPack = (l: RawRequestDoc["lines"][number]) => l.orderUnit?.factor ?? 1;
+  const [got, setGot] = useState<Record<string, string>>(() =>
+    Object.fromEntries(request.lines.map((l) => [l.id, String((l.sent ?? 0) / perPack(l))])),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, startTransition] = useTransition();
+  const submitKey = useSubmitKey();
+  const lines = request.lines.map((l) => ({
+    lineId: l.id,
+    received: toNumber(got[l.id] ?? "0") * perPack(l),
+  }));
+  const short = request.lines.filter((l, i) => lines[i].received !== (l.sent ?? 0));
+
+  const receive = () =>
+    startTransition(() =>
+      guardNetwork(async () => {
+        if (lines.some((l) => !Number.isFinite(l.received) || l.received < 0)) {
+          setError("في كمية مش منطقية");
+          return;
+        }
+        const result = await receiveRawRequestAction({ requestId: request.id, lines }, submitKey.key);
+        if (result.status === "error") setError(result.message);
+      }, setError),
+    );
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold">شو وصلك؟ عدّل الرقم إذا في نقص.</p>
+      {request.lines.map((l, i) => (
+        <div key={l.id} className="flex items-center justify-between gap-3 border-t border-line-soft pt-2">
+          <span className="flex flex-col">
+            <span className="font-semibold">{l.materialName}</span>
+            <span className="text-[13px] text-muted">
+              طلع {packAmount(l.sent ?? 0, l.baseUnit, l.orderUnit)}
+            </span>
+          </span>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input
+              inputMode={l.orderUnit ? "numeric" : "decimal"}
+              aria-label={`وصل ${l.materialName}`}
+              value={got[l.id] ?? ""}
+              onChange={(e) => setGot((g) => ({ ...g, [l.id]: e.target.value }))}
+              className={`${field} ${lines[i].received !== (l.sent ?? 0) ? "border-danger text-danger-text" : ""}`}
+            />
+            {l.orderUnit?.name ?? l.baseUnit}
+          </label>
+        </div>
+      ))}
+      {short.length > 0 && (
+        <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-text">
+          اللي وصل مش متل اللي طلع ({short.map((l) => l.materialName).join("، ")}). الإدارة رح تشوف الفرق.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={isSaving}
+        onClick={receive}
+        className="h-12 rounded-xl bg-ink font-semibold text-white disabled:opacity-40"
+      >
+        {isSaving ? "لحظة…" : "استلمت"}
       </button>
     </div>
   );

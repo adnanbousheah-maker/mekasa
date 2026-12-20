@@ -333,6 +333,10 @@ export interface RawRequestDoc {
   // مين طلّعها (لورقة الإخراج)
   closedBy: string;
   note: string | null;
+  // الاستلام بالفرع (20 ديسمبر). الطلبات اللي طلعت قبلها ما بينطلب منها استلام.
+  receiptTracked: boolean;
+  receivedAt: string | null;
+  receivedBy: string;
   lines: {
     id: string;
     materialName: string;
@@ -340,6 +344,7 @@ export interface RawRequestDoc {
     orderUnit: OrderUnit;
     qty: number;
     sent: number | null;
+    received: number | null;
   }[];
 }
 
@@ -352,7 +357,7 @@ export async function listRawRequests(
   let query = supabase
     .from("raw_requests")
     .select(
-      "id, status, requested_at, requested_by, closed_at, closed_by, note, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(id, qty_base, sent_qty_base, material:raw_materials(name, base_unit, branch_order_unit_id, raw_material_units(id, unit_name, factor_to_base)))",
+      "id, status, requested_at, requested_by, closed_at, closed_by, note, receipt_tracked, received_at, received_by, branch:locations!raw_requests_branch_id_fkey(name), raw_request_lines(id, qty_base, sent_qty_base, received_qty_base, material:raw_materials(name, base_unit, branch_order_unit_id, raw_material_units(id, unit_name, factor_to_base)))",
     )
     .order("requested_at", { ascending: false })
     .limit(opts.limit ?? 20);
@@ -367,7 +372,7 @@ export async function listRawRequests(
   if (error) throw new Error(`Could not load raw requests: ${error.message}`);
   const names = await staffNames(
     supabase,
-    data.flatMap((r) => (r.closed_by ? [r.requested_by, r.closed_by] : [r.requested_by])),
+    data.flatMap((r) => [r.requested_by, r.closed_by, r.received_by].filter((id): id is string => !!id)),
   );
   return data.map((r) => ({
     id: r.id,
@@ -378,6 +383,9 @@ export async function listRawRequests(
     closedAt: r.closed_at,
     closedBy: r.closed_by ? (names.get(r.closed_by) ?? "") : "",
     note: r.note,
+    receiptTracked: r.receipt_tracked,
+    receivedAt: r.received_at,
+    receivedBy: r.received_by ? (names.get(r.received_by) ?? "") : "",
     lines: r.raw_request_lines.map((l) => ({
       id: l.id,
       materialName: l.material.name,
@@ -385,6 +393,7 @@ export async function listRawRequests(
       orderUnit: orderUnitOf(l.material.branch_order_unit_id, l.material.raw_material_units),
       qty: Number(l.qty_base),
       sent: l.sent_qty_base === null ? null : Number(l.sent_qty_base),
+      received: l.received_qty_base === null ? null : Number(l.received_qty_base),
     })),
   }));
 }
