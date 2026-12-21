@@ -143,7 +143,7 @@ test.describe("admin", () => {
     const xlsx = await page.request.get("/admin/export/raw");
     expect(xlsx.status()).toBe(200);
     const book = new ExcelJS.Workbook();
-    await book.xlsx.load(Buffer.from(await xlsx.body()));
+    await book.xlsx.load(new Uint8Array(await xlsx.body()).buffer);
     const sheetRows = book.worksheets[0]!.getSheetValues().map((r) => JSON.stringify(r));
     expect(sheetRows.some((r) => r.includes(name) && r.includes("24.5") && r.includes("شوال"))).toBe(true);
   });
