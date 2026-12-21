@@ -474,3 +474,33 @@ export async function setBranchOrderUnitAction(
   refresh();
   return { status: "done" };
 }
+
+/** سعر المادة بالتعبئة (أو بالوحدة الأساسية لما unitId فاضي). الأدمن بس، وكل سعر صف جديد. */
+export async function setMaterialPriceAction(
+  materialId: string,
+  unitId: string | null,
+  value: string,
+): Promise<RawResult> {
+  await requireAdmin();
+  const text = value
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace("٫", ".");
+  const parsed = z.coerce.number().min(0).max(100_000).safeParse(text);
+  if (
+    text === "" ||
+    !parsed.success ||
+    !idSchema.safeParse(materialId).success ||
+    (unitId !== null && !idSchema.safeParse(unitId).success)
+  )
+    return fail("اكتب السعر بالدينار، مثلاً 24.5");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_raw_material_price", {
+    p_material: materialId,
+    p_unit: unitId as string,
+    p_price: parsed.data,
+  });
+  if (error) return fail(error.code === "42501" ? "الأسعار للأدمن بس" : "ما انحفظ");
+  refresh();
+  return { status: "done" };
+}

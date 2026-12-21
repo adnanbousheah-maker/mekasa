@@ -31,7 +31,14 @@ import { resolvePeriod, wasteShare } from "@/features/reports/period";
 import { listAudit } from "@/features/audit/queries";
 import { loadDocuments, ordersOfDay } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
-import { listRawMaterials, rawPeriodReport, rawReceiptsReport, recentRawMoves } from "@/features/raw/queries";
+import {
+  listRawMaterials,
+  rawPeriodReport,
+  rawPrices,
+  rawReceiptsReport,
+  recentRawMoves,
+} from "@/features/raw/queries";
+import { stockValue } from "@/features/raw/logic";
 import { bucketKeys, defaultBucketBy, type RawBucketBy } from "@/features/raw/period-report";
 import { bucketLabel, resolveRawPeriod } from "@/features/raw/raw-period";
 import {
@@ -476,10 +483,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       break;
     }
     case "raw": {
-      const [allMaterials, moves, rawCategories] = await Promise.all([
+      const [allMaterials, moves, rawCategories, prices] = await Promise.all([
         listRawMaterials(true),
         recentRawMoves(1000),
         listOptions("raw_categories"),
+        rawPrices(),
       ]);
       const parentOf = new Map(rawCategories.map((c) => [c.id, c.parentId]));
       const materials = applyRawFilter(allMaterials, rawFilter(search), (id) => parentOf.get(id) ?? null);
@@ -491,6 +499,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             { header: "المادة", value: (m) => m.name, width: 22 },
             { header: "الوحدة", value: (m) => m.baseUnit },
             { header: "الموجود", value: (m) => m.qty },
+            { header: "السعر (دينار)", value: (m) => prices.get(m.id)?.price ?? "" },
+            {
+              header: "السعر لكل",
+              value: (m) => (prices.has(m.id) ? (prices.get(m.id)!.unitName ?? m.baseUnit) : ""),
+            },
+            { header: "سعر الوحدة الأساسية", value: (m) => prices.get(m.id)?.perBase ?? "" },
+            { header: "القيمة (دينار)", value: (m) => stockValue(m.qty, prices.get(m.id)?.perBase) ?? "" },
             { header: "الحد الأدنى", value: (m) => m.minQty },
             { header: "صرف يومي", value: (m) => m.dailyIssue },
             { header: "بيكفي (أيام)", value: (m) => m.daysLeft },

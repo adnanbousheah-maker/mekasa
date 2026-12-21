@@ -117,3 +117,14 @@ export function shortName(name: string, group: string | null): string {
   if (!group || !name.startsWith(group)) return name;
   return name.slice(group.length).trim() || name;
 }
+
+/** قيمة الموجود بالدينار (السالب ما إله قيمة). null إذا ما في سعر. */
+export function stockValue(qty: number, perBase: number | null | undefined): number | null {
+  if (perBase === null || perBase === undefined) return null;
+  return Math.round(Math.max(qty, 0) * perBase * 100) / 100;
+}
+
+/** "24.5 د" / "1,250 د" */
+export function formatJod(value: number): string {
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: value >= 100 ? 0 : value >= 1 ? 2 : 3 })} د`;
+}

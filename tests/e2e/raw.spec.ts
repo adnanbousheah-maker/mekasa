@@ -113,6 +113,41 @@ test.describe("admin", () => {
     expect((await page.request.get("/admin/export/raw")).status()).toBe(200);
   });
 
+  test("the admin prices a material by its pack, and the value is worked out per kilo", async ({ page }) => {
+    await signInAndWait(page, ADMIN.phone, ADMIN.pin);
+    await page.goto("/admin/raw");
+    await expect(page.getByRole("region", { name: "قيمة المواد" })).toContainText(
+      "قيمة المواد الموجودة بالمصنع",
+    );
+
+    const name = `سكر سعر ${Date.now() % 100000}`;
+    await page.getByRole("button", { name: "+ مادة جديدة" }).click();
+    const dialog = page.getByRole("dialog", { name: "مادة جديدة" });
+    await dialog.getByLabel("الاسم").fill(name);
+    await dialog.getByLabel("وحدة ثانية (اختياري)").fill("شوال");
+    await dialog.getByLabel(/بتساوي كم/).fill("50");
+    await dialog.getByRole("button", { name: "أضف المادة" }).click();
+    await expect(dialog).toBeHidden();
+
+    const row = page.getByRole("row", { name: new RegExp(name) });
+    await expect(row.getByLabel(`سعر ${name} لكل`)).toHaveValue(/.+/);
+    await row.getByLabel(`سعر ${name} بالدينار`).fill("24.5");
+    await expect(row).toContainText("0.49 د للكيلو");
+    await row.getByLabel(`سعر ${name} بالدينار`).press("Enter");
+    await expect(row.getByRole("status")).toHaveText("انحفظ");
+
+    await page.reload();
+    const again = page.getByRole("row", { name: new RegExp(name) });
+    await expect(again.getByLabel(`سعر ${name} بالدينار`)).toHaveValue("24.5");
+    await expect(again).toContainText("0 د");
+    const xlsx = await page.request.get("/admin/export/raw");
+    expect(xlsx.status()).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(Buffer.from(await xlsx.body()));
+    const sheetRows = book.worksheets[0]!.getSheetValues().map((r) => JSON.stringify(r));
+    expect(sheetRows.some((r) => r.includes(name) && r.includes("24.5") && r.includes("شوال"))).toBe(true);
+  });
+
   test("the admin reads raw consumption and receipts reports", async ({ page }) => {
     await signInAndWait(page, ADMIN.phone, ADMIN.pin);
     await page.goto("/admin/raw");

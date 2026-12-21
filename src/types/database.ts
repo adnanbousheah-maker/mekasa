@@ -2209,6 +2209,80 @@ export type Database = {
           },
         ];
       };
+      raw_material_prices: {
+        Row: {
+          id: number;
+          material_id: string;
+          price: number;
+          price_per_base: number;
+          set_at: string;
+          set_by: string | null;
+          unit_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          material_id: string;
+          price: number;
+          price_per_base: number;
+          set_at?: string;
+          set_by?: string | null;
+          unit_id?: string | null;
+        };
+        Update: {
+          id?: never;
+          material_id?: string;
+          price?: number;
+          price_per_base?: number;
+          set_at?: string;
+          set_by?: string | null;
+          unit_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_raw_stock";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_set_by_fkey";
+            columns: ["set_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_set_by_fkey";
+            columns: ["set_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_material_units";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       raw_material_units: {
         Row: {
           factor_to_base: number;
@@ -4589,6 +4663,62 @@ export type Database = {
           },
         ];
       };
+      v_raw_material_prices: {
+        Row: {
+          material_id: string | null;
+          price: number | null;
+          price_per_base: number | null;
+          set_at: string | null;
+          set_by: string | null;
+          unit_id: string | null;
+          unit_name: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_purchase_materials";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "v_raw_stock";
+            referencedColumns: ["material_id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_set_by_fkey";
+            columns: ["set_by"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_set_by_fkey";
+            columns: ["set_by"];
+            isOneToOne: false;
+            referencedRelation: "v_staff_names";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "raw_material_prices_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "raw_material_units";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       v_raw_stock: {
         Row: {
           avg_daily_issue: number | null;
@@ -5223,6 +5353,10 @@ export type Database = {
       send_purchase_order: { Args: { p_id: string }; Returns: undefined };
       service_end_staff_sessions: { Args: { p_staff_id: string }; Returns: number };
       set_factory_dispatch_without_stock: { Args: { p_on: boolean }; Returns: undefined };
+      set_raw_material_price: {
+        Args: { p_material: string; p_price: number; p_unit: string };
+        Returns: number;
+      };
       staff_edit_count: { Args: { p_count_id: string; p_lines: Json }; Returns: undefined };
       submit_count: {
         Args: {

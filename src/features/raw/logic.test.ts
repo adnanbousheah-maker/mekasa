@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   amount,
+  formatJod,
+  stockValue,
   daysLeftLabel,
   groupMaterials,
   shortName,
@@ -71,5 +73,24 @@ describe("shortName", () => {
     expect(shortName("قواعد كيك كبير", "قواعد كيك")).toBe("كبير");
     expect(shortName("سكر", null)).toBe("سكر");
     expect(shortName("سكر", "قواعد كيك")).toBe("سكر");
+  });
+});
+
+describe("stockValue", () => {
+  it("is the stock times the price per base unit", () => {
+    expect(stockValue(120, 0.49)).toBe(58.8);
+  });
+  it("is null without a price, and negative stock is worth nothing", () => {
+    expect(stockValue(5, null)).toBeNull();
+    expect(stockValue(5, undefined)).toBeNull();
+    expect(stockValue(-3, 2)).toBe(0);
+  });
+});
+
+describe("formatJod", () => {
+  it("shows dinars with as many decimals as the size needs", () => {
+    expect(formatJod(1250.4)).toBe("1,250 د");
+    expect(formatJod(24.5)).toBe("24.5 د");
+    expect(formatJod(0.015)).toBe("0.015 د");
   });
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { requireStaff } from "@/features/auth/session";
+import { requireManager, requireStaff } from "@/features/auth/session";
 import { fetchAll } from "@/lib/supabase/paging";
 import { createClient } from "@/lib/supabase/server";
 import { countDay, countDayStart } from "@/lib/time";
@@ -567,4 +567,34 @@ export async function receiptInvoicePath(movementId: number): Promise<string | n
     .eq("movement_type", "receipt")
     .maybeSingle();
   return data?.invoice_photo_path ?? null;
+}
+
+export interface RawPrice {
+  unitId: string | null;
+  unitName: string | null;
+  price: number;
+  perBase: number;
+  setAt: string;
+}
+
+/** آخر سعر لكل مادة. للأدمن والمدير العام بس (RLS بترجع فاضي لغيرهم). */
+export async function rawPrices(): Promise<Map<string, RawPrice>> {
+  await requireManager();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("v_raw_material_prices")
+    .select("material_id, unit_id, unit_name, price, price_per_base, set_at");
+  if (error) throw new Error(`Could not load raw prices: ${error.message}`);
+  return new Map(
+    (data ?? []).map((p) => [
+      p.material_id!,
+      {
+        unitId: p.unit_id,
+        unitName: p.unit_name,
+        price: Number(p.price),
+        perBase: Number(p.price_per_base),
+        setAt: p.set_at!,
+      },
+    ]),
+  );
 }

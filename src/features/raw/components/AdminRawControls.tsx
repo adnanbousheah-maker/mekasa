@@ -6,10 +6,11 @@ import {
   addUnitAction,
   createMaterialAction,
   setBranchOrderUnitAction,
+  setMaterialPriceAction,
   setUnitActiveAction,
   updateUnitAction,
 } from "../actions";
-import { amount } from "../logic";
+import { amount, formatJod } from "../logic";
 import { guardNetwork } from "@/lib/network";
 
 const field = "h-11 rounded-xl border border-line-strong bg-surface px-3 outline-none focus:border-ink";
@@ -364,6 +365,114 @@ export function BranchOrderUnitSelect({
         ))}
       </select>
       {error && <span className="text-[12px] text-danger-text">{error}</span>}
+    </span>
+  );
+}
+
+/**
+ * سعر المادة (الأدمن): الرقم بالدينار وشو بيمثّل (التعبئة أو الوحدة الأساسية).
+ * بينحفظ لما تطلع من الخانة أو تكبس Enter، أو لما تغيّر التعبئة وفي سعر مكتوب.
+ */
+export function PriceEditor({
+  materialId,
+  materialName,
+  baseUnit,
+  units,
+  initial,
+}: {
+  materialId: string;
+  materialName: string;
+  baseUnit: string;
+  units: { id: string; name: string; factor: number }[];
+  initial: { unitId: string | null; price: number } | null;
+}) {
+  const startUnit = initial ? (initial.unitId ?? "") : (units[0]?.id ?? "");
+  const startPrice = initial ? String(initial.price) : "";
+  const [unit, setUnit] = useState(startUnit);
+  const [price, setPrice] = useState(startPrice);
+  const [saved, setSaved] = useState({ unit: startUnit, price: startPrice });
+  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [isSaving, startTransition] = useTransition();
+
+  const save = (nextUnit: string, nextPrice: string) => {
+    if (nextPrice.trim() === "") return;
+    if (nextUnit === saved.unit && nextPrice.trim() === saved.price.trim()) return;
+    startTransition(() =>
+      guardNetwork(
+        async () => {
+          const result = await setMaterialPriceAction(materialId, nextUnit || null, nextPrice);
+          if (result.status === "error") setMessage({ tone: "error", text: result.message });
+          else {
+            setSaved({ unit: nextUnit, price: nextPrice });
+            setMessage({ tone: "ok", text: "انحفظ" });
+          }
+        },
+        (text) => setMessage({ tone: "error", text }),
+      ),
+    );
+  };
+
+  const factor = unit ? (units.find((u) => u.id === unit)?.factor ?? 1) : 1;
+  const n = Number(price.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
+  const perBase = price.trim() !== "" && Number.isFinite(n) && factor > 0 ? n / factor : null;
+  const invalid = message?.tone === "error";
+  return (
+    <span className="inline-flex flex-col items-center gap-0.5">
+      <span className="inline-flex items-center gap-1">
+        <input
+          type="text"
+          inputMode="decimal"
+          dir="ltr"
+          aria-label={`سعر ${materialName} بالدينار`}
+          aria-invalid={invalid || undefined}
+          placeholder="—"
+          value={price}
+          disabled={isSaving}
+          onChange={(e) => {
+            setPrice(e.target.value);
+            setMessage(null);
+          }}
+          onBlur={() => save(unit, price)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          className={`h-9 w-20 rounded-lg border bg-surface px-2 text-center text-sm font-semibold outline-none focus:border-ink disabled:opacity-60 ${invalid ? "border-danger" : "border-line-strong"}`}
+        />
+        <span className="text-xs text-muted">د لل</span>
+        <select
+          aria-label={`سعر ${materialName} لكل`}
+          value={unit}
+          disabled={isSaving}
+          onChange={(e) => {
+            setUnit(e.target.value);
+            setMessage(null);
+            save(e.target.value, price);
+          }}
+          className="h-9 rounded-lg border border-line-strong bg-surface px-1.5 text-[13px]"
+        >
+          {units.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name} ({amount(u.factor, baseUnit)})
+            </option>
+          ))}
+          <option value="">{baseUnit}</option>
+        </select>
+      </span>
+      {message ? (
+        <span
+          role={invalid ? "alert" : "status"}
+          className={`text-[11px] ${invalid ? "text-danger-text" : "text-ok-text"}`}
+        >
+          {message.text}
+        </span>
+      ) : (
+        perBase !== null &&
+        unit !== "" && (
+          <span className="text-[11px] text-muted">
+            {formatJod(perBase)} لل{baseUnit}
+          </span>
+        )
+      )}
     </span>
   );
 }

@@ -9,11 +9,12 @@ import {
   AddUnit,
   BranchOrderUnitSelect,
   NewMaterialButton,
+  PriceEditor,
   UnitEditor,
 } from "@/features/raw/components/AdminRawControls";
 import { RawImportButton } from "@/features/raw/components/RawImport";
-import { amount, daysLeftLabel, daysTone } from "@/features/raw/logic";
-import { listRawMaterials, recentRawCounts, recentRawMoves } from "@/features/raw/queries";
+import { amount, daysLeftLabel, daysTone, formatJod, stockValue } from "@/features/raw/logic";
+import { listRawMaterials, rawPrices, recentRawCounts, recentRawMoves } from "@/features/raw/queries";
 import Link from "next/link";
 import { InlineField } from "@/features/settings/components/InlineField";
 import { CategorySelect } from "@/features/lists/components/CategorySelect";
@@ -54,16 +55,22 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
   const editor = canEdit(await requireManager());
   const f = rawFilter(await searchParams);
   await connection();
-  const [allMaterials, moves, categories, rawOptions, counts] = await Promise.all([
+  const [allMaterials, moves, categories, rawOptions, counts, prices] = await Promise.all([
     listRawMaterials(true),
     recentRawMoves(20),
     categoryChoices("raw_categories"),
     listOptions("raw_categories"),
     recentRawCounts(10),
+    rawPrices(),
   ]);
   const parentOf = new Map(rawOptions.map((c) => [c.id, c.parentId]));
   const materials = applyRawFilter(allMaterials, f, (id) => parentOf.get(id) ?? null);
   const query = toQuery({ ...f });
+  // قيمة الموجود بالمصنع من آخر سعر لكل مادة (الأدمن والمدير العام بس)
+  const valueOf = (m: (typeof allMaterials)[number]) => stockValue(m.qty, prices.get(m.id)?.perBase);
+  const active = materials.filter((m) => m.isActive);
+  const totalValue = active.reduce((sum, m) => sum + (valueOf(m) ?? 0), 0);
+  const unpriced = active.filter((m) => !prices.has(m.id));
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const today = businessDate(new Date());
   const when = (at: string) => {
@@ -117,14 +124,27 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
         ]}
         count={{ shown: materials.length, total: allMaterials.length }}
       />
+      <section
+        aria-label="قيمة المواد"
+        className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl border border-line bg-surface px-5 py-4"
+      >
+        <span className="text-sm text-muted">قيمة المواد الموجودة بالمصنع</span>
+        <span className="text-2xl font-bold tabular-nums">{formatJod(totalValue)}</span>
+        <span className={`text-[13px] ${unpriced.length ? "text-warn-text" : "text-muted"}`}>
+          {unpriced.length ? `${unpriced.length} مادة بدون سعر ما انحسبت` : "كل المواد إلها سعر"}
+          {f.q || f.category || f.low ? " · حسب الفلتر" : ""}
+        </span>
+      </section>
       <div className="scroll-hint overflow-x-auto rounded-2xl border border-line bg-surface">
-        <table className="w-full min-w-[1000px] border-collapse text-sm">
+        <table className="w-full min-w-[1240px] border-collapse text-sm">
           <thead>
             <tr className="bg-table-head text-table-head-text">
               {[
                 "المادة",
                 "التصنيف",
                 "الموجود",
+                "السعر",
+                "القيمة",
                 "الحد الأدنى",
                 "صرف يومي",
                 "بيكفي",
@@ -181,6 +201,26 @@ async function Raw({ searchParams }: { searchParams: SearchParams }) {
                   </td>
                   <td className="px-3 py-2.5 text-center font-semibold tabular-nums">
                     {amount(m.qty, m.baseUnit)}
+                  </td>
+                  <td className="px-3 py-2.5 text-center">
+                    {editor ? (
+                      <PriceEditor
+                        materialId={m.id}
+                        materialName={m.name}
+                        baseUnit={m.baseUnit}
+                        units={m.units}
+                        initial={prices.get(m.id) ?? null}
+                      />
+                    ) : prices.has(m.id) ? (
+                      <span className="tabular-nums">
+                        {formatJod(prices.get(m.id)!.price)} لل{prices.get(m.id)!.unitName ?? m.baseUnit}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-center font-semibold tabular-nums">
+                    {valueOf(m) === null ? <span className="text-muted">—</span> : formatJod(valueOf(m)!)}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     <span className="inline-flex items-center gap-1">
