@@ -1,4 +1,5 @@
 import { RequestLetters } from "@/features/orders/components/RequestLetters";
+import { RequestShortages } from "@/features/orders/components/RequestShortages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -36,7 +37,11 @@ async function RequestView({ params }: { params: Params }) {
   const staff = await requireStaff();
   await connection();
   const now = new Date();
-  const { requests } = await loadDocuments({ requests: { ids: [id] }, sinceDays: 90 });
+  const { requests, dispatches } = await loadDocuments({
+    requests: { ids: [id] },
+    dispatches: { requestIds: [id] },
+    sinceDays: 90,
+  });
   const r = requests[0];
   if (!r) notFound();
   if (r.requestingLocationId !== staff.location?.id) {
@@ -64,6 +69,7 @@ async function RequestView({ params }: { params: Params }) {
         {REQUEST_STATUS_LABELS[r.status]}
       </span>
       <RequestLetters letters={r.letters} />
+      <RequestShortages request={r} dispatches={dispatches} open />
       <ul aria-label="أصناف الطلب" className="flex flex-col rounded-2xl border border-line bg-surface">
         {r.lines
           .filter((l) => l.qtyPieces > 0)

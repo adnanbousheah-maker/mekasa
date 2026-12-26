@@ -7,11 +7,13 @@ import {
   createRequestSchema,
   fairAllocate,
   fefoAllocate,
+  itemsPhrase,
   manualAllocate,
   forgottenItems,
   orderTarget,
   linesSummary,
   receiptDifference,
+  requestShortages,
   requestVsDispatch,
   suggestQuantity,
 } from "./logic";
@@ -335,5 +337,36 @@ describe("byReceiveGroup", () => {
     const out = byReceiveGroup(lines);
     expect(out.map((l) => l.id)).toEqual(["cake1", "cake2", "cup", "loose", "plain", "sauce"]);
     expect(out.map((l) => l.group)).toEqual(["كيك", "كيك", "كبّات", null, "الصوصات", "الصوصات"]);
+  });
+});
+
+describe("requestShortages", () => {
+  const line = (productId: string, qtyPieces: number, dispatchedPieces: number) => ({
+    productId,
+    qtyPieces,
+    dispatchedPieces,
+  });
+  it("lists what was asked for and did not leave the factory in full", () => {
+    const result = requestShortages([line("a", 20, 20), line("b", 30, 10), line("c", 5, 0), line("d", 5, 9)]);
+    expect(result.map((l) => [l.productId, l.missingPieces])).toEqual([
+      ["b", 20],
+      ["c", 5],
+    ]);
+  });
+  it("is empty until something leaves", () => {
+    expect(requestShortages([line("a", 20, 0)])).toEqual([]);
+  });
+  it("counts a dispatch line that is not linked to the request line", () => {
+    const extra = [
+      { productId: "b", requestLineId: null, qtyPieces: 20 },
+      { productId: "a", requestLineId: "x", qtyPieces: 20 },
+    ];
+    expect(requestShortages([line("a", 20, 20), line("b", 30, 10)], extra)).toEqual([]);
+  });
+});
+
+describe("itemsPhrase", () => {
+  it("counts items in natural Arabic", () => {
+    expect([1, 2, 5, 11].map(itemsPhrase)).toEqual(["صنف", "صنفين", "5 أصناف", "11 صنف"]);
   });
 });

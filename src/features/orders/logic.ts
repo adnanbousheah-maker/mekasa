@@ -229,6 +229,37 @@ export function receiptDifference(sent: number, got: number, piecesPerCake: numb
   return `${got < sent ? "ناقص" : "زايد"} ${countPhrase(n, unitOf(piecesPerCake))}`;
 }
 
+/**
+ * نواقص الطلبية (26 ديسمبر): اللي الفرع طلبه والمصنع ما طلّعه أو طلّع أقل منه.
+ * فاضية لحد ما يطلع إشي من الطلب (قبلها كله لسا قيد التحضير، مش ناقص).
+ * extra: أسطر إخراجات الطلب، لأن المصنع ممكن يضيف الصنف بسطر مش مربوط بسطر الطلب.
+ */
+export function requestShortages<
+  T extends { productId: string; qtyPieces: number; dispatchedPieces: number },
+>(
+  lines: T[],
+  extra: { productId: string; requestLineId: string | null; qtyPieces: number }[] = [],
+): (T & { missingPieces: number })[] {
+  const unlinked = new Map<string, number>();
+  for (const e of extra)
+    if (!e.requestLineId) unlinked.set(e.productId, (unlinked.get(e.productId) ?? 0) + e.qtyPieces);
+  const counted = lines.map((l) => ({
+    ...l,
+    dispatchedPieces: l.dispatchedPieces + (unlinked.get(l.productId) ?? 0),
+  }));
+  if (!counted.some((l) => l.dispatchedPieces > 0)) return [];
+  return counted
+    .filter((l) => l.dispatchedPieces < l.qtyPieces)
+    .map((l) => ({ ...l, missingPieces: l.qtyPieces - l.dispatchedPieces }));
+}
+
+/** عدد الأصناف بعربي طبيعي: "صنف"، "صنفين"، "5 أصناف"، "11 صنف". */
+export function itemsPhrase(n: number): string {
+  if (n === 1) return "صنف";
+  if (n === 2) return "صنفين";
+  return `${n} ${n >= 3 && n <= 10 ? "أصناف" : "صنف"}`;
+}
+
 /** "6 أصناف · 11 كيكة · 8 قطع". */
 export function linesSummary(
   lines: { wholeCakes: number; loosePieces: number }[],

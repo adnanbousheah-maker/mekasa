@@ -4,6 +4,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { StaffLoading, StaffScreen } from "@/components/ui/StaffScreen";
 import { requireStaff } from "@/features/auth/session";
 import { NotForYou, dayLabel } from "@/features/orders/components/OrderBits";
+import { RequestShortages } from "@/features/orders/components/RequestShortages";
 import { ReceiveForm } from "@/features/orders/components/ReceiveForm";
 import { byReceiveGroup } from "@/features/orders/logic";
 import { loadDocuments } from "@/features/orders/queries";
@@ -37,9 +38,13 @@ async function Receive({ params }: { params: Params }) {
   if (!(d.toLocationId === staff.location?.id || (atFactory && d.kind === "return"))) {
     return <NotForYou title="استلام" text="هالطلبية مش لموقعك." />;
   }
-  const { requests } = d.requestId
-    ? await loadDocuments({ requests: { ids: [d.requestId] }, sinceDays: 90 })
-    : { requests: [] };
+  const { requests, dispatches: sameRequest } = d.requestId
+    ? await loadDocuments({
+        requests: { ids: [d.requestId] },
+        dispatches: { requestIds: [d.requestId] },
+        sinceDays: 90,
+      })
+    : { requests: [], dispatches: [] };
   const requestLines = new Map((requests[0]?.lines ?? []).map((l) => [l.lineId, l.qtyPieces]));
 
   return (
@@ -53,6 +58,9 @@ async function Receive({ params }: { params: Params }) {
         subtitle={`عدّ اللي وصل وأكّد كل صنف · طلع من ${d.fromName} ${formatClock(new Date(d.dispatchedAt))}`}
         backHref={atFactory ? "/factory/returns" : "/orders"}
       />
+      {requests[0] && !atFactory && (
+        <RequestShortages request={requests[0]} dispatches={sameRequest} open={false} />
+      )}
       <ReceiveForm
         packaging={d.isPackaging}
         dispatchId={d.id}

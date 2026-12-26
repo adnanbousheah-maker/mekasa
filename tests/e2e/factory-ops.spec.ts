@@ -73,6 +73,18 @@ test("an order goes out in two parts, the second from today's batch without stoc
     await expect(open.getByText("طلع جزء · الباقي")).toBeVisible();
     const shortages = open.getByRole("table", { name: "نواقص طلب الجبيهة" });
     await expect(shortages.getByRole("row", { name: /Latte/ })).toContainText("كيكتين");
+    // الفرع بيشوف النواقص لحالها بطلبياتي، بدون ما يفتح الطلب (26 ديسمبر)
+    await page.context().clearCookies();
+    await signInAndWait(page, BRANCH_JBH.phone, BRANCH_JBH.pin);
+    await page.goto("/orders");
+    await expect(page.getByText("نواقص الطلبية: صنف").first()).toBeVisible();
+    const missing = page.getByRole("list", { name: "نواقص الطلبية" }).first();
+    await expect(missing.getByRole("listitem").filter({ hasText: "Latte" })).toContainText("ناقص كيكتين");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.context().clearCookies();
+    await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    await page.goto("/factory/requests");
+
     await open.getByRole("link", { name: "طلّع الباقي" }).click();
     await expect(
       page.getByRole("listitem", { name: "Latte" }).getByRole("textbox", { name: "كيكات" }),

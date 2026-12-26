@@ -1,4 +1,5 @@
 import { RequestLetters } from "@/features/orders/components/RequestLetters";
+import { RequestShortages } from "@/features/orders/components/RequestShortages";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -162,6 +163,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
                         )}
                       </div>
                     ))}
+                    <RequestShortages request={r} dispatches={ds} open={isRecent(r.requestedAt, now)} />
                   </>
                 ) : (
                   <span className="text-sm text-muted">
@@ -244,6 +246,9 @@ function RequestButtons({ request: r, now }: { request: RequestDoc; now: Date })
     </div>
   );
 }
+
+// نواقص آخر يومين مفتوحة لحالها، والأقدم مسكّرة مع عددها
+const isRecent = (at: string, now: Date) => now.getTime() - new Date(at).getTime() < 48 * 3600 * 1000;
 
 // "وصل الباقي" مسموح خلال أسبوع من الاستلام (نفس receive_remainder)
 const REMAINDER_DAYS = 7;
