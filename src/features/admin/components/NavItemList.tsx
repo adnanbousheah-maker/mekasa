@@ -65,6 +65,11 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
         badge: "orders",
       },
       {
+        href: "/admin/plan",
+        label: "خطة الإنتاج",
+        icon: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3M9 2h6v4H9z",
+      },
+      {
         href: "/admin/counts",
         label: "الجرودات",
         icon: "M6 4h12v17H6zM9 9h6M9 13h6M9 17h3",

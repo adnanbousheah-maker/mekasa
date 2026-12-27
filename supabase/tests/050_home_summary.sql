@@ -37,6 +37,35 @@ select ok(
   'no packaging part without the packaging keeper role'
 );
 
+-- ─── نواقص طلبية اليوم (27 ديسمبر) ───────────────────────────────────
+reset role;
+create temp table req (id uuid);
+grant all on req to authenticated;
+select tests.authenticate_as('5e5e5e5e-0000-4000-8000-000000000002');
+select public.record_production(format('[{"product_id": "%s", "whole_cakes": 9}, {"product_id": "%s", "whole_cakes": 9}]',
+  tests.product('Flan'), tests.product('Latte'))::jsonb, null);
+select tests.authenticate_as('5e5e5e5e-0000-4000-8000-000000000001');
+insert into req select public.create_request(format('[{"product_id": "%s", "whole_cakes": 3}, {"product_id": "%s", "whole_cakes": 2}]',
+  tests.product('Flan'), tests.product('Latte'))::jsonb, null);
+create function pg_temp.short(loc text, part text) returns jsonb language sql as $$
+  select public.home_summary(l.id, '{}') -> part -> 'shortages' from public.locations l where l.code = loc
+$$;
+select is(pg_temp.short('SWF', 'branch'), '[]'::jsonb, 'nothing is missing before anything leaves');
+select tests.authenticate_as('5e5e5e5e-0000-4000-8000-000000000002');
+select public.create_dispatch(tests.location('SWF'), (
+  select jsonb_agg(jsonb_build_object('product_id', l.product_id, 'whole_cakes', 2, 'request_line_id', l.id))
+  from public.stock_request_lines l where l.request_id = (select id from req)
+), (select id from req), null, false, 'سائق');
+select is(pg_temp.short('FAC', 'factory'), '["Flan"]'::jsonb, 'the factory sees the item that is short');
+select tests.authenticate_as('5e5e5e5e-0000-4000-8000-000000000001');
+select is(pg_temp.short('SWF', 'branch'), '["Flan"]'::jsonb, 'the branch sees the item that is short');
+select tests.authenticate_as('5e5e5e5e-0000-4000-8000-000000000002');
+select public.create_dispatch(tests.location('SWF'), (
+  select jsonb_agg(jsonb_build_object('product_id', l.product_id, 'whole_cakes', 1, 'request_line_id', l.id))
+  from public.stock_request_lines l where l.request_id = (select id from req) and l.product_id = tests.product('Flan')
+), (select id from req), null, false, 'سائق');
+select is(pg_temp.short('FAC', 'factory'), '[]'::jsonb, 'nothing is missing once the rest leaves');
+
 reset role;
 select throws_ok(
   $$ set local role anon; select public.home_summary(null, '{}') $$,

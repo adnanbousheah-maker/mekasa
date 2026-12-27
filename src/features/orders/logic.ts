@@ -253,6 +253,28 @@ export function requestShortages<
     .map((l) => ({ ...l, missingPieces: l.qtyPieces - l.dispatchedPieces }));
 }
 
+/** نواقص الطلب لحد إخراج معيّن (لورقة الإخراج): بس اللي طلع معه وقبله محسوب. */
+export function shortagesUpTo<
+  T extends { productId: string; lineId: string; qtyPieces: number; dispatchedPieces: number },
+>(
+  lines: T[],
+  // إخراجات نفس الطلب بدون الملغي
+  dispatches: {
+    dispatchedAt: string;
+    lines: { productId: string; requestLineId: string | null; qtyPieces: number }[];
+  }[],
+  at: string,
+): (T & { missingPieces: number })[] {
+  const sent = dispatches.filter((d) => d.dispatchedAt <= at).flatMap((d) => d.lines);
+  return requestShortages(
+    lines.map((l) => ({
+      ...l,
+      dispatchedPieces: sent.filter((s) => s.requestLineId === l.lineId).reduce((n, s) => n + s.qtyPieces, 0),
+    })),
+    sent,
+  );
+}
+
 /** عدد الأصناف بعربي طبيعي: "صنف"، "صنفين"، "5 أصناف"، "11 صنف". */
 export function itemsPhrase(n: number): string {
   if (n === 1) return "صنف";

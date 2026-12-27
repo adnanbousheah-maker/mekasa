@@ -80,9 +80,30 @@ test("an order goes out in two parts, the second from today's batch without stoc
     await expect(page.getByText("نواقص الطلبية: صنف").first()).toBeVisible();
     const missing = page.getByRole("list", { name: "نواقص الطلبية" }).first();
     await expect(missing.getByRole("listitem").filter({ hasText: "Latte" })).toContainText("ناقص كيكتين");
+    // وبالرئيسية (27 ديسمبر)
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /نواقص طلبية اليوم: .*Latte/ })).toHaveAttribute(
+      "href",
+      "/orders",
+    );
+    await page.goto("/orders");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.context().clearCookies();
     await signInAndWait(page, FACTORY.phone, FACTORY.pin);
+    // خطة الإنتاج اليومي: الحد الأدنى + النواقص، وورقة السائق فيها النواقص
+    await page.goto("/");
+    await page.getByRole("link", { name: /خطة الإنتاج اليومي/ }).click();
+    const plan = page.getByRole("table", { name: "المطلوب إنتاجه" });
+    await expect(plan.getByRole("row", { name: /^Latte/ })).toBeVisible();
+    await expect(page.getByRole("listitem", { name: "نواقص الجبيهة" })).toContainText("Latte");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.goto("/factory/sheets");
+    await expect(
+      page
+        .getByRole("article", { name: "ورقة إخراج فرع الجبيهة" })
+        .getByRole("region", { name: "نواقص الطلبية" })
+        .first(),
+    ).toContainText("Latte");
     await page.goto("/factory/requests");
 
     await open.getByRole("link", { name: "طلّع الباقي" }).click();
@@ -102,6 +123,17 @@ test("an order goes out in two parts, the second from today's batch without stoc
   } finally {
     await restore();
   }
+});
+
+test("the management sees the same production plan, with Excel", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await signInAndWait(page, MANAGER.phone, MANAGER.pin);
+  await page.goto("/admin/plan");
+  await expect(page.getByRole("table", { name: "المطلوب إنتاجه" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^mekasa-plan-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  await page.close();
 });
 
 test("the daily round can add an item the branch did not order", async ({ page }) => {

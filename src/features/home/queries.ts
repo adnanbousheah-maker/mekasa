@@ -12,6 +12,8 @@ export interface BranchHomeData {
   incoming: number;
   // مواد خام طلعت من المصنع ولسا ما انستلمت (20 ديسمبر)
   rawIncoming?: number;
+  // أصناف من طلبية اليوم ما طلعت من المصنع كاملة (27 ديسمبر)
+  shortages?: string[];
   nearExpiry: string[];
   // تحت الحد الأدنى: اسم الصنف والموجود والحد (بالقطع)
   belowMin: { name: string; qty: number; min: number; piecesPerCake: number | null }[];
@@ -19,6 +21,8 @@ export interface BranchHomeData {
 
 export interface FactoryHomeData {
   pendingRequests: number;
+  // أصناف ناقصة من طلبية اليوم (لخطة الإنتاج)
+  shortages?: string[];
   lastDay: {
     productName: string;
     dayNumber: number;

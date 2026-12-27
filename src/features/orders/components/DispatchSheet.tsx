@@ -3,7 +3,9 @@ import { ProductName } from "@/components/ui/ProductName";
 import { formatDateTime } from "@/lib/time";
 import { formatQuantity, SAUCE_UNIT } from "@/lib/units";
 import { moldPhrase, moldTotal } from "../molds";
-import type { DispatchDoc } from "../queries";
+import { docAmount } from "../differences";
+import { itemsPhrase } from "../logic";
+import type { DispatchDoc, RequestDoc } from "../queries";
 
 /** رقم قصير للإخراج على الورقة (أول 6 حروف). */
 const sheetNumber = (id: string) => id.slice(0, 6).toUpperCase();
@@ -16,11 +18,14 @@ export function DispatchSheet({
   dispatch,
   trip,
   letters,
+  missing = [],
 }: {
   dispatch: DispatchDoc;
   trip?: number;
   // حروف الطلب (بتطلع مع أول دفعة)
   letters?: string | null;
+  // نواقص الطلبية لحد هالإخراج (27 ديسمبر)
+  missing?: (RequestDoc["lines"][number] & { missingPieces: number })[];
 }) {
   const lines = dispatch.lines.filter((l) => l.qtyPieces > 0);
   const molds = moldTotal(lines.map((l) => ({ qtyPieces: l.qtyPieces, product: l })));
@@ -118,8 +123,29 @@ export function DispatchSheet({
       </table>
       <p className="text-sm text-muted">
         {lines.length} {lines.length === 1 ? "صنف" : lines.length === 2 ? "صنفين" : "أصناف"}. هاد اللي طلع
-        فعلاً بهالسيارة. إذا في نواقص من الطلب بتطلع بدفعة ثانية.
+        فعلاً بهالسيارة.
       </p>
+
+      {missing.length > 0 && (
+        <section
+          aria-label="نواقص الطلبية"
+          className="flex break-inside-avoid flex-col gap-1 rounded-xl border-2 border-dashed border-ink p-3"
+        >
+          <h3 className="font-bold">نواقص الطلبية: {itemsPhrase(missing.length)}</h3>
+          <p className="text-sm text-muted">انطلبوا وما طلعوا بهالسيارة.</p>
+          <ul className="grid grid-cols-1 gap-x-6 text-[15px] print:grid-cols-2">
+            {missing.map((l) => (
+              <li
+                key={l.lineId}
+                className="flex items-baseline justify-between gap-3 border-b border-line py-1 print:border-print-rule"
+              >
+                <ProductName name={l.productName} />
+                <span className="shrink-0 font-bold">{docAmount(l.missingPieces, l)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-4 grid grid-cols-2 gap-6 text-sm">
         <div className="flex flex-col gap-8">

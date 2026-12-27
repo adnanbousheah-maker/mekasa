@@ -2,15 +2,9 @@ import Link from "next/link";
 import { ProductName } from "@/components/ui/ProductName";
 import { PrintButton } from "@/components/ui/PrintButton";
 import { formatLongDate } from "@/lib/time";
-import { formatQuantity, unitOf } from "@/lib/units";
-import { shiftDate, type DayProduct, type DaySummary } from "../day-summary";
+import { shiftDate, type DaySummary } from "../day-summary";
+import { productAmount as amount } from "../differences";
 import { moldPhrase, moldTotal } from "../molds";
-
-// الصوصات باللتر
-const amount = (pieces: number, p: DayProduct) =>
-  p.kind === "sauce" || p.unit
-    ? `${pieces} ${unitOf(p)}`
-    : formatQuantity(pieces, p.piecesPerCake, null, p.wholeUnit);
 
 type Props = { summary: DaySummary; date: string; today: string; basePath: string; exportHref?: string };
 

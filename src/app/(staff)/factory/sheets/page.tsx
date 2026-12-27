@@ -8,6 +8,7 @@ import { requireStaff } from "@/features/auth/session";
 import { shiftDate } from "@/features/orders/day-summary";
 import { DispatchSheet } from "@/features/orders/components/DispatchSheet";
 import { NotForYou } from "@/features/orders/components/OrderBits";
+import { shortagesUpTo } from "@/features/orders/logic";
 import { loadDocuments } from "@/features/orders/queries";
 import { orderSheets } from "@/features/orders/sheets";
 import { RawDispatchSheet } from "@/features/raw/components/RawDispatchSheet";
@@ -72,6 +73,16 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
       .filter((x) => x.requestId === d.requestId)
       .sort((a, b) => a.dispatchedAt.localeCompare(b.dispatchedAt))[0];
     return first?.id === d.id ? request.letters : null;
+  };
+  // اللي انطلب وما طلع لحد هالإخراج
+  const missingOf = (d: (typeof dispatches)[number]) => {
+    const request = requests.find((r) => r.id === d.requestId);
+    if (!request) return [];
+    return shortagesUpTo(
+      request.lines,
+      dispatches.filter((x) => x.requestId === d.requestId),
+      d.dispatchedAt,
+    );
   };
   const only = typeof id === "string" ? ofDay.filter((s) => s.dispatch.id === id) : [];
   const onlyRaw = typeof raw === "string" ? rawOfDay.filter((r) => r.id === raw) : [];
@@ -151,7 +162,13 @@ async function Sheets({ searchParams }: { searchParams: SearchParams }) {
       ) : (
         <div className="flex flex-col gap-6 print:gap-0">
           {shown.map(({ dispatch, trip }) => (
-            <DispatchSheet key={dispatch.id} dispatch={dispatch} trip={trip} letters={lettersOf(dispatch)} />
+            <DispatchSheet
+              key={dispatch.id}
+              dispatch={dispatch}
+              trip={trip}
+              letters={lettersOf(dispatch)}
+              missing={missingOf(dispatch)}
+            />
           ))}
           {shownRaw.map((r) => (
             <RawDispatchSheet key={r.id} request={r} />

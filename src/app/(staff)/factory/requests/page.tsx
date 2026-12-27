@@ -9,10 +9,10 @@ import { MarkRequestOutButton } from "@/features/orders/components/MarkRequestOu
 import { VoidButton } from "@/features/voids/components/VoidButton";
 import { getFeatures } from "@/features/settings/features";
 import { NotForYou, RequestLetters, STATUS_TONES } from "@/features/orders/components/OrderBits";
+import { docAmount } from "@/features/orders/differences";
 import { linesSummary } from "@/features/orders/logic";
 import { loadDocuments, openForDispatch } from "@/features/orders/queries";
 import { createClient } from "@/lib/supabase/server";
-import { formatQuantity, unitOf } from "@/lib/units";
 import { countDay, formatClock, formatDateTime, formatLongDate, requestDay } from "@/lib/time";
 
 // design/factory/FactoryRequests
@@ -119,9 +119,7 @@ async function Requests() {
                           {l.productName}
                         </td>
                         <td className="py-1.5 text-end font-semibold">
-                          {l.kind === "sauce"
-                            ? `${l.qtyPieces} ${unitOf(l)}`
-                            : formatQuantity(l.qtyPieces, l.piecesPerCake, l.unit)}
+                          {docAmount(l.qtyPieces, l, r.isPackaging)}
                         </td>
                       </tr>
                     ))}

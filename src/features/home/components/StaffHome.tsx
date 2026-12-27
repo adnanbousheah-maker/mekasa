@@ -13,6 +13,7 @@ import { ROLE_LABELS } from "@/features/staff/roles";
 import { batchLabel } from "@/lib/batch-label";
 import { dayNumberOf } from "@/lib/day-number";
 import { businessDate, formatLongDate, greetingFor } from "@/lib/time";
+import { itemsPhrase } from "@/features/orders/logic";
 import { formatQuantity } from "@/lib/units";
 import type { BranchHomeData, FactoryHomeData } from "../queries";
 import {
@@ -178,8 +179,26 @@ function Badge({ n }: { n: number }) {
 function BranchTasks({ data }: { data: BranchHomeData | null }) {
   const incoming = data?.incoming ?? 0;
   const rawIncoming = data?.rawIncoming ?? 0;
+  const shortages = data?.shortages ?? [];
   return (
     <>
+      {shortages.length > 0 && (
+        <Link
+          href="/orders"
+          className="flex items-center gap-3 rounded-[14px] border border-info bg-info-soft px-3.5 py-2.5 text-info-text"
+        >
+          <span className="shrink-0">
+            <ListIcon size={24} />
+          </span>
+          <span className="flex min-w-0 grow flex-col">
+            <strong className="text-[15px]">نواقص طلبية اليوم: {itemsPhrase(shortages.length)}</strong>
+            <span dir="auto" className="text-[13px]">
+              {shortages.slice(0, 3).join("، ")}
+              {shortages.length > 3 ? "…" : ""} · شوفهم
+            </span>
+          </span>
+        </Link>
+      )}
       {data && data.nearExpiry.length > 0 && (
         <Link
           href="/waste"
@@ -325,6 +344,7 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
   // المواد الأولية لأمين المستودع بس (الإخراج ما بيفتح صفحتها)
   const rawBelowMin = isStorekeeper ? (data?.rawBelowMin ?? []) : [];
   const belowMin = data?.belowMin ?? [];
+  const shortages = data?.shortages ?? [];
   const arriving = isStorekeeper ? (data?.purchaseArriving ?? 0) : 0;
 
   return (
@@ -475,6 +495,18 @@ function FactoryTasks({ staff, data }: { staff: CurrentStaff; data: FactoryHomeD
             </Link>
           )}
         </section>
+      )}
+      {(isDispatcher || isStorekeeper) && (
+        <TaskLink
+          href="/factory/plan"
+          title="خطة الإنتاج اليومي"
+          description={
+            shortages.length > 0
+              ? `الحد الأدنى + النواقص (${itemsPhrase(shortages.length)})`
+              : "الحد الأدنى + نواقص طلبية اليوم"
+          }
+          icon={<OvenIcon />}
+        />
       )}
       {isDispatcher && (
         <TileGroup title="الإخراج للفروع">

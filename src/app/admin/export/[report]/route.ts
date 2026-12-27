@@ -29,7 +29,8 @@ import {
 import { managementReport, totals } from "@/features/reports/kpis";
 import { resolvePeriod, wasteShare } from "@/features/reports/period";
 import { listAudit } from "@/features/audit/queries";
-import { dayFollowUp, loadDocuments, ordersOfDay } from "@/features/orders/queries";
+import { planDay } from "@/features/orders/plan";
+import { dayFollowUp, loadDocuments, ordersOfDay, productionPlan } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
 import {
   listRawMaterials,
@@ -209,6 +210,39 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         }),
       ];
       return excelResponse(await buildWorkbook(sheets), `mekasa-raw-count-template-${today}`);
+    }
+    case "production-plan": {
+      // خطة إنتاج يوم: الحد الأدنى + النواقص، ونواقص كل فرع
+      const param = search.get("date");
+      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : planDay(new Date());
+      const { rows, byBranch } = await productionPlan(date);
+      type Row = (typeof rows)[number];
+      const units = (pieces: number, r: Row) =>
+        r.product.piecesPerCake ? toCakes(pieces, r.product.piecesPerCake) : pieces;
+      const missing = new Map(byBranch.rows.map((r) => [r.product.id, r.byBranch]));
+      sheets = [
+        sheet({
+          name: `خطة الإنتاج ${date}`,
+          rows,
+          columns: [
+            { header: "الصنف", value: (r) => r.product.nameEn, width: 28 },
+            {
+              header: "الوحدة",
+              value: (r) =>
+                r.product.piecesPerCake ? (r.product.wholeUnit ?? "كيكة") : unitOf(r.product, "قطعة"),
+            },
+            { header: "الحد الأدنى", value: (r) => units(r.min, r) },
+            { header: "النواقص", value: (r) => units(r.short, r) },
+            { header: "المطلوب إنتاجه", value: (r) => units(r.plan, r) },
+            { header: "انسجّل إنتاج", value: (r) => units(r.produced, r) },
+            ...byBranch.branches.map((b) => ({
+              header: `نواقص ${b.name}`,
+              value: (r: Row) => units(missing.get(r.product.id)?.get(b.id) ?? 0, r),
+            })),
+          ],
+        }),
+      ];
+      return excelResponse(await buildWorkbook(sheets), `mekasa-plan-${date}`);
     }
     case "day-follow": {
       // متابعة يوم: الإنتاج، اللي طلع، واللي استلمه كل فرع

@@ -1,4 +1,5 @@
 import { formatQuantity, unitOf } from "@/lib/units";
+import type { DayProduct } from "./day-summary";
 import type { DispatchDoc } from "./queries";
 
 // فروقات الاستلام (27 ديسمبر): الفرق مش دايماً تالف. ممكن فرع ثاني استلمها، أو ما طلعت أصلاً.
@@ -15,6 +16,15 @@ export function docAmount(
   if (isPackaging) return `${pieces} حبة`;
   return formatQuantity(pieces, l.piecesPerCake, null, l.wholeUnit);
 }
+
+/** نفس docAmount لصنف بجداول الأيام (متابعة اليوم، خطة الإنتاج، طلبات اليوم). */
+export const productAmount = (pieces: number, p: DayProduct): string =>
+  docAmount(pieces, {
+    kind: p.kind === "sauce" ? "sauce" : "cake",
+    unit: p.unit ?? null,
+    piecesPerCake: p.piecesPerCake,
+    wholeUnit: p.wholeUnit ?? null,
+  });
 
 export interface DifferenceItem {
   lineId: string;

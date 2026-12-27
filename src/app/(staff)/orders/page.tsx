@@ -12,6 +12,7 @@ import {
   NotForYou,
   dayLabel,
 } from "@/features/orders/components/OrderBits";
+import { docAmount } from "@/features/orders/differences";
 import { editMinutesLeft, linesSummary } from "@/features/orders/logic";
 import {
   destinationsFrom,
@@ -20,7 +21,7 @@ import {
   type RequestDoc,
 } from "@/features/orders/queries";
 import { formatClock } from "@/lib/time";
-import { formatQuantity, unitOf } from "@/lib/units";
+import { unitOf } from "@/lib/units";
 import { ProductName } from "@/components/ui/ProductName";
 import { ReceiveRemainder } from "@/features/orders/components/ReceiveRemainder";
 
@@ -259,11 +260,7 @@ const REMAINDER_DAYS = 7;
  */
 function ReceiptDiff({ dispatch, now }: { dispatch: DispatchDoc; now: Date }) {
   const amount = (pieces: number, l: DispatchDoc["lines"][number]) =>
-    l.kind === "sauce" || l.unit
-      ? `${pieces} ${unitOf(l)}`
-      : dispatch.isPackaging
-        ? `${pieces} حبة`
-        : formatQuantity(pieces, l.piecesPerCake);
+    docAmount(pieces, l, dispatch.isPackaging);
   const rows = dispatch.lines.filter((l) => l.received && l.received.qtyPieces !== l.qtyPieces);
   // الإدارة قررت وين راحت (فرع ثاني أو ما طلعت)، فما في "وصل الباقي"
   const decided = (l: DispatchDoc["lines"][number]) =>

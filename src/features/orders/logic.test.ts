@@ -14,6 +14,7 @@ import {
   linesSummary,
   receiptDifference,
   requestShortages,
+  shortagesUpTo,
   requestVsDispatch,
   suggestQuantity,
 } from "./logic";
@@ -368,5 +369,32 @@ describe("requestShortages", () => {
 describe("itemsPhrase", () => {
   it("counts items in natural Arabic", () => {
     expect([1, 2, 5, 11].map(itemsPhrase)).toEqual(["صنف", "صنفين", "5 أصناف", "11 صنف"]);
+  });
+});
+
+describe("shortagesUpTo", () => {
+  const lines = [
+    { lineId: "l1", productId: "a", qtyPieces: 30, dispatchedPieces: 30 },
+    { lineId: "l2", productId: "b", qtyPieces: 5, dispatchedPieces: 5 },
+  ];
+  const sent = (at: string, lineId: string | null, productId: string, qtyPieces: number) => ({
+    dispatchedAt: at,
+    lines: [{ productId, requestLineId: lineId, qtyPieces }],
+  });
+  const trips = [sent("2026-12-27T07:00Z", "l1", "a", 10), sent("2026-12-27T14:00Z", "l1", "a", 20)];
+
+  it("shows on the first paper what had not left yet, and on the last one only what is still missing", () => {
+    expect(
+      shortagesUpTo(lines, trips, trips[0].dispatchedAt).map((l) => [l.productId, l.missingPieces]),
+    ).toEqual([
+      ["a", 20],
+      ["b", 5],
+    ]);
+    expect(shortagesUpTo(lines, trips, trips[1].dispatchedAt).map((l) => l.productId)).toEqual(["b"]);
+  });
+
+  it("counts an item the factory added without linking it to the order", () => {
+    const all = [...trips, sent("2026-12-27T14:00Z", null, "b", 5)];
+    expect(shortagesUpTo(lines, all, "2026-12-27T14:00Z")).toEqual([]);
   });
 });

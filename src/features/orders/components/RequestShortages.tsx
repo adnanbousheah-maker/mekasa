@@ -1,7 +1,7 @@
 import { ProductName } from "@/components/ui/ProductName";
+import { docAmount } from "@/features/orders/differences";
 import { itemsPhrase, requestShortages } from "@/features/orders/logic";
 import type { DispatchDoc, RequestDoc } from "@/features/orders/queries";
-import { formatQuantity, unitOf } from "@/lib/units";
 
 /**
  * نواقص الطلبية للفرع (26 ديسمبر): اللي انطلب وما طلع من المصنع، بدون ما الموظف يقارن صنف صنف.
@@ -23,12 +23,7 @@ export function RequestShortages({
     dispatches.filter((d) => d.requestId === r.id).flatMap((d) => d.lines),
   );
   if (missing.length === 0) return null;
-  const amount = (pieces: number, l: RequestDoc["lines"][number]) =>
-    l.kind === "sauce" || l.unit
-      ? `${pieces} ${unitOf(l)}`
-      : r.isPackaging
-        ? `${pieces} حبة`
-        : formatQuantity(pieces, l.piecesPerCake, null, l.wholeUnit);
+  const amount = (pieces: number, l: RequestDoc["lines"][number]) => docAmount(pieces, l, r.isPackaging);
 
   return (
     <details open={open} className="rounded-xl border border-info bg-info-soft text-sm">

@@ -2,11 +2,12 @@ import "server-only";
 import { requireManager, requireStaff } from "@/features/auth/session";
 import { voidedIds } from "@/features/voids/queries";
 import { createClient } from "@/lib/supabase/server";
-import { recentDates } from "@/lib/day-number";
+import { dayNumberOf, recentDates } from "@/lib/day-number";
 import { businessDate, requestDay } from "@/lib/time";
 import { shiftDate, summarizeDay, type DaySummary } from "./day-summary";
 import { followDay, productionAfterCount } from "./day-follow";
 import { differenceItems } from "./differences";
+import { buildPlan, planDay, planShortages } from "./plan";
 import { treeOrder } from "@/features/lists/types";
 
 export type ProductKind = "cake" | "packaging" | "sauce";
@@ -652,6 +653,103 @@ export function openForDispatch(requests: RequestDoc[]): RequestDoc[] {
     )
     .filter((r) => r.lines.length > 0);
 }
+
+/**
+ * خطة إنتاج يوم (27 ديسمبر): الحد الأدنى بالمصنع لهاليوم + نواقص طلبية اليوم (plan.ts).
+ * لموظفين المصنع والإدارة (RLS بتخلي المصنع يشوف طلباته بس).
+ */
+export async function productionPlan(date: string) {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data: factory, error } = await supabase
+    .from("locations")
+    .select("id")
+    .eq("kind", "factory")
+    .limit(1)
+    .single();
+  if (error) throw new Error(`Could not load the factory: ${error.message}`);
+  const current = date >= planDay(new Date());
+  const [requests, mins, dailyMins, entries, batches, older, catalog] = await Promise.all([
+    supabase
+      .from("stock_requests")
+      .select(
+        "id, status, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), stock_request_lines(product_id, qty_pieces), dispatches(status, dispatched_at, dispatch_lines(product_id, qty_pieces))",
+      )
+      .eq("supplying_location_id", factory.id)
+      .in("status", ["sent", "partial", "dispatched", "received"])
+      .gte("requested_at", `${shiftDate(date, -1)}T00:00:00Z`)
+      .lt("requested_at", `${shiftDate(date, 1)}T00:00:00Z`)
+      .order("requested_at"),
+    supabase.from("par_levels").select("product_id, min_pieces").eq("location_id", factory.id),
+    supabase
+      .from("par_level_daily_min")
+      .select("product_id, min_pieces")
+      .eq("location_id", factory.id)
+      .eq("weekday", dayNumberOf(date)),
+    supabase
+      .from("production_entries")
+      .select("id, production_lines(product_id, qty_pieces)")
+      .eq("location_id", factory.id)
+      .eq("production_date", date),
+    current ? factoryBatchStock(factory.id) : Promise.resolve([]),
+    // طلبات أقدم لسا مفتوحة: باقيها مش محسوب بالخطة، فمنبّه عليها
+    supabase
+      .from("stock_requests")
+      .select("requested_at")
+      .eq("supplying_location_id", factory.id)
+      .in("status", ["sent", "partial"])
+      .lt("requested_at", `${date}T00:00:00Z`),
+    products(supabase),
+  ]);
+  for (const r of [requests, mins, dailyMins, entries, older])
+    if (r.error) throw new Error(`Could not load the production plan: ${r.error.message}`);
+
+  const voided = await voidedIds(
+    "production",
+    entries.data!.map((e) => e.id),
+  );
+  const produced = new Map<string, number>();
+  for (const l of entries.data!.filter((e) => !voided.has(e.id)).flatMap((e) => e.production_lines))
+    produced.set(l.product_id, (produced.get(l.product_id) ?? 0) + (l.qty_pieces ?? 0));
+  const usable = batches.filter((b) => !b.expired);
+  const stock = new Map<string, number>();
+  for (const b of usable) stock.set(b.productId, (stock.get(b.productId) ?? 0) + b.available);
+  // حد هاليوم إذا محدد، وإلا العام (متل v_below_min)
+  const min = new Map(mins.data!.map((m) => [m.product_id, m.min_pieces ?? 0]));
+  for (const m of dailyMins.data!) if (m.min_pieces !== null) min.set(m.product_id, m.min_pieces);
+
+  const makeable = catalog.filter((p) => p.isActive && (p.kind === "cake" || p.kind === "sauce"));
+  const sorted = [...makeable].sort(saucesLast);
+  const sizes = new Map(makeable.map((p) => [p.id, p.piecesPerCake]));
+  const lines = (list: { product_id: string; qty_pieces: number | null }[]) =>
+    list.map((l) => ({ productId: l.product_id, qtyPieces: l.qty_pieces ?? 0 }));
+  const { lines: shortages, expected } = planShortages(
+    date,
+    requests
+      .data!.filter((r) => planDay(new Date(r.requested_at)) === date)
+      .map((r) => ({
+        branchId: r.requesting_location_id,
+        branchName: r.requesting.name,
+        requestedAt: r.requested_at,
+        open: r.status === "sent" || r.status === "partial",
+        lines: lines(r.stock_request_lines),
+        dispatches: r.dispatches
+          .filter((d) => d.status !== "cancelled")
+          .map((d) => ({ at: d.dispatched_at, lines: lines(d.dispatch_lines) })),
+      })),
+    (id) => usable.filter((b) => b.productId === id),
+    (id) => sizes.get(id) ?? null,
+  );
+  return {
+    rows: buildPlan(sorted, min, shortages, produced, stock),
+    byBranch: summarizeDay(shortages, sorted, 0),
+    // في طلبات لسا ما طلع منها شي، فنواقصها تقدير من الموجود
+    expected,
+    recorded: produced.size > 0,
+    olderOpen: older.data!.filter((r) => planDay(new Date(r.requested_at)) < date).length,
+  };
+}
+export type ProductionPlan = Awaited<ReturnType<typeof productionPlan>>;
 
 /** متابعة يوم للإدارة: إنتاج المصنع، اللي طلع منه للفروع، واللي استلموه (بتاريخ عمّان). */
 export async function dayFollowUp(date: string) {

@@ -17,7 +17,7 @@ import { listAdminLocations } from "@/features/locations/queries";
 import { DifferenceList } from "@/features/orders/components/DifferenceList";
 import type { FollowCell } from "@/features/orders/day-follow";
 import { shiftDate, type DayProduct } from "@/features/orders/day-summary";
-import { docAmount } from "@/features/orders/differences";
+import { productAmount as amount } from "@/features/orders/differences";
 import { moldPhrase } from "@/features/orders/molds";
 import { dayFollowUp } from "@/features/orders/queries";
 import { businessDate, formatClock, formatLongDate } from "@/lib/time";
@@ -33,14 +33,6 @@ export default function TodayPage({ searchParams }: { searchParams: SearchParams
     </Suspense>
   );
 }
-
-const amount = (pieces: number, p: DayProduct) =>
-  docAmount(pieces, {
-    kind: p.kind === "sauce" ? "sauce" : "cake",
-    unit: p.unit ?? null,
-    piecesPerCake: p.piecesPerCake,
-    wholeUnit: p.wholeUnit ?? null,
-  });
 
 async function Today({ searchParams }: { searchParams: SearchParams }) {
   const { date: param } = await searchParams;
