@@ -29,7 +29,7 @@ import {
 import { managementReport, totals } from "@/features/reports/kpis";
 import { resolvePeriod, wasteShare } from "@/features/reports/period";
 import { listAudit } from "@/features/audit/queries";
-import { loadDocuments, ordersOfDay } from "@/features/orders/queries";
+import { dayFollowUp, loadDocuments, ordersOfDay } from "@/features/orders/queries";
 import { IMPORT_HEADERS, packagingLabel } from "@/features/raw/import";
 import {
   listRawMaterials,
@@ -55,6 +55,7 @@ import { allTasksToday, recentTaskRuns } from "@/features/tasks/queries";
 import { ROLE_LABELS } from "@/features/staff/roles";
 import { buildWorkbook, excelResponse, sheet, type ExcelSheet } from "@/lib/excel";
 import { businessDate, countDay, formatClock, requestDay } from "@/lib/time";
+import { unitOf } from "@/lib/units";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -208,6 +209,57 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         }),
       ];
       return excelResponse(await buildWorkbook(sheets), `mekasa-raw-count-template-${today}`);
+    }
+    case "day-follow": {
+      // متابعة يوم: الإنتاج، اللي طلع، واللي استلمه كل فرع
+      const param = search.get("date");
+      const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : businessDate(new Date());
+      const { follow, differences } = await dayFollowUp(date);
+      type Row = (typeof follow.rows)[number];
+      // كيكات للأصناف اللي إلها كيكة، وإلا العدد
+      const units = (pieces: number, r: Row) =>
+        r.product.piecesPerCake ? toCakes(pieces, r.product.piecesPerCake) : pieces;
+      sheets = [
+        sheet({
+          name: `متابعة ${date}`,
+          rows: follow.rows,
+          columns: [
+            { header: "الصنف", value: (r) => r.product.nameEn, width: 28 },
+            {
+              header: "الوحدة",
+              value: (r) =>
+                r.product.piecesPerCake ? (r.product.wholeUnit ?? "كيكة") : unitOf(r.product, "قطعة"),
+            },
+            { header: "الإنتاج", value: (r) => units(r.produced, r) },
+            { header: "طلع", value: (r) => units(r.sent, r) },
+            ...follow.branches.flatMap((b) => [
+              { header: `${b.name} (طلع)`, value: (r: Row) => units(r.byBranch.get(b.id)?.sent ?? 0, r) },
+              {
+                header: `${b.name} (وصل)`,
+                value: (r: Row) => {
+                  const got = r.byBranch.get(b.id)?.received;
+                  return got === null || got === undefined ? "" : units(got, r);
+                },
+              },
+            ]),
+          ],
+        }),
+        sheet({
+          name: "فروقات الاستلام",
+          rows: differences,
+          columns: [
+            { header: "الصنف", value: (d) => d.productName, width: 28 },
+            { header: "من", value: (d) => d.fromName },
+            { header: "لـ", value: (d) => d.toName },
+            { header: "طلع", value: (d) => d.sent },
+            { header: "وصل", value: (d) => d.got },
+            { header: "الفرق", value: (d) => `${d.short ? "ناقص" : "زايد"} ${d.diff}` },
+            { header: "القرار", value: (d) => d.decision ?? "مفتوح", width: 24 },
+            { header: "ملاحظة", value: (d) => d.decisionNote ?? d.branchNote ?? "", width: 30 },
+          ],
+        }),
+      ];
+      return excelResponse(await buildWorkbook(sheets), `mekasa-day-${date}`);
     }
     case "orders-day": {
       // طلبيات يوم مجمّعة حسب الصنف (للإنتاج)، بالكيكات والقطع

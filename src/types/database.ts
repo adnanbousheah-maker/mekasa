@@ -2740,6 +2740,9 @@ export type Database = {
           qty_pieces: number | null;
           receipt_id: string;
           resolution: Database["public"]["Enums"]["discrepancy_resolution"] | null;
+          resolution_link: string | null;
+          resolution_location_id: string | null;
+          resolution_moves: Json | null;
           resolution_note: string | null;
           resolved_at: string | null;
           resolved_by: string | null;
@@ -2757,6 +2760,9 @@ export type Database = {
           qty_pieces?: never;
           receipt_id: string;
           resolution?: Database["public"]["Enums"]["discrepancy_resolution"] | null;
+          resolution_link?: string | null;
+          resolution_location_id?: string | null;
+          resolution_moves?: Json | null;
           resolution_note?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
@@ -2773,6 +2779,9 @@ export type Database = {
           qty_pieces?: never;
           receipt_id?: string;
           resolution?: Database["public"]["Enums"]["discrepancy_resolution"] | null;
+          resolution_link?: string | null;
+          resolution_location_id?: string | null;
+          resolution_moves?: Json | null;
           resolution_note?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
@@ -2799,6 +2808,27 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "receipts";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_lines_resolution_link_fkey";
+            columns: ["resolution_link"];
+            isOneToOne: false;
+            referencedRelation: "receipt_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_lines_resolution_location_id_fkey";
+            columns: ["resolution_location_id"];
+            isOneToOne: false;
+            referencedRelation: "locations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_lines_resolution_location_id_fkey";
+            columns: ["resolution_location_id"];
+            isOneToOne: false;
+            referencedRelation: "v_tasks_today";
+            referencedColumns: ["location_id"];
           },
           {
             foreignKeyName: "receipt_lines_resolved_by_fkey";
@@ -5039,10 +5069,20 @@ export type Database = {
         Args: { p_line_id: string; p_loose_pieces: number; p_reason: string; p_whole_cakes: number };
         Returns: undefined;
       };
+      admin_decide_receipt_difference: {
+        Args: {
+          p_branch_id?: string;
+          p_decision: Database["public"]["Enums"]["discrepancy_resolution"];
+          p_line_id: string;
+          p_note?: string;
+        };
+        Returns: number;
+      };
       admin_decide_request: { Args: { p_approve: boolean; p_request_id: string }; Returns: undefined };
       admin_delete_option: { Args: { p_option_id: string }; Returns: undefined };
       admin_import_raw_count: { Args: { p_rows: Json; p_started_at?: string }; Returns: string };
       admin_record_pin_reset: { Args: { p_staff_id: string }; Returns: undefined };
+      admin_reopen_receipt_difference: { Args: { p_line_id: string }; Returns: undefined };
       admin_resolve_receipt_line: {
         Args: {
           p_line_id: string;
@@ -5391,7 +5431,7 @@ export type Database = {
         | "purchasing";
       count_method: "manual" | "photo";
       count_status: "draft" | "confirmed";
-      discrepancy_resolution: "waste" | "review" | "resolved";
+      discrepancy_resolution: "waste" | "review" | "resolved" | "other_branch" | "not_sent";
       dispatch_kind: "replenishment" | "transfer" | "return";
       dispatch_status: "in_transit" | "received" | "cancelled";
       entry_unit: "cake" | "piece";
@@ -5549,7 +5589,7 @@ export const Constants = {
       ],
       count_method: ["manual", "photo"],
       count_status: ["draft", "confirmed"],
-      discrepancy_resolution: ["waste", "review", "resolved"],
+      discrepancy_resolution: ["waste", "review", "resolved", "other_branch", "not_sent"],
       dispatch_kind: ["replenishment", "transfer", "return"],
       dispatch_status: ["in_transit", "received", "cancelled"],
       entry_unit: ["cake", "piece"],

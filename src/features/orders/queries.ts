@@ -1,10 +1,12 @@
 import "server-only";
-import { requireStaff } from "@/features/auth/session";
+import { requireManager, requireStaff } from "@/features/auth/session";
 import { voidedIds } from "@/features/voids/queries";
 import { createClient } from "@/lib/supabase/server";
 import { recentDates } from "@/lib/day-number";
 import { businessDate, requestDay } from "@/lib/time";
 import { shiftDate, summarizeDay, type DaySummary } from "./day-summary";
+import { followDay, productionAfterCount } from "./day-follow";
+import { differenceItems } from "./differences";
 import { treeOrder } from "@/features/lists/types";
 
 export type ProductKind = "cake" | "packaging" | "sauce";
@@ -194,6 +196,9 @@ export interface DispatchDoc {
       note: string | null;
       lineId: string;
       resolution: string | null;
+      // القرار "استلمها فرع ثاني": اسم الفرع
+      resolutionBranch: string | null;
+      resolutionNote: string | null;
       // تالف بالتوصيل، بالقطع
       damagedPieces: number;
     } | null;
@@ -206,7 +211,7 @@ const REQUEST_COLUMNS =
   "id, status, requested_at, requested_by, requesting_location_id, replaces_request_id, letters, requesting:locations!stock_requests_requesting_location_id_fkey(name), supplying:locations!stock_requests_supplying_location_id_fkey(name, kind), stock_request_lines(id, product_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, suggested_pieces, dispatch_lines(qty_pieces, dispatch:dispatches(status))), stock_request_missing(product_id, suggested_pieces)";
 
 const DISPATCH_COLUMNS =
-  "id, kind, status, request_id, from_location_id, to_location_id, dispatched_at, dispatched_by, driver_name, from:locations!dispatches_from_location_id_fkey(name, kind), to:locations!dispatches_to_location_id_fkey(name), dispatch_lines(id, product_id, request_line_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, dispatch_line_batches(qty_pieces, is_fefo_override, batch:batches(production_date, day_number))), receipts(received_at, received_by, receipt_lines(id, dispatch_line_id, whole_cakes, loose_pieces, qty_pieces, note, resolution, damaged_pieces))";
+  "id, kind, status, request_id, from_location_id, to_location_id, dispatched_at, dispatched_by, driver_name, from:locations!dispatches_from_location_id_fkey(name, kind), to:locations!dispatches_to_location_id_fkey(name), dispatch_lines(id, product_id, request_line_id, whole_cakes, loose_pieces, qty_pieces, pieces_per_cake_snapshot, dispatch_line_batches(qty_pieces, is_fefo_override, batch:batches(production_date, day_number))), receipts(received_at, received_by, receipt_lines(id, dispatch_line_id, whole_cakes, loose_pieces, qty_pieces, note, resolution, resolution_note, damaged_pieces, resolution_location:locations(name)))";
 
 /** الطلبات والإخراجات حسب فلتر. RLS بتخلي كل واحد يشوف اللي إله علاقة فيه بس. */
 export async function loadDocuments(filter: {
@@ -226,6 +231,8 @@ export async function loadDocuments(filter: {
     includeCancelled?: boolean;
   };
   sinceDays?: number;
+  // إخراجات طلعت بهالفترة بس (بدل sinceDays)
+  dispatchedBetween?: { from: string; to: string };
 }): Promise<{ requests: RequestDoc[]; dispatches: DispatchDoc[] }> {
   await requireStaff();
   const supabase = await createClient();
@@ -246,8 +253,9 @@ export async function loadDocuments(filter: {
   let dq = supabase
     .from("dispatches")
     .select(DISPATCH_COLUMNS)
-    .gte("dispatched_at", since)
+    .gte("dispatched_at", filter.dispatchedBetween?.from ?? since)
     .order("dispatched_at", { ascending: false });
+  if (filter.dispatchedBetween) dq = dq.lt("dispatched_at", filter.dispatchedBetween.to);
   if (filter.dispatches?.fromLocationId) dq = dq.eq("from_location_id", filter.dispatches.fromLocationId);
   if (filter.dispatches?.toLocationId) dq = dq.eq("to_location_id", filter.dispatches.toLocationId);
   if (filter.dispatches?.statuses) dq = dq.in("status", filter.dispatches.statuses);
@@ -366,6 +374,8 @@ export async function loadDocuments(filter: {
                   qtyPieces: got.qty_pieces ?? 0,
                   note: got.note,
                   resolution: got.resolution,
+                  resolutionBranch: got.resolution_location?.name ?? null,
+                  resolutionNote: got.resolution_note,
                   damagedPieces: got.damaged_pieces,
                 }
               : null,
@@ -641,4 +651,68 @@ export function openForDispatch(requests: RequestDoc[]): RequestDoc[] {
           },
     )
     .filter((r) => r.lines.length > 0);
+}
+
+/** متابعة يوم للإدارة: إنتاج المصنع، اللي طلع منه للفروع، واللي استلموه (بتاريخ عمّان). */
+export async function dayFollowUp(date: string) {
+  await requireManager();
+  const supabase = await createClient();
+  const { data: factory, error } = await supabase
+    .from("locations")
+    .select("id")
+    .eq("kind", "factory")
+    .limit(1)
+    .single();
+  if (error) throw new Error(`Could not load the factory: ${error.message}`);
+  const [{ dispatches }, entries, counts, voidedProduction, voidedCounts, catalog] = await Promise.all([
+    loadDocuments({
+      dispatches: {},
+      dispatchedBetween: {
+        from: `${shiftDate(date, -1)}T00:00:00Z`,
+        to: `${shiftDate(date, 2)}T00:00:00Z`,
+      },
+    }),
+    supabase
+      .from("production_entries")
+      .select(
+        "id, recorded_at, staff:staff!production_entries_recorded_by_fkey(full_name), production_lines(product_id, qty_pieces)",
+      )
+      .eq("location_id", factory.id)
+      .eq("production_date", date)
+      .order("recorded_at"),
+    supabase
+      .from("stock_counts")
+      .select("id, started_at, staff:staff!stock_counts_counted_by_fkey(full_name)")
+      .eq("location_id", factory.id)
+      .eq("business_date", date)
+      .eq("status", "confirmed")
+      .eq("scope", "stock")
+      .order("started_at", { ascending: false }),
+    voidedIds("production"),
+    voidedIds("count"),
+    products(supabase),
+  ]);
+  if (entries.error) throw new Error(`Could not load production: ${entries.error.message}`);
+  if (counts.error) throw new Error(`Could not load the factory count: ${counts.error.message}`);
+  const ofDay = dispatches.filter((d) => businessDate(new Date(d.dispatchedAt)) === date);
+  const production = entries.data.filter((e) => !voidedProduction.has(e.id));
+  const count = counts.data.find((c) => !voidedCounts.has(c.id)) ?? null;
+  const cakeMoves = ofDay.filter((d) => d.fromLocationId === factory.id && d.kind === "replenishment");
+  return {
+    follow: followDay(
+      catalog.filter((p) => p.kind === "cake" || p.kind === "sauce"),
+      production.flatMap((e) =>
+        e.production_lines.map((l) => ({ productId: l.product_id, qtyPieces: l.qty_pieces ?? 0 })),
+      ),
+      cakeMoves,
+    ),
+    // الفروقات من كل الإخراجات (التغليف والتحويل كمان)
+    differences: differenceItems(ofDay),
+    production: production.map((e) => ({ at: e.recorded_at, by: e.staff?.full_name ?? "" })),
+    count: count ? { id: count.id, at: count.started_at, by: count.staff?.full_name ?? "" } : null,
+    lateProduction: productionAfterCount(
+      count?.started_at ?? null,
+      production.map((e) => e.recorded_at),
+    ),
+  };
 }

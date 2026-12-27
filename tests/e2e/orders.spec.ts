@@ -176,10 +176,48 @@ test.describe("admin", () => {
       (await page.locator('a[aria-current="true"]').getAttribute("href"))!,
       page.url(),
     ).searchParams.get("id");
-    await detail.getByRole("button", { name: "اعتمد الفرق كتالف" }).click();
-    // ما عاد فيها فرق مفتوح، فبتطلع من هالفلتر
-    await expect(page.getByText("ما في حركات.")).toBeVisible();
     await page.goto(`/admin/orders?filter=all&id=${id}`);
+    const differences = detail.getByRole("region", { name: "فروقات الاستلام" });
+    const decide = async (option: string, branch?: string) => {
+      await differences.getByRole("button", { name: "قرّر على فرق Flan" }).click();
+      const dialog = page.getByRole("dialog", { name: "فرق Flan" });
+      await expect(dialog.getByRole("button", { name: "احفظ القرار" })).toBeDisabled();
+      await dialog.getByRole("radio", { name: option }).click();
+      if (branch) await dialog.getByRole("button", { name: branch }).click();
+      await dialog.getByRole("button", { name: "احفظ القرار" }).click();
+      await expect(dialog).toBeHidden();
+    };
+    const undo = async () => {
+      await differences.getByRole("button", { name: "رجّع القرار على Flan" }).click();
+      await expect(differences.getByRole("button", { name: "قرّر على فرق Flan" })).toBeVisible();
+    };
+    // ناقص 5 قطع. ما طلعت من المصنع: بترجع لستوكه، والرجوع عن القرار بيرجّع الستوك
+    const factory = await stockOf("FAC", "Flan");
+    await decide("ما طلعت من المصنع (نسيوها)");
+    await expect(differences).toContainText("✓ ما طلعت من المصنع");
+    expect(await stockOf("FAC", "Flan")).toBe(factory + 5);
+    await undo();
+    expect(await stockOf("FAC", "Flan")).toBe(factory);
+    // استلمها فرع ثاني
+    const jubeiha = await stockOf("JBH", "Flan");
+    await decide("استلمها فرع ثاني", "الجبيهة");
+    await expect(differences).toContainText("✓ استلمها الجبيهة");
+    expect(await stockOf("JBH", "Flan")).toBe(jubeiha + 5);
+    await undo();
+    expect(await stockOf("JBH", "Flan")).toBe(jubeiha);
+
+    // متابعة اليوم: نفس الفرق ومنها بينقرر كمان
+    await page.goto("/admin/today");
+    await expect(page.getByRole("heading", { name: "متابعة اليوم" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Flan/ })).toContainText("وصل");
+    expect((await page.request.get("/admin/export/day-follow")).status()).toBe(200);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("list", { name: "صنف صنف" })).toContainText("Flan");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.setViewportSize({ width: 1360, height: 900 });
+
+    await page.goto(`/admin/orders?filter=all&id=${id}`);
+    await decide("انكسرت أو تلفت بالطريق");
     await expect(detail).toContainText("اعتُمد تالف");
 
     // الفرع طلع استلم الكيكتين: الأدمن بيصحح اللي وصل بسبب

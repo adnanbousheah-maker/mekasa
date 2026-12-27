@@ -265,6 +265,9 @@ function ReceiptDiff({ dispatch, now }: { dispatch: DispatchDoc; now: Date }) {
         ? `${pieces} حبة`
         : formatQuantity(pieces, l.piecesPerCake);
   const rows = dispatch.lines.filter((l) => l.received && l.received.qtyPieces !== l.qtyPieces);
+  // الإدارة قررت وين راحت (فرع ثاني أو ما طلعت)، فما في "وصل الباقي"
+  const decided = (l: DispatchDoc["lines"][number]) =>
+    l.received?.resolution === "other_branch" || l.received?.resolution === "not_sent";
   if (rows.length === 0) return null;
   const canAdd =
     !!dispatch.receivedAt &&
@@ -292,7 +295,7 @@ function ReceiptDiff({ dispatch, now }: { dispatch: DispatchDoc; now: Date }) {
               {amount(l.received!.qtyPieces, l)}
             </td>
             <td className="py-1.5 text-end">
-              {canAdd && l.received!.qtyPieces < l.qtyPieces && (
+              {canAdd && l.received!.qtyPieces < l.qtyPieces && !decided(l) && (
                 <ReceiveRemainder
                   lineId={l.received!.lineId}
                   productName={l.productName}

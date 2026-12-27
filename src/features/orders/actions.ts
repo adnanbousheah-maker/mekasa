@@ -38,6 +38,12 @@ function messageFor(error: { code?: string; hint?: string; message: string }): O
   if (error.hint === "too_many_pieces") return { status: "error", message: "القطع لحد 99" };
   if (error.hint === "letters_factory_only")
     return { status: "error", message: "الحروف بتنطلب مع طلب المصنع بس" };
+  if (error.hint === "difference_decided")
+    return {
+      status: "error",
+      message: "الإدارة أخذت قرار على هالفرق. لازم ينفك القرار أول (زر «رجّع القرار»).",
+    };
+  if (error.hint === "choose_branch") return { status: "error", message: "اختار فرع ثاني" };
   if (error.code === "42501") return { status: "error", message: "ما إلك صلاحية لهالعملية" };
   if (error.code === "23514" || error.code === "23505")
     return { status: "error", message: "في معلومة مش منطقية أو العملية انعملت قبل" };
@@ -300,27 +306,54 @@ export async function decideRequestAction(requestId: string, approve: boolean): 
   return { status: "done", id: requestId };
 }
 
-const resolutionSchema = z.object({
-  lineId: z.uuid(),
-  resolution: z.enum(["waste", "review", "resolved"]),
-  note: z.string().trim().max(300).default(""),
-});
+const decisionSchema = z
+  .object({
+    lineId: z.uuid(),
+    decision: z.enum(["other_branch", "not_sent", "waste", "resolved"]),
+    branchId: z.uuid().optional(),
+    note: z.string().trim().max(200).optional(),
+  })
+  .refine((v) => v.decision !== "other_branch" || v.branchId, "اختار الفرع اللي استلمها");
 
-export async function resolveReceiptLineAction(
-  input: z.input<typeof resolutionSchema>,
-): Promise<OrderResult> {
+export type DifferenceDecision = z.input<typeof decisionSchema>["decision"];
+
+/**
+ * قرار الأدمن على فرق استلام: فرع ثاني استلمها، ما طلعت أصلاً (هدول بيصلّحوا الستوك)، تالف، أو معتمد.
+ */
+export async function decideDifferenceAction(input: z.input<typeof decisionSchema>): Promise<OrderResult> {
   await requireAdmin();
-  const parsed = resolutionSchema.safeParse(input);
-  if (!parsed.success) return { status: "error", message: "القرار مش صحيح" };
+  const parsed = decisionSchema.safeParse(input);
+  if (!parsed.success)
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "القرار مش صحيح" };
+  const { lineId, decision, branchId, note } = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_resolve_receipt_line", {
-    p_line_id: parsed.data.lineId,
-    p_resolution: parsed.data.resolution,
-    p_note: parsed.data.note || undefined,
-  });
+  const { error } =
+    decision === "other_branch" || decision === "not_sent"
+      ? await supabase.rpc("admin_decide_receipt_difference", {
+          p_line_id: lineId,
+          p_decision: decision,
+          p_branch_id: decision === "other_branch" ? branchId : undefined,
+          p_note: note || undefined,
+        })
+      : await supabase.rpc("admin_resolve_receipt_line", {
+          p_line_id: lineId,
+          p_resolution: decision,
+          p_note: note || undefined,
+        });
   if (error) return messageFor(error);
   refresh();
-  return { status: "done", id: parsed.data.lineId };
+  return { status: "done", id: lineId };
+}
+
+/** رجوع عن قرار: الفرق بيرجع مفتوح والستوك متل ما كان قبله. */
+export async function reopenDifferenceAction(lineId: string): Promise<OrderResult> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(lineId).success) return { status: "error", message: "السطر مش موجود" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_reopen_receipt_difference", { p_line_id: lineId });
+  if (error) return messageFor(error);
+  refresh();
+  return { status: "done", id: lineId };
 }
 
 const receiptCorrectionSchema = z.object({

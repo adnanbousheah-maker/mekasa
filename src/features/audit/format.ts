@@ -42,6 +42,8 @@ const FIELD_LABELS: Record<string, string> = {
   loose_pieces: "قطع",
   status: "الحالة",
   resolution: "القرار",
+  resolution_note: "ملاحظة القرار",
+  resolution_location_id: "الفرع الثاني",
   qty_base: "الكمية",
   factor: "الحجم",
   code: "الكود",
@@ -51,7 +53,18 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 // حقول تقنية ما بتعني للأدمن إشي
-const HIDDEN = new Set(["updated_at", "created_at", "id", "created_by", "updated_by", "last_login_at"]);
+const HIDDEN = new Set([
+  "updated_at",
+  "created_at",
+  "id",
+  "created_by",
+  "updated_by",
+  "last_login_at",
+  "resolved_by",
+  "resolved_at",
+  "resolution_moves",
+  "resolution_link",
+]);
 
 function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? key.replaceAll("_", " ");

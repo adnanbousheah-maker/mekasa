@@ -6,11 +6,10 @@ import { Suspense } from "react";
 import { AdminLoading } from "@/components/ui/AdminLoading";
 import { ProductName } from "@/components/ui/ProductName";
 import { ExportButton, FilterLinks, PageHeader } from "@/features/admin/components/AdminBits";
-import {
-  ApproveRequest,
-  CancelRequest,
-  ResolveDifference,
-} from "@/features/orders/components/AdminDecisions";
+import { ApproveRequest, CancelRequest } from "@/features/orders/components/AdminDecisions";
+import { DifferenceList } from "@/features/orders/components/DifferenceList";
+import { decisionLabel, differenceItems } from "@/features/orders/differences";
+import { listAdminLocations } from "@/features/locations/queries";
 import { REQUEST_STATUS_LABELS, dayLabel } from "@/features/orders/components/OrderBits";
 import { linesSummary, receiptDifference, requestVsDispatch } from "@/features/orders/logic";
 import { loadDocuments, type DispatchDoc, type RequestDoc } from "@/features/orders/queries";
@@ -65,9 +64,10 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
   const canDelete = editor || manager.roles.includes("general_manager");
   await connection();
   const supabase = await createClient();
-  const [{ requests, dispatches }, { data: settings }] = await Promise.all([
+  const [{ requests, dispatches }, { data: settings }, locations] = await Promise.all([
     loadDocuments({ requests: {}, dispatches: { includeCancelled: true }, sinceDays: 30 }),
     supabase.from("app_settings").select("unreceived_alert_hours, factory_dispatch_without_stock").single(),
+    listAdminLocations(),
   ]);
   const alertHours = settings?.unreceived_alert_hours ?? 3;
 
@@ -204,6 +204,7 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
             chosen={typeof params.id === "string"}
             editor={editor}
             canDelete={canDelete}
+            branches={locations.filter((l) => l.kind === "branch")}
           />
         )}
       </div>
@@ -236,11 +237,13 @@ function MoveDetail({
   chosen,
   editor,
   canDelete,
+  branches,
 }: {
   move: Move;
   chosen: boolean;
   editor: boolean;
   canDelete: boolean;
+  branches: { id: string; name: string }[];
 }) {
   const { request: r, dispatch: d } = move;
   const productIds = [
@@ -265,9 +268,7 @@ function MoveDetail({
     d?.driverName ? `السائق: ${d.driverName}` : null,
     d?.receivedBy ? `استلمه ${d.receivedBy} ${formatClock(new Date(d.receivedAt!))}` : null,
   ].filter(Boolean);
-  const openDiffLines = d
-    ? d.lines.filter((l) => l.received && l.received.qtyPieces !== l.qtyPieces && !l.received.resolution)
-    : [];
+  const differences = d ? differenceItems([d]) : [];
   const q = (n: number | undefined, ppc: number | null) =>
     n === undefined ? "—" : formatQuantityCompact(n, ppc);
 
@@ -373,8 +374,8 @@ function MoveDetail({
                         ? `تالف بالتوصيل: ${formatQuantityCompact(row.got.damagedPieces, row.ppc)}`
                         : null,
                       row.got?.note,
-                      row.got?.resolution
-                        ? { waste: "اعتُمد تالف", review: "للمراجعة", resolved: "انحل" }[row.got.resolution]
+                      row.got && row.sent && d
+                        ? decisionLabel(row.got, row.got.qtyPieces < row.sent.qtyPieces, d.fromName)
                         : null,
                     ]
                       .filter(Boolean)
@@ -422,9 +423,7 @@ function MoveDetail({
           explanation={`إخراج ${d.fromName} ← ${d.toName} رح ينلغى: الكميات بترجع لـ${d.fromName}${r ? "، والطلب بيرجع بانتظار الإخراج" : ""}. استعمله بس إذا البضاعة ما طلعت فعلاً.`}
         />
       )}
-      {editor && openDiffLines.length > 0 && (
-        <ResolveDifference lineIds={openDiffLines.map((l) => l.received!.lineId)} />
-      )}
+      {differences.length > 0 && <DifferenceList items={differences} branches={branches} editor={editor} />}
       {r && r.status !== "pending_approval" && (
         <span className="text-xs text-muted">حالة الطلب: {REQUEST_STATUS_LABELS[r.status]}</span>
       )}

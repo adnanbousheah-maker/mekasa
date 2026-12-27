@@ -43,6 +43,11 @@ const GROUPS: { title: string | null; items: Item[] }[] = [
         badge: "urgent",
       },
       {
+        href: "/admin/today",
+        label: "متابعة اليوم",
+        icon: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
+      },
+      {
         href: "/admin/notifications",
         label: "الإشعارات",
         icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0",

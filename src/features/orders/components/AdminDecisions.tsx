@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Dialog } from "@/components/ui/Dialog";
-import { cancelRequestAction, decideRequestAction, resolveReceiptLineAction } from "../actions";
+import { cancelRequestAction, decideRequestAction } from "../actions";
 import { guardNetwork } from "@/lib/network";
 
 const small = "h-10 rounded-[10px] px-3.5 text-sm font-semibold disabled:opacity-40";
@@ -35,55 +35,6 @@ export function ApproveRequest({ requestId }: { requestId: string }) {
         className={`${small} border border-danger-line text-danger-text`}
       >
         ارفض
-      </button>
-      {error && (
-        <span role="alert" className="text-sm text-danger-text">
-          {error}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** قرار على فرق الاستلام: تالف، مراجعة، أو انحل. */
-export function ResolveDifference({ lineIds }: { lineIds: string[] }) {
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, startTransition] = useTransition();
-  const resolve = (resolution: "waste" | "review" | "resolved") =>
-    startTransition(() =>
-      guardNetwork(async () => {
-        for (const lineId of lineIds) {
-          const result = await resolveReceiptLineAction({ lineId, resolution });
-          if (result.status === "error") return setError(result.message);
-        }
-        setError(null);
-      }, setError),
-    );
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={() => resolve("waste")}
-        className={`${small} bg-ink text-white`}
-      >
-        اعتمد الفرق كتالف
-      </button>
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={() => resolve("review")}
-        className={`${small} border border-line-strong`}
-      >
-        علّق للمراجعة
-      </button>
-      <button
-        type="button"
-        disabled={isSaving}
-        onClick={() => resolve("resolved")}
-        className={`${small} border border-line-strong`}
-      >
-        انحل
       </button>
       {error && (
         <span role="alert" className="text-sm text-danger-text">
