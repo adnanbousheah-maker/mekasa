@@ -192,11 +192,17 @@ function BranchTasks({ data }: { data: BranchHomeData | null }) {
           </span>
           <span className="flex min-w-0 grow flex-col">
             <strong className="text-[15px]">نواقص طلبية اليوم: {itemsPhrase(shortages.length)}</strong>
-            <span dir="auto" className="text-[13px]">
-              {shortages.slice(0, 3).join("، ")}
-              {shortages.length > 3 ? "…" : ""} · شوفهم
+            <span className="text-[13px]">
+              {shortages.slice(0, 3).map((name, i) => (
+                <span key={name}>
+                  {i > 0 && "، "}
+                  <bdi>{name}</bdi>
+                </span>
+              ))}
+              {shortages.length > 3 && " وغيرهم"}
             </span>
           </span>
+          <span className="shrink-0 text-sm font-semibold underline">شوفهم</span>
         </Link>
       )}
       {data && data.nearExpiry.length > 0 && (

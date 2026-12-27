@@ -108,7 +108,7 @@ export function DispatchSheet({
           )}
         </tbody>
         {molds.cakes + molds.pieces > 0 && (
-          <tfoot>
+          <tfoot className="print:table-row-group">
             <tr className="border-b-2 border-ink">
               <td />
               <th scope="row" className="py-2.5 text-right font-bold">
@@ -121,10 +121,7 @@ export function DispatchSheet({
           </tfoot>
         )}
       </table>
-      <p className="text-sm text-muted">
-        {lines.length} {lines.length === 1 ? "صنف" : lines.length === 2 ? "صنفين" : "أصناف"}. هاد اللي طلع
-        فعلاً بهالسيارة.
-      </p>
+      <p className="text-sm text-muted">{itemsPhrase(lines.length)}. هاد اللي طلع فعلاً بهالسيارة.</p>
 
       {missing.length > 0 && (
         <section

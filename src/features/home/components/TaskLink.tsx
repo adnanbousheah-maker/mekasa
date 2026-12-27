@@ -17,7 +17,7 @@ export function TaskLink({ href, title, description, icon, variant = "row", asid
     return (
       <Link
         href={href}
-        className="flex h-[116px] flex-col gap-2.5 rounded-[18px] border border-line bg-surface p-4 active:bg-quiet"
+        className="flex min-h-[116px] flex-col gap-2.5 rounded-[18px] border border-line bg-surface p-4 active:bg-quiet"
       >
         <span className="flex items-start justify-between">
           <span className="flex size-11 items-center justify-center rounded-xl bg-quiet">{icon}</span>

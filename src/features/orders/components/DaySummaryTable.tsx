@@ -125,7 +125,7 @@ export function DaySummaryTable({ summary, date, today, basePath, exportHref }: 
               ])}
             </tbody>
             {allMolds.cakes + allMolds.pieces > 0 && (
-              <tfoot>
+              <tfoot className="print:table-row-group">
                 <tr className="border-t-2 border-ink">
                   <th scope="row" className="px-3 py-2.5 text-right font-bold">
                     مجموع القوالب
