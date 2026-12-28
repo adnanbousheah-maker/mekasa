@@ -20,9 +20,9 @@ type Props = {
   exportHref?: string;
 };
 
-/** خطة الإنتاج اليومي (27 ديسمبر): الحد الأدنى + نواقص طلبية اليوم. بتنطبع ورقة للمصنع. */
+/** خطة الإنتاج اليومي (27 و28 ديسمبر): الحد الأدنى + نواقص الطلبية − المتبقي بعد الإخراج. بتنطبع ورقة للمصنع. */
 export function ProductionPlanTable({ plan, date, latest, now, basePath, exportHref }: Props) {
-  const { rows, byBranch, expected, recorded, olderOpen } = plan;
+  const { rows, byBranch, expected, noOrders, recorded, olderOpen } = plan;
   const today = businessDate(now);
   const href = (d: string) => (d === latest ? basePath : `${basePath}?date=${d}`);
   const arrow = "flex h-12 items-center rounded-xl border border-line-strong bg-surface px-3 text-sm";
@@ -66,7 +66,9 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
               {date === today ? " (اليوم)" : date > today ? " (بكرا)" : ""}
             </span>
           </h2>
-          <p className="text-sm text-muted">إنتاج اليوم = الحد الأدنى + نواقص طلبية اليوم</p>
+          <p className="text-sm text-muted">
+            إنتاج اليوم = الحد الأدنى + نواقص الطلبية − المتبقي بعد إخراج الطلبيات
+          </p>
         </div>
         <Image
           src="/logo.png"
@@ -80,7 +82,13 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
       {expected && (
         <p role="note" className="rounded-xl bg-info-soft px-3 py-2.5 text-sm text-info-text">
           <span className="font-semibold">نواقص متوقعة: </span>
-          في طلبات لسا ما طلعت، فحسبنا اللي الموجود بالمصنع ما بيكفيه. الأرقام بتتأكد بعد إخراج الصبح.
+          في طلبات لسا ما طلعت، فحسبنا اللي الموجود بالمصنع ما بيكفيه، والمتبقي بعد ما تطلع. الأرقام بتتأكد
+          بعد إخراج الصبح.
+        </p>
+      )}
+      {noOrders && (
+        <p role="note" className="rounded-xl bg-info-soft px-3 py-2.5 text-sm text-info-text">
+          لسا ما وصلت طلبيات هاليوم، فالمتبقي هو كل الموجود. الأرقام بتتغير لما الفروع تطلب.
         </p>
       )}
       {olderOpen > 0 && (
@@ -103,11 +111,14 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
                 <th scope="col" className="px-3 py-2.5 text-right font-semibold">
                   الصنف
                 </th>
-                <th scope="col" className="px-1.5 py-2.5 font-semibold">
+                <th scope="col" className="px-1 py-2.5 font-semibold">
                   الحد الأدنى
                 </th>
-                <th scope="col" className="px-1.5 py-2.5 font-semibold">
+                <th scope="col" className="px-1 py-2.5 font-semibold">
                   النواقص
+                </th>
+                <th scope="col" className="px-1 py-2.5 font-semibold">
+                  المتبقي
                 </th>
                 <th scope="col" className="bg-quiet-strong px-2 py-2.5 font-bold text-ink">
                   لازم ننتج
@@ -124,7 +135,7 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
                       <tr key={`cat-${r.product.id}`} className="border-t border-line bg-quiet">
                         <th
                           scope="colgroup"
-                          colSpan={5}
+                          colSpan={6}
                           className="px-3 py-1.5 text-right text-[13px] font-bold"
                         >
                           {r.product.category}
@@ -133,25 +144,23 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
                     ]
                   : []),
                 <tr key={r.product.id} className="border-t border-line-soft print:border-print-rule">
-                  <th scope="row" className="px-3 py-2 text-right font-semibold print:py-1">
+                  <th scope="row" className="px-2 py-2 text-right font-semibold print:py-1">
                     <ProductName name={r.product.nameEn} />
-                    {r.stock > 0 && (
-                      <span className="block text-xs font-normal text-muted print:hidden">
-                        موجود هلا: {amount(r.stock, r.product)}
-                      </span>
-                    )}
                   </th>
-                  <td className="px-1.5 py-2 text-center tabular-nums print:py-1">
+                  <td className="px-1 py-2 text-center tabular-nums print:py-1">
                     {r.min > 0 ? amount(r.min, r.product) : "—"}
                   </td>
                   <td
-                    className={`px-1.5 py-2 text-center tabular-nums print:py-1 ${r.short > 0 ? "font-semibold text-info-text print:text-ink" : ""}`}
+                    className={`px-1 py-2 text-center tabular-nums print:py-1 ${r.short > 0 ? "font-semibold text-info-text print:text-ink" : ""}`}
                   >
                     {r.short > 0 ? amount(r.short, r.product) : "—"}
                   </td>
+                  <td className="px-1 py-2 text-center tabular-nums print:py-1">
+                    {r.remaining > 0 ? amount(r.remaining, r.product) : "—"}
+                  </td>
                   <td className="bg-quiet px-2 py-2 text-center font-bold tabular-nums print:py-1">
-                    {amount(r.plan, r.product)}
-                    {recorded && r.product.kind !== "sauce" && (
+                    {r.plan > 0 ? amount(r.plan, r.product) : <span className="text-ok-text">بيكفي</span>}
+                    {recorded && (r.plan > 0 || r.produced > 0) && r.product.kind !== "sauce" && (
                       <span
                         className={`block text-xs font-semibold print:hidden ${r.produced >= r.plan ? "text-ok-text" : "text-warn-text"}`}
                       >
@@ -171,8 +180,9 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
                 <th scope="row" className="px-3 py-2.5 text-right font-bold">
                   مجموع القوالب
                 </th>
-                <td className="px-1.5 py-2.5 text-center font-bold">{molds((r) => r.min)}</td>
-                <td className="px-1.5 py-2.5 text-center font-bold">{molds((r) => r.short)}</td>
+                <td className="px-1 py-2.5 text-center font-bold">{molds((r) => r.min)}</td>
+                <td className="px-1 py-2.5 text-center font-bold">{molds((r) => r.short)}</td>
+                <td className="px-1 py-2.5 text-center font-bold">{molds((r) => r.remaining)}</td>
                 <td className="bg-quiet-strong px-2 py-2.5 text-center text-base font-bold">
                   {molds((r) => r.plan)}
                 </td>
@@ -181,6 +191,13 @@ export function ProductionPlanTable({ plan, date, latest, now, basePath, exportH
             </tfoot>
           </table>
         </div>
+      )}
+
+      {rows.length > 0 && (
+        <p className="text-sm text-muted">
+          المتبقي = كيك الأيام اللي قبل اللي ضل بالمصنع بعد طلعة الصبح، بدون المنتهي وبدون إنتاج اليوم. إذا
+          المتبقي أكثر من المطلوب بنكتب &quot;بيكفي&quot;.
+        </p>
       )}
 
       <h2 className="mt-1 text-lg font-bold">

@@ -669,11 +669,11 @@ export async function productionPlan(date: string) {
     .single();
   if (error) throw new Error(`Could not load the factory: ${error.message}`);
   const current = date >= planDay(new Date());
-  const [requests, mins, dailyMins, entries, batches, older, catalog] = await Promise.all([
+  const [requests, mins, dailyMins, entries, batches, older, ledger, catalog] = await Promise.all([
     supabase
       .from("stock_requests")
       .select(
-        "id, status, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), stock_request_lines(product_id, qty_pieces), dispatches(status, dispatched_at, dispatch_lines(product_id, qty_pieces))",
+        "id, status, requested_at, requesting_location_id, requesting:locations!stock_requests_requesting_location_id_fkey(name), stock_request_lines(product_id, qty_pieces), dispatches(id, status, dispatched_at, dispatch_lines(product_id, qty_pieces))",
       )
       .eq("supplying_location_id", factory.id)
       .in("status", ["sent", "partial", "dispatched", "received"])
@@ -699,9 +699,10 @@ export async function productionPlan(date: string) {
       .eq("supplying_location_id", factory.id)
       .in("status", ["sent", "partial"])
       .lt("requested_at", `${date}T00:00:00Z`),
+    supabase.rpc("factory_remaining", { p_date: date }),
     products(supabase),
   ]);
-  for (const r of [requests, mins, dailyMins, entries, older])
+  for (const r of [requests, mins, dailyMins, entries, older, ledger])
     if (r.error) throw new Error(`Could not load the production plan: ${r.error.message}`);
 
   const voided = await voidedIds(
@@ -711,9 +712,15 @@ export async function productionPlan(date: string) {
   const produced = new Map<string, number>();
   for (const l of entries.data!.filter((e) => !voided.has(e.id)).flatMap((e) => e.production_lines))
     produced.set(l.product_id, (produced.get(l.product_id) ?? 0) + (l.qty_pieces ?? 0));
-  const usable = batches.filter((b) => !b.expired);
-  const stock = new Map<string, number>();
-  for (const b of usable) stock.set(b.productId, (stock.get(b.productId) ?? 0) + b.available);
+  // المنتهي بيوم الخطة ما بيطلع (خطة بكرا: اللي بينتهي بكرا)
+  const usable = batches.filter((b) => b.expiresOn > date);
+  // المتبقي من الأيام اللي قبل، وقديش طلع منه بكل إخراج بهاليوم
+  const remaining = new Map<string, number>();
+  const oldOut = new Map<string, number>();
+  for (const r of ledger.data!) {
+    if (r.dispatch_id) oldOut.set(`${r.dispatch_id}:${r.product_id}`, r.qty_pieces);
+    else remaining.set(r.product_id, r.qty_pieces);
+  }
   // حد هاليوم إذا محدد، وإلا العام (متل v_below_min)
   const min = new Map(mins.data!.map((m) => [m.product_id, m.min_pieces ?? 0]));
   for (const m of dailyMins.data!) if (m.min_pieces !== null) min.set(m.product_id, m.min_pieces);
@@ -723,28 +730,35 @@ export async function productionPlan(date: string) {
   const sizes = new Map(makeable.map((p) => [p.id, p.piecesPerCake]));
   const lines = (list: { product_id: string; qty_pieces: number | null }[]) =>
     list.map((l) => ({ productId: l.product_id, qtyPieces: l.qty_pieces ?? 0 }));
-  const { lines: shortages, expected } = planShortages(
+  const ofDay = requests.data!.filter((r) => planDay(new Date(r.requested_at)) === date);
+  const {
+    lines: shortages,
+    expected,
+    remainingShift,
+  } = planShortages(
     date,
-    requests
-      .data!.filter((r) => planDay(new Date(r.requested_at)) === date)
-      .map((r) => ({
-        branchId: r.requesting_location_id,
-        branchName: r.requesting.name,
-        requestedAt: r.requested_at,
-        open: r.status === "sent" || r.status === "partial",
-        lines: lines(r.stock_request_lines),
-        dispatches: r.dispatches
-          .filter((d) => d.status !== "cancelled")
-          .map((d) => ({ at: d.dispatched_at, lines: lines(d.dispatch_lines) })),
-      })),
+    ofDay.map((r) => ({
+      branchId: r.requesting_location_id,
+      branchName: r.requesting.name,
+      requestedAt: r.requested_at,
+      open: r.status === "sent" || r.status === "partial",
+      lines: lines(r.stock_request_lines),
+      dispatches: r.dispatches
+        .filter((d) => d.status !== "cancelled")
+        .map((d) => ({ id: d.id, at: d.dispatched_at, lines: lines(d.dispatch_lines) })),
+    })),
     (id) => usable.filter((b) => b.productId === id),
     (id) => sizes.get(id) ?? null,
+    (dispatchId, productId) => oldOut.get(`${dispatchId}:${productId}`) ?? 0,
   );
+  for (const [id, qty] of remainingShift) remaining.set(id, (remaining.get(id) ?? 0) + qty);
   return {
-    rows: buildPlan(sorted, min, shortages, produced, stock),
+    rows: buildPlan(sorted, min, shortages, produced, remaining),
     byBranch: summarizeDay(shortages, sorted, 0),
     // في طلبات لسا ما طلع منها شي، فنواقصها تقدير من الموجود
     expected,
+    // ما وصل ولا طلب لهاليوم لسا، فالمتبقي هو كل الموجود
+    noOrders: current && ofDay.length === 0,
     recorded: produced.size > 0,
     olderOpen: older.data!.filter((r) => planDay(new Date(r.requested_at)) < date).length,
   };

@@ -15,6 +15,7 @@ const night = (over: Partial<PlanRequest> = {}): PlanRequest => ({
   ...over,
 });
 const out = (time: string, qtyPieces: number, productId = "latte") => ({
+  id: time,
   at: at(time),
   lines: [{ productId, qtyPieces }],
 });
@@ -75,6 +76,38 @@ describe("planShortages", () => {
   });
 });
 
+describe("what is left after the orders leave", () => {
+  const shiftOf = (requests: PlanRequest[], oldPieces: number, batches = [{ day: "26", qty: 0 }]) =>
+    planShortages(
+      DATE,
+      requests,
+      () => batches.map((b) => ({ productionDate: `2026-12-${b.day}`, available: b.qty })),
+      () => 10,
+      () => oldPieces,
+    ).remainingShift.get("latte") ?? 0;
+
+  it("gives back old cakes that left after the morning trip, up to the shortage they filled", () => {
+    const dispatches = [out("10:21", 20), out("17:25", 30)];
+    expect(shiftOf([night({ dispatches })], 30)).toBe(30);
+    expect(shiftOf([night({ dispatches })], 0)).toBe(0);
+    expect(shiftOf([night({ dispatches: [out("10:21", 20), out("17:25", 40)] })], 40)).toBe(30);
+  });
+
+  it("does not touch it for the morning trip", () => {
+    expect(shiftOf([night({ dispatches: [out("10:21", 50)] })], 50)).toBe(0);
+  });
+
+  it("takes off what waiting orders will use, from old batches only", () => {
+    expect(shiftOf([night()], 0, [{ day: "26", qty: 80 }])).toBe(-50);
+    expect(
+      shiftOf([night()], 0, [
+        { day: "26", qty: 20 },
+        { day: "27", qty: 80 },
+      ]),
+    ).toBe(-20);
+  });
+});
+
 describe("buildPlan", () => {
   const latte = { id: "latte", nameEn: "Latte", piecesPerCake: 10 };
   const cup = { id: "cup", nameEn: "Cup", piecesPerCake: null };
@@ -86,7 +119,7 @@ describe("buildPlan", () => {
     qtyPieces,
   });
 
-  it("adds the minimum and the shortages, in whole cakes, and skips items with neither", () => {
+  it("adds the minimum and the shortages, takes off what is left, in whole cakes, and skips items with neither", () => {
     const rows = buildPlan(
       [latte, cup, none],
       new Map([["latte", 50]]),
@@ -95,8 +128,16 @@ describe("buildPlan", () => {
       new Map([["cup", 3]]),
     );
     expect(rows).toEqual([
-      { product: latte, min: 50, short: 22, plan: 80, produced: 40, stock: 0 },
-      { product: cup, min: 0, short: 7, plan: 7, produced: 0, stock: 3 },
+      { product: latte, min: 50, short: 22, remaining: 0, plan: 80, produced: 40 },
+      { product: cup, min: 0, short: 7, remaining: 3, plan: 4, produced: 0 },
     ]);
+  });
+
+  it("never goes below zero, and keeps the item so everyone sees that it is enough", () => {
+    const plan = (remaining: number) =>
+      buildPlan([latte], new Map([["latte", 50]]), [], new Map(), new Map([["latte", remaining]]))[0];
+    expect(plan(24)).toMatchObject({ remaining: 24, plan: 30 });
+    expect(plan(90)).toMatchObject({ remaining: 90, plan: 0 });
+    expect(plan(-5)).toMatchObject({ remaining: 0, plan: 50 });
   });
 });

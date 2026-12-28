@@ -5230,6 +5230,14 @@ export type Database = {
         Args: { p_lines: Json; p_missing?: Json; p_note?: string; p_request_id: string };
         Returns: string;
       };
+      factory_remaining: {
+        Args: { p_date: string };
+        Returns: {
+          dispatch_id: string;
+          product_id: string;
+          qty_pieces: number;
+        }[];
+      };
       finish_submission: { Args: { p_key: string; p_result: Json }; Returns: undefined };
       home_summary: { Args: { p_location: string; p_roles: string[] }; Returns: Json };
       it_health: { Args: Record<PropertyKey, never>; Returns: Json };

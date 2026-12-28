@@ -212,7 +212,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return excelResponse(await buildWorkbook(sheets), `mekasa-raw-count-template-${today}`);
     }
     case "production-plan": {
-      // خطة إنتاج يوم: الحد الأدنى + النواقص، ونواقص كل فرع
+      // خطة إنتاج يوم: الحد الأدنى + النواقص − المتبقي، ونواقص كل فرع
       const param = search.get("date");
       const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : planDay(new Date());
       const { rows, byBranch } = await productionPlan(date);
@@ -233,6 +233,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             },
             { header: "الحد الأدنى", value: (r) => units(r.min, r) },
             { header: "النواقص", value: (r) => units(r.short, r) },
+            { header: "المتبقي بعد الإخراج", value: (r) => units(r.remaining, r) },
             { header: "المطلوب إنتاجه", value: (r) => units(r.plan, r) },
             { header: "انسجّل إنتاج", value: (r) => units(r.produced, r) },
             ...byBranch.branches.map((b) => ({

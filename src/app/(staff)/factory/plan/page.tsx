@@ -11,7 +11,7 @@ import { productionPlan } from "@/features/orders/queries";
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-// خطة الإنتاج اليومي للمصنع: الحد الأدنى + نواقص طلبية اليوم
+// خطة الإنتاج اليومي للمصنع: الحد الأدنى + نواقص الطلبية − المتبقي بعد الإخراج
 export default function FactoryPlanPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<StaffLoading />}>
