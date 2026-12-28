@@ -60,6 +60,12 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
     destinationsFrom(staff.location),
   ]);
 
+  // حسب الوجهات المفعّلة بالإعدادات
+  const toBranch = destinations.some((d) => d.kind === "branch");
+  const toFactory = destinations.some((d) => d.kind === "returns_bin");
+  const transferLabel =
+    toBranch && toFactory ? "تحويل لفرع ثاني أو إرجاع للمصنع" : toBranch ? "تحويل لفرع ثاني" : "إرجاع للمصنع";
+
   // طلب انعدّل: القديم (الملغي) ما بيبين، بيبين الجديد بس
   const replaced = new Set(requests.flatMap((r) => (r.replacesRequestId ? [r.replacesRequestId] : [])));
   const entries: Entry[] = [
@@ -112,6 +118,14 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
         >
           انسجل الاستلام
         </div>
+      )}
+      {destinations.length > 0 && (
+        <Link
+          href="/transfer"
+          className="flex min-h-14 items-center justify-center rounded-[14px] border-2 border-ink bg-surface px-3 text-base font-semibold"
+        >
+          {transferLabel}
+        </Link>
       )}
       {entries.length === 0 && (
         <p className="rounded-2xl border border-line bg-surface p-5 text-muted">ما في طلبيات لسا.</p>
@@ -212,14 +226,6 @@ async function Orders({ searchParams }: { searchParams: SearchParams }) {
           );
         })}
       </ul>
-      {destinations.length > 0 && (
-        <Link
-          href="/transfer"
-          className="flex h-12 items-center justify-center rounded-xl border border-dashed border-line-dashed text-[15px] text-muted"
-        >
-          تحويل لفرع ثاني أو إرجاع للمصنع
-        </Link>
-      )}
     </StaffScreen>
   );
 }

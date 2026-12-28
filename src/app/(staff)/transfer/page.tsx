@@ -23,9 +23,14 @@ async function Transfer() {
   const [products, destinations] = await Promise.all([allActiveProducts(), destinationsFrom(staff.location)]);
   if (destinations.length === 0)
     return <NotForYou title="تحويل" text="التحويل والإرجاع موقوفين بالإعدادات." />;
+  const canReturn = destinations.some((d) => d.kind === "returns_bin");
   return (
     <StaffScreen>
-      <ScreenHeader title="تحويل أو إرجاع" subtitle="اختار الوجهة والكميات" backHref="/orders" />
+      <ScreenHeader
+        title={canReturn ? "تحويل أو إرجاع" : "تحويل لفرع ثاني"}
+        subtitle="اختار الوجهة والكميات"
+        backHref="/orders"
+      />
       <DispatchForm
         key={new Date().toISOString()}
         products={products}

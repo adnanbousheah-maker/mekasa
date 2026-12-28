@@ -107,7 +107,12 @@ test("the factory counts two batches, and picking the newer one needs a confirme
 
 test("a branch transfers to another branch, and a third branch cannot open it", async ({ page }) => {
   await signInAndWait(page, BRANCH_JBH.phone, BRANCH_JBH.pin);
-  await page.goto("/transfer");
+  await page.goto("/orders");
+  // الزر فوق الطلبيات (28 ديسمبر)
+  const transfer = page.getByRole("link", { name: "تحويل لفرع ثاني", exact: true });
+  await expect(transfer).toBeInViewport();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await transfer.click();
   await pickDestination(page, "فرع الصويفية");
   await addLine(page, 1);
   await page.getByRole("button", { name: "تأكيد التحويل" }).click();

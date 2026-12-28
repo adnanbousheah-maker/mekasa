@@ -131,7 +131,7 @@ export async function createDispatchAction(
 }
 
 async function createDispatchActionOnce(input: CreateDispatchInput): Promise<OrderResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = createDispatchSchema.safeParse(input);
   if (!parsed.success)
     return { status: "error", message: parsed.error.issues[0]?.message ?? "في معلومة ناقصة" };
@@ -162,6 +162,9 @@ async function createDispatchActionOnce(input: CreateDispatchInput): Promise<Ord
   });
   if (error) {
     if (error.hint !== "fefo_override") console.error("createDispatch", error);
+    // تحويل من فرع: الناقص ستوك الفرع نفسه، مش المصنع
+    if (error.hint === "not_enough_stock" && staff.location?.kind === "branch")
+      return { status: "error", message: "الموجود عندك بالتطبيق ما بيكفي. اعمل جرد أول، وبعدين حوّل." };
     return messageFor(error);
   }
   if (d.closeRequest && d.requestId) {
